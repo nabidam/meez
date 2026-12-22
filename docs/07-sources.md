@@ -59,6 +59,57 @@ current guarantees.
 | HyprBoard (name collision) | <https://github.com/shashstormer/HyprBoard> | Archived Rust/Iced config manager, Hyprland 0.52 |
 | Marble Shell | <https://github.com/Aylur/marble-shell> | Personal Quickshell shell, ~62 stars |
 
+## Dashboard apps, ambient boards, and prior art (second revision)
+
+| Project | URL | Note |
+| --- | --- | --- |
+| hyprwidgets | <https://github.com/elyesghazel/hyprwidgets> | MIT, 0 stars, 21 commits; GTK4 `Layer::Bottom` widgets on empty workspaces |
+| niri-dash | <https://github.com/barafael/niri-dash> | MIT OR Apache-2.0, 1 star, 225 commits; Slint overlay dashboard, niri + Plasma 6 |
+| niri-dash show/hide model | <https://github.com/barafael/niri-dash/blob/main/book/src/explanation/show-and-hide.md> | Surface exists only while shown; data sources idle when hidden |
+| waylandar | <https://github.com/samjoshuadud/waylandar> | Quickshell + Python; `WlrLayer.Bottom` widget and `Overlay` dashboard |
+| omarchy-dashboard | <https://github.com/fatjyc/omarchy-dashboard> | Quickshell + Rust; appears on empty Hyprland workspaces |
+| infomarchy | <https://github.com/nixfred/infomarchy> | MIT, 151 stars; Omarchy plugin, wallpaper-as-desk |
+| MagicMirror² | <https://github.com/MagicMirrorOrg/MagicMirror> | MIT, 24.3k stars; dedicated-screen ambient display |
+| Anthias | <https://github.com/Screenly/Anthias> | Digital signage, 3.8k stars |
+| Xibo CMS | <https://github.com/xibosignage/xibo-cms> | Digital signage, 527 stars |
+| Omarchy idle/screensaver manual | <https://omarchy.org/manual/toggles-idle-screensaver> | ASCII screensaver, idle timing |
+| Omarchy issue 6234 | <https://github.com/basecamp/omarchy/issues/6234> | Screensaver killed ~2 s after launch by the lock command |
+| Omarchy issue 7507 | <https://github.com/omacom/omarchy/issues/7507> | No opt-out of lock-time blanking |
+| Omarchy issue 10407 | <https://github.com/omacom/omarchy/issues/10407> | Inhibit portal routes to a backend that cannot work; screensaver interrupts video |
+| Omarchy issue 15897 | <https://github.com/omacom/omarchy/issues/15897> | Lock/blank state machine bugs |
+| Screensaver vs lock ADR | <https://alpymist.org/docs/adr/0009-screensaver-and-idle> | "The screensaver is a picture, and the lock is somewhere else" |
+| Noctalia v5 announcement | <https://noctalia.dev/blog/noctalia-v5> | C++/OpenGL ES rewrite; v5 is a fresh install, not an upgrade |
+| DMS v1.5 release | <https://duxlabs.dev/blog/v1-5-release> | 230+ plugins, contributor count |
+
+## Hyprland 0.57 mechanics (second revision)
+
+| Source | URL | Used for |
+| --- | --- | --- |
+| Window rules | <https://wiki.hypr.land/configuring/core/rules/window-rules/> | `workspace`, `fullscreen`, `no_initial_focus`, `suppress_event`, `idle_inhibit` |
+| Workspace rules | <https://wiki.hypr.land/configuring/core/rules/workspace-rules/> | `persistent`, gaps, borders |
+| Dispatchers | <https://wiki.hypr.land/configuring/core/dispatchers/> | `exec_cmd`, `focus`, `toggle_special`, `force_idle`, `dpms` |
+| Autostart | <https://wiki.hypr.land/configuring/core/autostart/> | `exec-once` vs `hl.on("hyprland.start")` |
+| `hyprctl` | <https://wiki.hypr.land/configuring/core/advanced-configuration/using-hyprctl/> | `clients -j`, `workspaces -j`, `dispatch` |
+| Hyprland 0.57.2 source | local extraction of the packaged tarball | `Monitor.cpp`, `Window.cpp`, `Resolver.cpp`, `FullscreenHandler.cpp`, `IdleNotify.cpp` |
+| Lua API stubs | `/usr/share/hypr/stubs/hl.meta.lua` | Authoritative call shapes for the installed version |
+
+## Qt, KDE frameworks, and stack evidence
+
+| Source | URL | Used for |
+| --- | --- | --- |
+| Qt 6 QML | <https://doc.qt.io/qt-6/qmlapplications.html> | QML, animation, `LayoutMirroring` |
+| `QCalendar` | <https://doc.qt.io/qt-6/qcalendar.html> | `System::Jalali` |
+| `QLocale` | <https://doc.qt.io/qt-6/qlocale.html> | Persian digits, month names |
+| `QTextLayout` | <https://doc.qt.io/qt-6/qtextlayout.html> | Shaping and bidi |
+| `QTextDocument::setMarkdown` | <https://doc.qt.io/qt-6/qtextdocument.html> | Notes preview |
+| Qt Quick `GridView` | <https://doc.qt.io/qt-6/qml-qtquick-gridview.html> | Why it is the wrong grid |
+| Qt Quick accessibility | <https://doc.qt.io/qt-6/qml-qtquick-accessible.html> | Opt-in `Accessible` properties |
+| KIdleTime | <https://api.kde.org/frameworks/kidletime/html/> | Idle on Wayland and X11 |
+| KCalendarCore | <https://api.kde.org/frameworks/kcalendarcore/html/> | `.ics` parsing |
+| KDBusService | <https://api.kde.org/frameworks/kcoreaddons/html/classKDBusService.html> | Single instance and D-Bus activation |
+| ext-idle-notify-v1 | <https://wayland.app/protocols/ext-idle-notify-v1> | Idle notification protocol |
+| xdg-desktop-portal GlobalShortcuts | <https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html> | Why it is deferred |
+
 ## Self-hosted dashboards
 
 | Project | URL | Licence / note |
@@ -103,6 +154,11 @@ current guarantees.
 | File | Contents |
 | --- | --- |
 | [`research/widget-dashboards-survey.md`](../research/widget-dashboards-survey.md) | Deep survey of web dashboards and new-tab extensions, with file-tree verification and fetch-failure log |
+| [`research/native-shell-survey.md`](../research/native-shell-survey.md) | Runtimes, shells, launchers and plugin models |
+| [`research/dashboard-prior-art.md`](../research/dashboard-prior-art.md) | Cloned repos, surface types, licence notes for the closest dashboards |
+| [`research/hyprland-integration.md`](../research/hyprland-integration.md) | Hyprland 0.57.2 workspace, window-rule, launch and idle mechanics with source citations |
+| [`research/stack-survey.md`](../research/stack-survey.md) | Qt/GTK/Slint/web comparison, measured memory, grid and idle APIs |
+| [`research/product-and-demand.md`](../research/product-and-demand.md) | Demand signals, positioning, licensing, naming, kill criteria |
 | [`docs/RESEARCH.md`](RESEARCH.md) | Deep survey of the local environment, stack options, launchers, weather, Jalali, RTL, todos, config, and layout engines |
 
 ## Fetch notes and limitations
@@ -134,3 +190,25 @@ These are recorded so future research does not repeat dead ends or mistake missi
 - **Environment facts:** Hyprland 0.57.2-5 with a Lua config, DMS 2.2.1, Quickshell 0.3.2, Vazirmatn,
   khal, taskwarrior, and Obsidian were verified on the research machine. They are not universal
   assumptions for other users.
+
+### Second revision (2026-12-22)
+
+- **No live Hyprland session** existed in the research shell (`HYPRLAND_INSTANCE_SIGNATURE` unset).
+  All compositor behaviour is read from the packaged 0.57.2 source and the autogenerated Lua stubs,
+  not observed. The three probes that need a live session are listed in
+  [`research/hyprland-integration.md`](../research/hyprland-integration.md) §8.
+- **GitHub search API** was rate-limited (403) after a few queries. Repository metadata came from
+  `ungh.cc`; counts below 10 stars are exact, larger counts are snapshots.
+- **Reddit** thread bodies were mostly unreachable. Quotes attributed to Reddit are search-result
+  excerpts, not full reads, and are labelled as such in
+  [`research/product-and-demand.md`](../research/product-and-demand.md).
+- **Cloned repositories** for source-level claims: hyprwidgets, niri-dash, waylandar,
+  omarchy-dashboard. Surface types in
+  [`research/dashboard-prior-art.md`](../research/dashboard-prior-art.md) come from those trees.
+- **Qt claims were measured, not assumed:** `QCalendar::System::Jalali`, `QLocale(fa_IR)` digits,
+  `QTextLayout` shaping, Markdown table rendering, and offscreen memory floors were all exercised on
+  the research machine with Qt 6.12.1.
+- **Flatpak runtime check:** `flatpak remote-ls` showed `org.kde.Platform` at 6.11, not 6.12.
+- **Corrections to earlier notes:** `Jas-SinghFSU/HyprPanel` last pushed 2026-04-23 (stale, not
+  archived mid-2026); DMS star count is ~9.4k, higher than the first revision's 7k. Both are reflected
+  in [04 - Comparison](04-comparison.md).

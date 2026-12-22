@@ -1,57 +1,81 @@
-# HyprBoard
+# HyprBoard (working name)
 
-A customizable, keyboard-friendly widget dashboard for **Hyprland** and **Wayland**.
+A home board and away screen for Wayland desktops. One workspace holds a fullscreen board of
+user-placed widgets — clock, weather, calendar, agenda, todo, notes, app shortcuts — and the same
+board can take over as an ambient screen when the machine goes idle.
 
-HyprBoard is a full-screen layer-shell surface, not a browser new-tab page and not a bar. It opens
-over the desktop like an overview, and holds a free-form grid of widgets: search/launcher, app
-shortcuts, clock, weather, calendar, agenda, todos, notes, media, and system status. Widgets can be
-added, moved, resized, configured, and grouped into boards/profiles.
+It is a **normal application**, not a shell: it can be minimized, it appears in the task switcher,
+it accepts IME input, and it does not replace your bar, launcher, notifications, Polkit agent or lock
+screen.
 
 > **Status:** research and design complete, implementation not started.
-> Read the [executive summary](docs/00-executive-summary.md) first, then the
-> [architecture and plan](docs/06-architecture.md).
+> Read the [executive summary](docs/00-executive-summary.md), then the
+> [decisions](docs/08-decisions.md) and the [architecture](docs/06-architecture.md).
 
 ## Why
 
-Existing Hyprland shells ship a *fixed* dashboard, or place widgets on the desktop rather than on a
-toggled board. Existing web dashboards (Glance, Homarr, Homepage) have the widget model but not the
-desktop integration. Browser new-tab pages have the look but live inside a browser. Nobody combines
-the three for Wayland.
+Existing Hyprland dashboards are layer-shell surfaces: bottom-layer desktop widgets, or an overlay
+summoned over your work. That means no minimize, no task-switcher entry, and a weaker story for
+editing notes or typing in Persian. Existing web dashboards (Glance, Homepage, Homarr) have the
+widget model but no desktop integration. Shells (DMS, Noctalia, Omarchy) bundle a fixed dashboard
+inside a much larger desktop.
 
-HyprBoard's bet is that the missing piece is a **generic widget grid on a layer-shell surface**,
-with Hyprland-aware actions and a small, documented widget API.
+This project's bet is narrow: **a normal window that owns a workspace**, plus an ambient mode on a
+special workspace that does not require layer-shell at all.
+
+## Scope
+
+In:
+
+- Fullscreen board on a persistent named workspace, launched at login or by keybind.
+- Grid of user-placed widgets with drag, resize, snap and per-column-count layouts.
+- Shortcuts that open apps on another workspace, leaving the board in place.
+- Ambient mode after an idle timeout, with private widgets hidden.
+- Persian, RTL and Jalali as first-class.
+- Local-first data: Markdown todo/notes, read-only `.ics`, no account.
+
+Out:
+
+- Bar, tray, notification daemon, Polkit, lock screen.
+- Plugin API or marketplace. A command widget is the escape hatch.
+- CalDAV write, accounts, sync, mobile.
+- Cross-desktop parity in v1. Hyprland first; KDE and X11 later.
 
 ## Documents
 
 | Document | Contents |
 | --- | --- |
-| [00 - Executive summary](docs/00-executive-summary.md) | Decision, key findings, recommendation |
-| [01 - Native landscape](docs/01-native-landscape.md) | Quickshell, AGS/Astal, eww, Waybar, full shells |
-| [02 - Web dashboards and new tabs](docs/02-web-dashboards.md) | Glance, Homarr, Homepage, Tabliss, Bonjourr, ... |
-| [03 - Hyprland projects and community](docs/03-hyprland-projects.md) | HyprPanel, nothingshell, Waylandar, dotfiles, ecosystem pain points |
-| [04 - Comparison](docs/04-comparison.md) | Weighted matrix and gap analysis |
-| [05 - Recommendation](docs/05-recommendation.md) | Build vs adopt, naming, decision gate |
-| [06 - Architecture and plan](docs/06-architecture.md) | Stack, repo layout, data model, widget API, roadmap |
+| [00 - Executive summary](docs/00-executive-summary.md) | Decision, findings, sequence |
+| [01 - Native landscape](docs/01-native-landscape.md) | Quickshell, AGS, eww, Waybar, shells (survey) |
+| [02 - Web dashboards and new tabs](docs/02-web-dashboards.md) | Glance, Homarr, Homepage, Tabliss, Bonjourr |
+| [03 - Hyprland projects and community](docs/03-hyprland-projects.md) | HyprPanel, nothingshell, Waylandar, ecosystem pain |
+| [04 - Comparison](docs/04-comparison.md) | Weighted matrix for dashboard apps |
+| [05 - Recommendation](docs/05-recommendation.md) | Build vs adopt, positioning, kill criteria, naming |
+| [06 - Architecture and plan](docs/06-architecture.md) | Stack, repo layout, Hyprland rules, grid, roadmap |
 | [07 - Sources](docs/07-sources.md) | Every URL consulted, plus fetch notes |
+| [08 - Decisions](docs/08-decisions.md) | Architecture decision record; supersedes the shell plan |
 
 ### Research artifacts
 
-The long-form evidence is kept separate from the report:
-
 | File | Contents |
 | --- | --- |
-| [`research/widget-dashboards-survey.md`](research/widget-dashboards-survey.md) | Web dashboards and new-tab extensions, verified against source trees, with failure log |
-| [`docs/RESEARCH.md`](docs/RESEARCH.md) | Local environment, stack matrix, launchers, weather, Jalali, RTL, todos, config, layout engines |
+| [`research/native-shell-survey.md`](research/native-shell-survey.md) | Runtimes, shells, launchers, plugin models |
+| [`research/widget-dashboards-survey.md`](research/widget-dashboards-survey.md) | Web dashboards and new-tab extensions |
+| [`research/dashboard-prior-art.md`](research/dashboard-prior-art.md) | Source-level comparison of dashboards that exist; every one is layer-shell |
+| [`research/hyprland-integration.md`](research/hyprland-integration.md) | Hyprland 0.57.2 source-level notes: rules, workspaces, idle, launching |
+| [`research/stack-survey.md`](research/stack-survey.md) | Qt vs GTK vs Slint vs web; grid, idle, packaging, risks |
+| [`research/product-and-demand.md`](research/product-and-demand.md) | Demand evidence, positioning, licensing, naming, kill criteria |
+| [`docs/RESEARCH.md`](docs/RESEARCH.md) | Local environment, stack matrix, launchers, weather, Jalali, RTL |
 
 ## Name
 
-The working name is **HyprBoard**. The name is already used by several small projects, most
-notably [`shashstormer/HyprBoard`](https://github.com/shashstormer/HyprBoard), a Rust/Iced
-configuration manager for Hyprland/Waybar/Hyprlock that is archived and pinned to Hyprland 0.52.
-No active dashboard with this name was found. See
-[the naming note](docs/05-recommendation.md#naming) for the options before publishing packages.
+`HyprBoard` is a working identifier. It collides with [`shashstormer/HyprBoard`](https://github.com/shashstormer/HyprBoard)
+(archived 2026-08-23), a Codeberg Go project, an RP2040 keyboard, and a hoverboard SKU, and the
+`Hypr` prefix implies Hyprland-only while the plan is cross-desktop. Shortlist: **Sill**,
+**Northlight**, **Veranda**. No clearance performed. See
+[the naming decision](docs/08-decisions.md#adr-007-drop-the-name-hyprboard-before-the-first-release).
 
 ## License
 
-Code will be MIT. Documentation is CC BY 4.0. Third-party assets keep their own licenses; see
+Code: MIT OR Apache-2.0. Documentation: CC BY 4.0. Third-party assets keep their own licenses; see
 [07 - Sources](docs/07-sources.md).

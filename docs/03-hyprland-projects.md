@@ -1,5 +1,9 @@
 # Hyprland projects and community
 
+> **Status:** survey evidence from the first revision (2026-12-22). The ecosystem facts still hold.
+> Current architecture and the workspace/idle mechanics: [06 - Architecture](06-architecture.md) and
+> [08 - Decisions](08-decisions.md).
+
 This section looks specifically at the Hyprland ecosystem: what people run, what they complain about,
 and which projects are alive. It is deliberately conservative about community claims: the web search
 provider returned HTTP 403 and Reddit's JSON endpoints were blocked during this research, so this is

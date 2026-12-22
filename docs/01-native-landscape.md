@@ -1,5 +1,9 @@
 # Native Wayland landscape
 
+> **Status:** survey evidence from the first revision (2026-12-22). Still valid as evidence about
+> shells, toolkits and protocols. The layer-shell stack it informed is superseded by
+> [08 - Decisions](08-decisions.md).
+
 This section covers software that can draw on a Wayland desktop without a browser: shells, bars,
 widget toolkits, and dashboards. Star counts and last-push dates were captured on 2026-12-22 and are
 approximate. Licences are from the repositories' `LICENSE` files.

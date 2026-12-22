@@ -1,5 +1,9 @@
 # Research: Customizable Hyprland/Wayland Dashboard (Widgets: search, apps, todo, calendar/Jalali, agenda, notes, time, weather, media, system)
 
+> **Status:** local-environment research from the first revision (2026-12-22). Environment facts and
+> data-source notes remain valid. Stack recommendations are superseded by
+> [research/stack-survey.md](../research/stack-survey.md) and [08 - Decisions](08-decisions.md).
+
 Research date: 2026-12-22. All version numbers are from the local Arch box, Arch/AUR metadata, or upstream sources fetched that day.
 
 ---
@@ -155,7 +159,9 @@ Scores 1–5 (5 best). Memory is **estimated** for a full shell with 8–10 widg
 | **hyprtoolkit (C++)** | 5 | ? (new) | 3 | 2 | 4 (system theme) | 2 | 1 | `extra/hyprtoolkit` | low |
 | **Web (Tauri+GTK3 layer shell)** | 2 | 3 | 3 | 3 | 4 (CSS) | 5 | 5 | cargo/AUR | ~180–350 MB |
 | **Electron** | 1 | 2 | 3 | 3 | 5 | 4 | 5 | AUR | ~400–700 MB |
-| **Slint / Iced / egui** | 5 | — | — | — | — | 4 | 2 | crates.io | low | *(no layer shell ⇒ N/A)* |
+| **Slint / Iced / egui** | 5 | — | — | — | — | 4 | 2 | crates.io | low |
+
+*Slint / Iced / egui: no layer shell ⇒ the desktop-surface column is N/A.*
 
 ---
 

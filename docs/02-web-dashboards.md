@@ -1,5 +1,9 @@
 # Web dashboards and new-tab pages
 
+> **Status:** survey evidence from the first revision (2026-12-22). Still valid as a design reference
+> for widget models. The runtime conclusion is unchanged: this app is native, not a web page.
+> Current direction: [08 - Decisions](08-decisions.md).
+
 Web dashboards are the strongest evidence for what the widget model should feel like, and the
 weakest possible runtime for a Wayland dashboard. This section separates three different things
 that are often conflated:
@@ -49,14 +53,14 @@ are from 2026-12-22.
 - **They are servers.** Glance/Homepage/Homarr/Dashy require a running HTTP service, usually Docker.
   A desktop dashboard that needs Docker to show a clock is absurd.
 - **They are browser pages.** Even locally hosted, they run in a browser tab with browser input,
-  fonts, scrolling, and sandboxing. They cannot be a layer-shell surface, cannot blur with Hyprland,
-  and cannot receive a global keybind without a browser extension or wrapper.
+  fonts, scrolling, and sandboxing. They cannot integrate with Hyprland, cannot blur with it, and
+  cannot receive a keybind without a browser extension or wrapper.
 - **They cannot act on the desktop.** Launching a local app, focusing a Hyprland window, switching
   workspaces, locking the session, or reading MPRIS requires native APIs. A web dashboard would need
   a local agent and a WebSocket bridge for all of it.
 - **Resource cost is wrong.** A Next.js/Redis stack is hundreds of MB before widgets. The dashboard
   should cost less than the apps it launches.
-- **Auth and multi-user are irrelevant.** HyprBoard is a personal surface on a personal machine.
+- **Auth and multi-user are irrelevant.** This project is a personal surface on a personal machine.
 - **Layout depth is still limited.** Only Homarr and Lovelace do true drag grids. None of these
   targets a single-user desktop with per-breakpoint layouts.
 

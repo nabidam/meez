@@ -1,117 +1,133 @@
 # Executive summary
 
-**Date:** 2026-12-22
-**Question:** adopt an existing Hyprland/Wayland dashboard, or build `hyprboard`?
-**Answer:** build it, as a focused Quickshell/QML dashboard rather than a fork of a full shell.
+**Date:** 2026-12-22 (second revision)
+**Question:** should a normal desktop app turn one workspace into a personal home board, and should
+it be built?
+**Answer:** yes, build it — as a **small personal tool**, not a shell and not a product launch.
 
-## What was asked for
+> This revision replaces the first one, which proposed a Quickshell layer-shell dashboard. That
+> architecture is withdrawn. Read [08 - Decisions](08-decisions.md) for what changed and why.
 
-A dashboard that behaves like a browser new-tab page - search, app shortcuts, clock, weather,
-calendar, agenda, todos, notes - but runs natively on Hyprland/Wayland. Widgets must be
-user-manageable: add, remove, move, resize, configure, and organise into boards, in the spirit of
-Hyprland's tiling model. The visual reference is a Persian/RTL pink dashboard with a clock and
-weather header, a large search field, an app grid, a todo card, and a month calendar.
+## The concept
 
-## The short version
+A native application that behaves like an ordinary desktop window:
 
-- The **look** exists in web dashboards and new-tab extensions. They are good at widgets and bad at
-  being part of the desktop: browser sandbox, no Hyprland actions, no layer-shell, no system data
-  without a server or extension permissions.
-- The **desktop integration** exists in Quickshell, AGS/Astal, eww, Fabric, and the current
-  generation of Hyprland shells. They are good at bars, launchers, notifications, and lock screens.
-  Their dashboards are fixed: a clock, a media player, system stats, maybe a calendar tab.
-- **Freeform, persistent, user-managed widget grids** exist in Noctalia's desktop widgets and
-  Fabric's desktop widgets, but neither is a keyboard-driven full-screen dashboard with a widget
-  gallery, per-widget settings, and Hyprland-aware actions.
-- **No project found combines all four**: native Wayland layer-shell surface, freeform widget grid,
-  widget lifecycle/management, and Hyprland integration. That is the gap.
+- fullscreen on a workspace it is assigned to, minimizable, alt-tabbable;
+- a grid of user-placed widgets: clock and date, weather, calendar, agenda, todo, notes, app
+  shortcuts, and a command card;
+- clicking a shortcut opens the app on **another** workspace, leaving the board in place;
+- after an idle timeout, the same board can take over as an **ambient** screen, with private widgets
+  hidden;
+- local-first: no account, no telemetry, notes and todos on disk.
 
-## Closest existing options
+It is not a bar, launcher, notification daemon, Polkit agent, or lock screen. Those stay with the
+desktop the user already runs.
 
-| Option | What it gets right | Why it is not the answer |
+## What the research changed
+
+The first revision asked "which dashboard can we build on top of a Wayland shell surface". The
+second asked "does anyone want a board that owns a workspace, and what is the honest shape".
+
+Four findings did the work:
+
+1. **Every implemented dashboard is a layer-shell surface.** hyprwidgets (GTK4, bottom layer),
+   waylandar (Quickshell, bottom widget plus overlay dashboard), omarchy-dashboard (Quickshell),
+   niri-dash (Slint, overlay layer). None is a normal workspace window. The requested shape is
+   genuinely unoccupied.
+2. **A normal window can still overlay the current workspace.** A window on a **special** workspace
+   is rendered above the active workspace without switching to another numbered one. So ambient
+   mode does not require layer-shell after all. This is the key technical finding of the revision.
+3. **Demand exists for the surface, not for the product.** MagicMirror² has 24.3k stars; the
+   "always-on wall dashboard" idea recurs on Hacker News; Omarchy ships a screensaver by default.
+   But standalone dashboards die at single-digit stars: niri-dash has 225 commits and 1 star,
+   hyprwidgets has a polished release and 0 stars.
+4. **The away screen is the underserved half, and it is where the bugs are.** Omarchy's own tracker
+   has screensaver-killed-at-launch, blanking-without-opt-out, and inhibit-portal bugs. A solo
+   developer can lose a month there and ship nothing visible.
+
+## What was asked for, and what it costs
+
+| Requirement | Consequence |
+| --- | --- |
+| Normal window, not a shell | Qt, not Quickshell. No shell responsibilities. |
+| Fullscreen on a dedicated workspace | Compositor rule, printed by `doctor`, never edited silently. |
+| Shortcuts open apps elsewhere | Compositor dispatch behind one `Platform` adapter. |
+| Screensaver-like board | Special-workspace overlay plus an idle timer. Never a lock surface. |
+| Widgets rearrangeable | Real grid model with spans, snap, collision policy, per-breakpoint layout. |
+| Persian / RTL / Jalali first-class | Drives the toolkit choice: Qt has native Jalali and shaping. |
+
+## Closest existing work
+
+Star counts verified 2026-12-22.
+
+| Project | Status | Why it is not this |
 | --- | --- | --- |
-| **Noctalia** (12.8k stars, MIT) | Native C++/OpenGL shell, desktop widgets as Bottom-layer surfaces with a full drag/resize/rotate/lasso edit mode, Luau plugin system, bars, launcher, control centre, lock, notifications | Desktop widgets, not a full-screen dashboard. No search/shortcut/todo/notes dashboard, no per-breakpoint grid. v5 dropped Quickshell and is not a practical base to fork. |
-| **Omarchy** (48.8k stars, MIT) | Quickshell shell where every surface is a plugin: manifest, capability-scoped facades, validation CLI, marketplace | Distro-coupled. Plugins target bar sections/panels, not a user-composed dashboard grid. |
-| **nothingshell** (MIT) | Quickshell, Hyprland-first, polished dashboard with media/clock/system stats/notifications, launcher, overview, lock/greeter | Dashboard is a fixed 720 px 3-tab panel. No widget grid, no todo/notes/calendar widgets. |
-| **waylandar** (92 stars, MIT) | Quickshell calendar widget plus dashboard, multi-account ICS/CalDAV/Google/iCloud, Matugen theming, read-only by design | Calendar only. Not a general dashboard, no app shortcuts, todo, notes, or widget grid. |
-| **Caelestia / end-4 / DMS** (13.8k / 16.9k / 9.4k) | Beautiful, mature Quickshell shells with dashboards, launchers, lock screens, theming; end-4 already has clock/weather/calendar/todo/notes widgets | Opinionated full shells. Their dashboards are fixed layouts. Forking means owning a shell, not a dashboard. |
-| **Fabric** (1.4k) | Python desktop widget framework, GTK3 layer-shell, free placement, signal-based data model | Desktop widgets only, GTK3, AGPL-3.0, Python/GTK theming, not a dashboard surface and no Hyprland-specific integration. |
-| **Glance / Homepage / Homarr / Dashy** (38.7k / 34.2k / 5.6k / 27.3k) | Excellent widget model, layouts, integrations, active communities | Server/browser apps. No Wayland surface, no compositor control, no local app launching. |
-| **Bonjourr / nightTab** (2.2k / 2.1k) | The exact visual language: search, shortcuts, clock, weather, quotes, notes | Browser new-tab pages. Cannot see the desktop or control Hyprland. |
+| **DankMaterialShell (DMS)** | 9.4k, active, 230+ plugins | A whole shell. Dashboard is one panel; adopting it means adopting a desktop. |
+| **Noctalia** | 12.8k, active, C++ rewrite | Polished shell plus desktop widgets. Not a workspace board, not an ambient path. |
+| **end-4 / dots-hyprland** | 16.9k | A starting dotfiles package. Dashboard is a bonus, not a product. |
+| **Omarchy** | 48.9k distro | Opinionated OS. Its screensaver is ASCII art; its plugins colonise this niche. |
+| **waylandar** | 92 | Calendar widget plus dashboard overlay. Calendar only. |
+| **niri-dash** | **1**, 225 commits | Near-exact concept, excellent docs, overlay model, no users. |
+| **hyprwidgets** | **0**, 21 commits | Near-exact concept as bottom-layer widgets. No users. |
+| **MagicMirror²** | 24.3k | Dedicated-screen product, different job. Module ecosystem is the moat. |
+| **Glance / Homepage** | 38.7k / 34.2k | Web dashboards. No desktop integration. The incumbent workaround. |
 
-Scores and weights are in [04 - Comparison](04-comparison.md). The best existing option scores about
-78/100 against the brief; a purpose-built Quickshell dashboard is projected at about 96/100, with the
-only real deductions being maturity and maintenance risk.
+The incumbent for this exact use case is **Glance or Homepage in a browser, opened by an idle
+hook**. It costs ten lines of config. Any app must beat that, not beat nothing.
 
 ## Recommendation
 
-**Build `hyprboard` as a standalone Quickshell configuration**, not a fork:
+**Build, small.** Concretely:
 
-1. **Quickshell 0.3.2 + Qt 6/QML** gives layer-shell surfaces, per-monitor windows, Hyprland IPC,
-   MPRIS, UPower, PipeWire, tray, notifications, desktop entries, and an IPC server in one process.
-   No browser engine, no Electron, no GTK.
-2. **One process, one overlay per monitor**, hidden by default, toggled by a Hyprland keybind. The
-   board draws its own background and uses a stable layer namespace for blur rules.
-3. **A 12-column span-based grid** with edit mode: drag, resize, snap, collision resolution, widget
-   gallery, schema-generated settings, and named profiles. Layouts persist per breakpoint.
-4. **Built-in widgets for the reference design first**: clock, weather, search/launcher, shortcuts,
-   todo, notes, calendar, agenda. Media, stats, and workspaces follow.
-5. **A documented widget manifest + QML contract**, with built-ins loaded through the same registry
-   as third-party widgets, so the plugin path is exercised from day one.
-6. **Local-first data**: JSON config, SQLite for todos/notes/event cache, `.ics`/vdirsyncer for
-   calendars, Open-Meteo for weather. No accounts, no telemetry.
-7. **Persian and RTL as first-class**, not an afterthought: Vazirmatn, `LayoutMirroring`, Jalali
-   conversion, Persian digits, Saturday week start, optional mirroring of the grid.
+1. **Qt 6 LTS + QML**, C++ models, KF6 for idle, D-Bus and `.ics`, CMake. Native Jalali, native
+   Persian shaping, real toplevel window. See [06 - Architecture](06-architecture.md).
+2. **Two roles, one binary.** Home board on a persistent named workspace; ambient board as a second
+   instance on `special:ambient`.
+3. **Built-in widgets only.** A command widget is the escape hatch; no plugin API before users.
+4. **Ambient is not a lock screen.** It hides private widgets, suspends when the session locks, and
+   never inhibits idle or DPMS.
+5. **MIT OR Apache-2.0**, AUR and tarball first, Flatpak later with documented degradation.
+6. **Persian, RTL and Jalali as first-class**, not a later translation pass.
 
-The detailed stack, repository layout, widget API, data model, performance budget, security posture,
-packaging, and milestones are in [06 - Architecture and plan](06-architecture.md).
+## Sequence
 
-## Cost and sequence
-
-| Phase | Scope | Estimate |
+| Milestone | Scope | Estimate |
 | --- | --- | --- |
-| M1 | Overlay, toggle IPC, config, theme, static grid, clock + search + shortcuts | 1-2 weeks |
-| M2 | Edit mode, drag/resize, gallery, settings UI, profiles | 1-2 weeks |
-| M3 | Todo, notes, calendar/agenda, Jalali, ICS, RTL | 2-3 weeks |
-| M4 | Weather, media, stats, workspaces, wallpaper palette | 1-2 weeks |
-| M5 | Packaging, installer, docs, performance, accessibility | 1-2 weeks |
+| M1 | Window, CLI/D-Bus, config, theme, static grid, clock, shortcuts | 1-2 weeks |
+| M2 | Edit mode, drag/resize/snap, picker, settings, breakpoints | 1-2 weeks |
+| M3 | Todo, notes, calendar, agenda, Jalali, RTL, `.ics` | 2-3 weeks |
+| M4 | `doctor`, Hyprland adapter, launch-on-workspace, weather, command widget | 1-2 weeks |
+| M5 | Ambient, idle, privacy allowlist, packaging, accessibility pass | 1-2 weeks |
 
-MVP in 6-8 focused weeks. A public 0.1 does not need CalDAV write, a plugin marketplace, or a
-mobile client.
+A usable v0.1 is M1-M3 plus `doctor`. Ambient ships in 1.0, because it carries the security and idle
+risk and should not block the first usable board.
 
-## Naming warning
+## Honest risk
 
-`HyprBoard` is already used by [`shashstormer/HyprBoard`](https://github.com/shashstormer/HyprBoard),
-an archived Rust/Iced Hyprland/Waybar/Hyprlock config manager pinned to Hyprland 0.52, plus several
-tiny unrelated repos. There is no active dashboard with the name, but the collision is real.
+The most likely failure is not technical. It is that the author stops using the board, the repo
+rots, and it becomes the fourth dashboard that died inside a month. The second most likely is that
+compositor or toolkit churn consumes the schedule. Both are written down as kill criteria in
+[05 - Recommendation](05-recommendation.md).
 
-Options, in order of preference:
+## Naming
 
-1. Keep the product name **HyprBoard**, publish as `hyprboard-shell` (repo) and `hyprboard`
-   (binary/wrapper), and state the difference in the first line of the README.
-2. Rename to **HyprDeck** or **HyprDash** before the first release.
-3. Keep `hyprboard` as the command and use a distinct repo name.
+`HyprBoard` should not ship. It collides with an archived project for the same audience and implies
+Hyprland-only. Shortlist: **Sill**, **Northlight**, **Veranda**, **Loggia**, **Dooryard**. No
+clearance performed. Resolve before the first package.
 
-Decide before the AUR package, because renaming a package is worse than renaming a repo.
+## Limits of this research
 
-## What was not possible
-
-- GitHub's REST API hit its unauthenticated rate limit (60/h), so star counts and metadata were
-  taken from `ungh.cc` and repository HTML/raw files instead.
-- The web search provider returned HTTP 403 for most queries, and Reddit's JSON endpoints were
-  blocked. Community evidence therefore comes from GitHub search, READMEs, source inspection, and
-  issue trackers, not from a systematic Reddit/forum census.
-- Some previously known projects no longer resolve on GitHub (`Flame-HQ/flame`, `Tabliss/tabliss`,
-  `rubynho/renewed-tab`). That churn is itself a finding: the new-tab ecosystem is less stable than
-  it looks.
+- GitHub's unauthenticated API rate-limits aggressively; star counts come from `ungh.cc` snapshots.
+- Reddit thread bodies were largely unreachable; quotes are search-result excerpts.
+- No live Hyprland session existed during the code-level research, so compositor behaviour is read
+  from the 0.57.2 source, not observed. The probes to run are listed in
+  [06 - Architecture](06-architecture.md) §17.
+- Qt accessibility on Hyprland has not been tested with Orca.
 
 ## Decision requested
 
-Approve one of:
-
-- **A. Build** the plan in [06 - Architecture](06-architecture.md), starting at M1. (Recommended)
-- **B. Build a thinner MVP** - clock, search, shortcuts, todo, weather only - and defer calendar.
-- **C. Do not build**; adopt Noctalia for the shell and waylandar for the calendar, accepting the
-  missing dashboard grid.
-
-If A or B, also confirm the name choice.
+1. Approve the **normal-window + special-workspace ambient** architecture.
+2. Approve **Qt 6 + QML** as the stack.
+3. Pick a name, or accept `hyprboard` as an internal identifier until release.
+4. Approve the **cheap tests first** sequence in [05 - Recommendation](05-recommendation.md) §8 rather
+   than starting with the full build.
