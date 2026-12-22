@@ -1,6 +1,10 @@
 # Meez — expert review brief
 
 **Version:** 1.0, 2026-12-22
+**Status:** answered 2026-12-22. Reviews: [`research/expert-a.md`](../research/expert-a.md) (GO WITH
+CHANGES) and [`research/expert-b.md`](../research/expert-b.md) (RECONSIDER). The disposition of every
+question is in [08 - Decisions](08-decisions.md#expert-review-outcomes-2026-12-22). This brief is kept
+as sent; do not edit the questions after the fact.
 **Purpose:** give an independent expert enough context to review the concept, the architecture and the
 first milestone, and to answer specific open questions.
 **How to use it:** read it end to end, then answer in the fixed format in §11. Do not write code.

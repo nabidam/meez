@@ -190,7 +190,7 @@ hyprctl eval 'return hl.get_active_workspace().name'
 ### Binds for the board
 
 ```lua
-hl.bind("SUPER + 1",        hl.dsp.focus({ workspace = "name:home" }))
+hl.bind("SUPER + B",        hl.dsp.focus({ workspace = "name:home" }))  -- a free key, not SUPER+1
 hl.bind("SUPER + SHIFT + H", hl.dsp.window.move({ workspace = "name:home" }))
 
 -- ambient overlay: toggle takes the bare name, everything else wants the special: prefix

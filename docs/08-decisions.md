@@ -52,7 +52,9 @@ Evidence: `research/dashboard-prior-art.md`, `docs/06-architecture.md`.
 
 ## ADR-002: Two roles, two workspaces, one binary
 
-**Status:** accepted, 2026-12-22.
+**Status:** superseded in part by ADR-008 (ambient deferred from v1) and ADR-009 (one process, one
+window per role, no second instance). Kept for the reasoning about named versus special workspaces.
+Original status: accepted, 2026-12-22.
 
 | Role | Surface | Workspace | Trigger |
 | --- | --- | --- | --- |
@@ -78,6 +80,8 @@ Evidence: `research/hyprland-integration.md` §1, `docs/06-architecture.md`.
 ## ADR-003: Qt 6 LTS + QML, C++ models, KF6 services
 
 **Status:** accepted, 2026-12-22. **Supersedes:** Quickshell/QML as the implementation runtime.
+**Narrowed by ADR-008/009:** KF6 is optional; `KIdleTime` is not a v1 dependency. `KCoreAddons`
+(`KDBusService`) and `KCalendarCore` remain.
 
 | Layer | Choice |
 | --- | --- |
@@ -114,7 +118,8 @@ Evidence: `research/stack-survey.md`.
 
 ## ADR-004: Ambient mode is not a lock screen
 
-**Status:** accepted, 2026-12-22.
+**Status:** policy retained; **schedule superseded by ADR-008** (ambient is not in v1). If ambient
+returns, every rule below applies unchanged. Original status: accepted, 2026-12-22.
 
 The board never claims to lock the session, never draws over a lock surface, and never calls a
 compositor or shell command that pretends to lock. Locking stays with the existing lock client.
@@ -176,7 +181,9 @@ Evidence: `research/product-and-demand.md` §5.4, `research/stack-survey.md` §8
 
 ## ADR-007: The name is Meez
 
-**Status:** accepted, 2026-12-22. **Supersedes:** the earlier "drop HyprBoard, final name open" entry.
+**Status:** re-opened for publication, 2026-12-22. The working name, binary
+and paths remain `meez` during development. Original status: accepted, 2026-12-22. **Supersedes:** the
+earlier "drop HyprBoard, final name open" entry.
 
 Public name: **Meez** (میز, Persian for "desk" or "table"). Binary and package `meez`; application
 id `org.meez.Board`; config `~/.config/meez`; data `~/.local/share/meez`; D-Bus name
@@ -191,6 +198,19 @@ No trademark or registry clearance has been performed. Before publishing: AUR RP
 GitHub org availability, DNS, and a plain search for "<name> linux desktop". Known noise: `meez.com`
 was a defunct avatar service.
 
+**Update 2026-12-22 (post-review).** Reviewer B found two collisions that the earlier search missed:
+
+- [`getmeez.com`](https://getmeez.com) is an active recipe-management and food-costing **software**
+  company (1,200+ kitchens). It is not a Linux desktop app, but it is software, it owns the
+  "meez" name, and it ranks first for the word.
+- [`mise`](https://mise.jdx.dev/) is a widely used developer tool explicitly pronounced "meez", which
+  is the exact audience this project targets.
+
+Reviewer A independently found the name undistinctive and uncleared. The decision is therefore
+re-opened: keep `meez` as the development identifier, but do **not** publish packages, a domain or a
+trademark claim under it until the user chooses between keeping it, qualifying it (for example
+"Meez Board"), or renaming. No code or path change happens before that decision.
+
 Interface language: **English by default**. Persian ships as a complete translation with RTL
 mirroring, Persian digits and the Jalali calendar; Jalali is also selectable in an English UI.
 
@@ -198,11 +218,183 @@ Evidence: `research/product-and-demand.md` §9.
 
 ---
 
+## Expert review outcomes (2026-12-22)
+
+Two reviewers answered [09 - Expert review brief](09-expert-review-brief.md). Full text:
+[review A](../research/expert-a.md), [review B](../research/expert-b.md).
+
+| Reviewer | Verdict | One-line reason |
+| --- | --- | --- |
+| A | **GO WITH CHANGES** | Legitimate niche; the risk is that the author stops opening the board. |
+| B | **RECONSIDER** | The board is viable, but pre-lock ambient adds security theater and Wayland failure modes. |
+
+Per §12 of the brief, the verdicts are recorded with the reviewer's reason. They are not adopted
+silently; the tables below say what changed and what did not.
+
+### Adopted because both reviewers agreed
+
+| Point | A | B | Change |
+| --- | --- | --- | --- |
+| P2: do not contribute to or fork niri-dash as the default | DISAGREE | DISAGREE (conditional) | Build a smaller implementation. Read niri-dash for concepts only. |
+| A3: Qt 6 + QML is the right toolkit | AGREE | AGREE | Unchanged. KF6 becomes optional, not architectural. |
+| A4: fixed 12×8 grid with integer spans | AGREE | AGREE | Persistence stays integer cells; no 0..1 fractions, no freeform. |
+| A5: one process | AGREE | AGREE | ADR-009. The second process in ADR-002 is withdrawn. |
+| A6: refuse multi-monitor in v1 | AGREE | AGREE | Single configured monitor; `doctor` fails visibly if ambiguous. |
+| S2: default-deny ambient privacy, no free text | AGREE | AGREE | Policy strengthened; calendar is free/busy only. |
+| M1: compositor spikes before scaffolding | AGREE | AGREE | ADR-011 / roadmap: Spike A is day one, before CMake or CLI. |
+| D2/D3: no plugin API; isolate compositor calls | AGREE | AGREE | ADR-005 stands; `Platform` adapter is the only compositor caller. |
+| Dogfood before expanding scope | AGREE | AGREE | ADR-011: 14-day gate after M1, before edit mode. |
+
+### Deferred, narrowed, or adopted with a dissent
+
+| Point | A | B | Decision and reason |
+| --- | --- | --- | --- |
+| Ambient in v1 | PARTLY: experiment, **not a launch requirement**; test it in week one | DISAGREE: **cut it from v1**; it duplicates DMS, fails multi-monitor, risks wake-input leaks | **Deferred from v1** (ADR-008). A's "not launch-critical" and B's concrete failure modes point the same way for scheduling. The requirement is preserved as a post-v1 mode with an admission test, not deleted. |
+| Second process | DISAGREE with two processes | DISAGREE; contradicts `KDBusService::Unique` | One process (ADR-009). |
+| Flatpak | AGREE: later, with documented degradation | PARTLY: drop it entirely | Stays **deferred and unbuilt**. Neither reviewer asked to build it now; A keeps the option, B's sandbox argument is recorded in ADR-006. |
+| Persian sequencing | AGREE: architectural, not cosmetic | PARTLY: keep i18n hooks, defer RTL mirroring until the English board proves useful | Keep the first-class requirement. `tr()` plumbing and locale-aware formatting start in M1; the full RTL/Jalali pass stays in M3. |
+| Minimum useful board (M1) | Clock, shortcuts, **one information widget**, persistence | Clock, read-only `.ics` agenda, Markdown todo, no launcher, no ambient | M1 ships clock, shortcuts and a Markdown todo (the information widget). `.ics` agenda moves to M3. |
+| Name | No clearance; not distinctive | Two concrete collisions: `getmeez.com` and `mise` ("meez") | **Re-opened** (ADR-007 update). Working name stays Meez until the user decides; do not publish under it yet. |
+
+### Single-reviewer evidence adopted
+
+- **B:** stick to Qt 6.8 LTS APIs even though the dev box has 6.12. Already policy in ADR-003; now
+  explicit in the build rules.
+- **B:** window rules must not match `class` alone. The home rule also catches the ambient window,
+  settings, and dialogs. Adopted as exact-title matching in ADR-009.
+- **B:** `emptyn` launching is racy for single-instance apps. Adopted as ADR-010.
+- **B:** never auto-edit or parse Hyprland configs. Already ADR-006/`doctor`; restated.
+- **A:** remove theme infrastructure until there is an interface to theme. M1 keeps only palette
+  tokens the first board needs.
+- **A:** test shortcut launches with real applications, not just process exit codes. Added to M1 and
+  the test matrix.
+
+### Not adopted
+
+- **B's "drop ambient from the product"**: the user requirement includes an away mode. It is removed
+  from v1 scope, not from the design backlog; ADR-008 sets the re-entry test.
+- **B's "drop Flatpak from the product"**: no Flatpak work is scheduled, but closing the channel
+  permanently is a distribution decision. B's sandbox evidence is recorded; it is not evidence about
+  demand.
+- **A's week-one ambient probe**: moved behind the home-board dogfood gate. Testing ambient before
+  the board is used spends the risk budget on the secondary mode.
+
+---
+
+## ADR-008: V1 is the home board; ambient is deferred
+
+**Status:** accepted, 2026-12-22. **Supersedes:** the two-role v1 scope in ADR-002 and the ambient
+schedule in ADR-004. **Narrows:** ADR-004's security policy, which remains binding if ambient
+returns.
+
+v1 ships **one role and one window**: the fullscreen home board on `name:home`. There is no idle
+timer, no `--ambient` mode, no `special:ambient` window rule in `setup --print`, and no `KIdleTime`
+dependency. The `special:ambient` design is kept in 06 §10 as a post-v1 proposal.
+
+Why:
+
+- Reviewer A: ambient is a secondary presentation mode, "not a launch requirement"; the home board is
+  the product.
+- Reviewer B: pre-lock ambient duplicates DMS's idle/lock role, cannot cover multiple monitors from
+  one special workspace, and an unfocused overlay can pass the wake keypress to the hidden window
+  underneath. Those are product-killing failure modes, not polish.
+- Both put the home board first. Shipping ambient before the board is used daily spends the schedule
+  on the mode with the most security surface and the least evidence.
+
+Re-entry gate (all must pass on a live session before ambient is scheduled):
+
+1. The first keypress or click on an unfocused ambient window cannot reach the window underneath.
+2. Exact-title window rules keep home, ambient, settings and dialogs on their own workspaces; no
+   rule bleed.
+3. DMS 2.2.1 and the app do not run two idle policies; exactly one lock screen appears.
+4. Privacy is default-deny with no free-text fields: clock, date, weather, aggregate counts and
+   free/busy only. Notes, todo text, calendar titles and command output never appear.
+5. Multi-monitor is either fully blanked on every output or ambient refuses to start. One covered
+   monitor beside an exposed one is a failure.
+
+If any check fails, the answer is "configure DMS or hyprlock", not "ship it anyway".
+
+---
+
+## ADR-009: One process, one window per role
+
+**Status:** accepted, 2026-12-22. **Supersedes:** ADR-002's second-instance process model.
+
+One process owns the application. In v1 it opens exactly one window. If ambient is admitted later,
+it is a **second window in the same process**, with shared state, one config watcher and one
+`KDBusService::Unique` registration. A second process is not the design and is only a documented
+fallback if per-window identity proves impossible.
+
+Why: two processes double the Qt/QML floor (~59 MB each measured), duplicate polling and config
+reload, and force IPC for state that is already in memory. They also contradict single-instance
+D-Bus activation unless a second service name is invented.
+
+Window identity:
+
+- Wayland `app_id` is set per process by Qt, not per window, so `class` alone cannot separate two
+  windows in one process.
+- Both the home and (future) ambient rules therefore match an **exact title** set in C++ before the
+  window is shown, not `class` alone. The home rule also matches its exact title so settings and
+  dialogs do not inherit fullscreen or `name:home`.
+- Spike A verifies that the title is present when Hyprland evaluates the rule. If it is not, the
+  fallback is a second process with a distinct desktop identity, recorded as a last resort.
+
+The `KIdleTime` row is removed from ADR-003's v1 dependency list for the same reason: no idle source
+is needed without ambient.
+
+---
+
+## ADR-010: Shortcut launches never pre-switch to an empty workspace
+
+**Status:** accepted, 2026-12-22. **Supersedes:** the "exec on `emptyn`, then focus `emptyn`" flow in
+06 §5.3.
+
+Launching an app must not move the user before the app has a window. The flow is:
+
+1. Launch with a PID-bound workspace rule (`exec_cmd` + `workspace = "emptyn silent"`), or a
+   class-keyed fallback rule for apps that fork.
+2. Observe the compositor until a window for that PID or class maps, with a short timeout.
+3. Focus the target workspace **only after** the window maps there.
+4. If the app instead raises an existing window (Firefox, VS Code, a single-instance app), focus that
+   window's workspace; do not leave the user on a blank one.
+5. If no window appears, stay on the board and report the failure. Never switch first.
+
+The workspace must be created by the rule, not by focusing an empty selector. `misc:
+initial_workspace_tracking` defaults to 1 with a ~10 s token, so every launch passes an explicit
+workspace.
+
+Test with real applications in M1, including one already running: browser, editor, terminal, and an
+app with its own user workspace rule.
+
+---
+
+## ADR-011: M1 ends with a 14-day dogfood gate
+
+**Status:** accepted, 2026-12-22.
+
+No edit mode, drag/resize, calendar, weather or ambient work starts until the static M1 board has
+been the author's daily landing workspace for **14 consecutive days**, with:
+
+- at least one useful shortcut launch per working day;
+- a visibility log (the app already knows when its window is focused/visible);
+- a written verdict: does it save opening several apps, or is it decoration?
+
+Threshold: fewer than 10 minutes visible per day, or fewer than 4 days per week, triggers the kill
+criterion in 05 §9. The project may continue as a personal build; it does not continue adding
+features on the assumption that it will be used.
+
+Why: both reviewers named abandonment as the top risk, above any compositor bug. Reviewer A: "users
+enjoy configuring them more than using them"; Reviewer B: habit decay leaves the home workspace
+unvisited. A gate is cheaper than discovering this after M5.
+
+---
+
 ## Open questions
 
-1. Does the ambient overlay on `special:ambient` behave correctly on a live 0.57.2 session? Three
-   probes are listed in `research/hyprland-integration.md` §8 and have not been run.
-2. Is the home board used often enough to justify it? The author's own usage is the kill criterion.
-3. Does the away screen belong on the lock surface instead of a separate pre-lock surface? Apple
-   ships widgets on the lock screen; Linux lock clients are a security-sensitive place to innovate.
-4. Qt Quick accessibility is opt-in per item; an Orca pass on Hyprland is required before v1.
+1. Does a titled fullscreen normal window land on `name:home`, survive restart, and keep focus? Spike
+   A, not yet run: no live session was available during research.
+2. Is the board visited often enough to justify M2? ADR-011's 14-day log is the criterion.
+3. Does ambient pass the ADR-008 re-entry gate, and is it worth the security surface? Deferred.
+4. Does the name survive clearance? `getmeez.com` is an active culinary software company and `mise`
+   is pronounced "meez"; both are search collisions in the target audience. Decide before publishing.
+5. Qt Quick accessibility is opt-in per item; an Orca pass on Hyprland is required before v1.

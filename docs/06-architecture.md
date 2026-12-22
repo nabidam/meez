@@ -1,7 +1,8 @@
 # Architecture and implementation plan
 
-Status: rewritten 2026-12-22 for the **normal application** concept. The previous revision of this
-document described a Quickshell layer-shell overlay; that design is superseded. See
+Status: rewritten 2026-12-22 for the **normal application** concept, then revised after two external
+reviews (ambient deferred, one process, spikes first). The previous revision of this document
+described a Quickshell layer-shell overlay; that design is superseded. See
 [08 - Decisions](08-decisions.md).
 
 Assumptions:
@@ -10,7 +11,10 @@ Assumptions:
 - Hyprland 0.57+ is the first target. Other desktops and X11 are out of scope for v1.
 - DMS/Dux Shell 2.2.1 is present on the reference machine and owns notifications, Polkit, idle and
   lock. The app is additive and must not claim those roles.
-- The binary is `meez`, the application id is `org.meez.Board` (ADR-007).
+- **v1 has one process, one window and one role: the home board.** Ambient is deferred (ADR-008).
+  If it returns, it is a second window in the same process (ADR-009).
+- v1 targets **one configured monitor**. Ambiguous or multi-monitor setups fail visibly in `doctor`.
+- The binary is `meez`, the application id is `org.meez.Board` (ADR-007, name re-opened).
 
 ---
 
@@ -21,17 +25,19 @@ Assumptions:
 | Normal window, not a shell | Qt/GTK window, not layer-shell. No bar, tray, notification daemon, or Polkit agent. |
 | Fullscreen on a dedicated workspace | Compositor rule, not app code. The app cannot choose its workspace or monitor. |
 | Minimize / restore / stay open | Ordinary window lifecycle. No focus-stealing hacks. |
-| Clicking a shortcut opens apps elsewhere | Compositor dispatch. The app shells out to a `Platform` adapter. |
-| Screensaver-like board | A second window on a special workspace, plus an idle timer. Never a lock surface. |
+| Clicking a shortcut opens apps elsewhere | Compositor dispatch. The app shells out to a `Platform` adapter and focuses only after the window maps. |
+| User-arranged widgets | A real grid model with integer spans, persistence and collision handling. |
+| Single monitor in v1 | One named monitor in the rule; `doctor` refuses ambiguity. |
 | Persian/RTL/Jalali first-class | Affects the toolkit choice, not just strings. |
-| User-arranged widgets | A real grid model with spans, persistence and collision handling. |
+| Away/ambient board (post-v1) | A second window on a special workspace plus an idle timer; gated by ADR-008, not built now. |
 
 Two hard limits follow, and the architecture is built around them rather than pretending otherwise:
 
 1. A client cannot place itself on a workspace, pick a monitor, or force another app onto a
    workspace. Those are compositor policies. Ship config and a `doctor` command.
-2. A normal window cannot draw over the current workspace. Ambient mode works by living on a
-   **special** workspace, which the compositor renders above the active one without switching.
+2. A normal window cannot draw over the current workspace. The deferred ambient mode would work by
+   living on a **special** workspace, which the compositor renders above the active one without
+   switching. That is source-read, not yet observed; it does not affect v1.
 
 ---
 
@@ -41,8 +47,8 @@ Two hard limits follow, and the architecture is built around them rather than pr
 | --- | --- | --- |
 | UI | Qt Quick (QML) | Declarative per-property animation, native RTL, real toplevel window |
 | Logic | C++20, `QObject` models exposed to QML | Board state stays out of JavaScript |
-| Qt floor | 6.8 LTS for distribution; 6.11 inside Flatpak; 6.12 on the dev box | Widest LTS baseline; guard newer APIs |
-| Services | KF6: `KIdleTime`, `KCoreAddons` (`KDBusService`), `KCalendarCore` | All in `org.kde.Platform`, LGPL, dynamic linking |
+| Qt floor | 6.8 LTS for distribution; 6.11 inside Flatpak; 6.12 on the dev box | Widest LTS baseline; build only against 6.8 APIs |
+| Services | KF6 optional: `KCoreAddons` (`KDBusService`), `KCalendarCore` | `KIdleTime` only if ambient is admitted post-v1 |
 | Persistence | JSON layout/settings; SQLite for notes, todo and event cache | Config hand-editable and diffable; user data queryable |
 | Calendar | `KCalendarCore` over local `.ics`; `vdirsyncer` for sync | No OAuth, no provider backends in v1 |
 | Weather | Open-Meteo + Nominatim geocoding | No key, cache last good response |
@@ -70,35 +76,45 @@ Two hard limits follow, and the architecture is built around them rather than pr
 
 Jalali, Persian digits and shaping are native. No `jalaali-js` port, no `libjalali`, no JS date math.
 
+KF6 is not an architectural requirement. The core builds against Qt alone; a KF6 component is linked
+only when it replaces code that would otherwise be written here (`KDBusService` for single-instance
+D-Bus, `KCalendarCore` for `.ics`). Reviewer A's rule: "avoid making every KDE Framework a mandatory
+architectural dependency". Reviewer B's: drop `KIdleTime` when ambient is cut. Both are applied.
+
 ---
 
 ## 3. Process model
 
-One process, one window per mode. No daemon.
+One process. In v1 it owns exactly one window. No daemon, no second instance.
 
 ```
 meez                       normal launch: home board window
-meez --ambient             second instance: ambient window on special:ambient
 meez show|toggle|hide      talk to the running instance over D-Bus, else start one
 meez settings              settings window
-meez doctor                print the Hyprland config this app needs
+meez doctor                check the compositor and print the expected config
+meez setup --print         print the Hyprland snippet for this version
 ```
 
 - `KDBusService` provides single-instance and D-Bus activation, with a `QLocalServer` fallback.
-- `meez show` activates the existing instance; it does not spawn a second board.
-- The ambient instance is separate on purpose: it has its own window, its own workspace and its
-  own title, so one window rule cannot confuse the two roles.
-- A crash takes down one window. Hyprland and the session are unaffected.
+- `meez show` activates the existing instance; it never spawns a second board.
+- `--ambient` does not exist in v1. If ambient returns, it is a **second window in the same
+  process** (ADR-009), not a second application: shared model, one config watcher, one D-Bus
+  registration.
+- A crash takes the window down. Hyprland and the session are unaffected.
 
 ```
 Hyprland
-  └─ meez (home)      normal window, fullscreen, name:home
-  └─ meez (ambient)   normal window, fullscreen, special:ambient
+  └─ meez (home)   normal window, fullscreen, name:home
        ├─ BoardModel -> WidgetInstance list
        ├─ GridGeometry   cell <-> pixel, snap, collision, RTL mirror
        ├─ WidgetRegistry built-in descriptors
-       └─ services: Idle, Calendar, Weather, Note/Todo, Theme, Platform
+       └─ services: Calendar, Weather, Note/Todo, Theme, Platform
 ```
+
+**Window identity.** Qt sets the Wayland `app_id` per process, not per window. With one window this is
+moot. If a second role is added, both rules must match an exact title set in C++ **before** `show()`,
+never `class` alone: otherwise the home rule also catches ambient, settings and dialogs (ADR-009).
+Spike A verifies the title is present when Hyprland evaluates the rule.
 
 Timers are gated on window visibility. A hidden or minimized board does not poll, except a 60 s
 clock.
@@ -113,9 +129,9 @@ meez/
 ├─ src/
 │  ├─ main.cpp
 │  ├─ app/
-│  │  ├─ Application.{h,cpp}     # Home | Ambient, window lifecycle
+│  │  ├─ Application.{h,cpp}     # home window lifecycle; ambient role reserved post-v1
 │  │  ├─ SingleInstance.{h,cpp}  # KDBusService + QLocalServer fallback
-│  │  └─ Cli.{h,cpp}             # show|toggle|hide|ambient|settings|doctor
+│  │  └─ Cli.{h,cpp}             # show|toggle|hide|settings|doctor|setup
 │  ├─ board/
 │  │  ├─ BoardModel.{h,cpp}      # ordered WidgetInstance list, add/remove/move
 │  │  ├─ WidgetInstance.{h,cpp}  # typeId, col,row,colSpan,rowSpan, settings
@@ -125,28 +141,29 @@ meez/
 │  │  ├─ WidgetRegistry.{h,cpp}  # built-in descriptors (v1)
 │  │  └─ ManifestLoader.{h,cpp}  # reserved for v2; not shipped
 │  ├─ services/
-│  │  ├─ IdleService.{h,cpp}     # KIdleTime, ambient trigger, media exception
 │  │  ├─ CalendarService.{h,cpp} # KCalendarCore, .ics watch
 │  │  ├─ WeatherService.{h,cpp}  # QNetworkAccessManager + Open-Meteo
 │  │  ├─ NoteStore.{h,cpp}       # JSON/Markdown now, SQLite later
 │  │  └─ Theme.{h,cpp}           # palette, font scale, RTL flag
 │  └─ platform/
-│     ├─ Platform.h              # placeOnWorkspace, openOnWorkspace, capabilities
+│     ├─ Platform.h              # launchAndPlace, focusAfterMap, capabilities
 │     ├─ HyprlandAdapter.cpp     # hyprctl / IPC socket
 │     └─ GenericAdapter.cpp      # degraded: plain launch, no workspace control
 ├─ qml/
 │  ├─ Main.qml
 │  ├─ Board/{BoardView,WidgetFrame,DragPreview,GridGhost,ResizeHandles}.qml
-│  ├─ Ambient/AmbientView.qml
-│  ├─ Widgets/{Clock,Weather,Calendar,Agenda,Todo,Notes,Shortcuts,Search}.qml
+│  ├─ Widgets/{Clock,Weather,Calendar,Agenda,Todo,Notes,Shortcuts,Command}.qml
 │  └─ Settings/{SettingsWindow,WidgetPicker}.qml
 ├─ data/
 │  ├─ org.meez.Board.desktop
 │  ├─ org.meez.Board.metainfo.xml
 │  └─ presets/default.json
-├─ packaging/{aur,flatpak,nix}/
+├─ packaging/{aur,nix}/          # Flatpak deferred, not built
 └─ tests/{unit,gui}/
 ```
+
+`qml/Ambient/` and `src/services/IdleService` are not present in v1; they are added only if ADR-008's
+gate passes.
 
 Rule: `qml/` holds no business logic; `src/` holds no visual constants. The board model is the
 single source of truth.
@@ -168,12 +185,12 @@ User state never lives in the checkout:
 | Action | Owner | Mechanism |
 | --- | --- | --- |
 | Fullscreen | app | `Window.visibility = Window.FullScreen` |
-| Land on `name:home` at login | compositor | `window_rule { workspace = "name:home silent" }` |
-| Ambient overlay | compositor + app | ambient instance on `special:ambient`, toggled |
-| Open a shortcut app elsewhere | compositor | `hl.dsp.exec_cmd(cmd, { workspace = "emptyn silent" })` |
+| Land on `name:home` at login | compositor | `window_rule { workspace = "name:home silent", monitor = "<one monitor>" }` |
+| One monitor only | compositor | `monitor` effect in the rule; `doctor` refuses ambiguity |
+| Open a shortcut app elsewhere | compositor + app | launch rule, then focus only after the window maps (ADR-010) |
 | No chrome, no gaps | compositor | window and workspace rules |
-| Focus return after ambient | compositor | `setSpecialWorkspace(nullptr)` restores the last focused window |
 | Keep out of the task switcher | — | **not supported.** Hyprland has no skip-taskbar concept, only `tag` for shell-side filtering |
+| Ambient overlay (post-v1) | compositor + app | second window on `special:ambient`, gated by ADR-008 |
 
 The app ships the config, it does not edit it:
 
@@ -187,28 +204,16 @@ meez setup --print     # print the exact snippet for this Hyprland version
 ### 5.2 Hyprland 0.57 Lua configuration
 
 ```lua
--- Home board: a normal window on a persistent named workspace.
+-- Home board: a normal window on a persistent named workspace, one monitor.
 hl.window_rule({
     name = "meez-home",
-    match = { class = "^(meez)$" },
+    -- class alone also matches settings and dialogs; the exact title does not.
+    match = { class = "^(meez)$", title = "^Meez$" },
     workspace = "name:home silent",   -- do not switch to it on spawn
+    monitor = "DP-1",                 -- v1 is single-monitor; setup fills the real name
     fullscreen = true,
     no_initial_focus = true,          -- restarting must not yank the user out of work
     suppress_event = "activate activatefocus",
-    no_blur = true, no_dim = true, no_shadow = true, no_border = true,
-    decorate = false,
-})
-
--- Ambient board: same binary, second instance, special workspace so it can be
--- toggled over the current workspace without switching.
-hl.window_rule({
-    name = "meez-ambient",
-    match = { class = "^(meez)$", title = "^Meez Ambient$" },
-    workspace = "special:ambient silent",
-    fullscreen = true,
-    no_initial_focus = true,
-    suppress_event = "activate activatefocus",
-    idle_inhibit = "none",
     no_blur = true, no_dim = true, no_shadow = true, no_border = true,
     decorate = false,
 })
@@ -219,10 +224,16 @@ hl.workspace_rule({
     no_shadow = true, decorate = false,
 })
 
-hl.bind("SUPER + 1", hl.dsp.focus({ workspace = "name:home" }))
-hl.bind("SUPER + D", hl.dsp.exec_cmd("meez show"))
-hl.bind("SUPER + grave", hl.dsp.workspace.toggle_special("ambient"))
+hl.bind("SUPER + B", hl.dsp.focus({ workspace = "name:home" }))
+hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("meez show"))
 ```
+
+These are example binds, not reserved keys: `setup --print` must warn if either already exists. Do
+not take `SUPER+1` (the dominant work workspace) or `SUPER+D` (often the launcher).
+
+The ambient rule is **not printed in v1**. When ambient is admitted, it is a second window in the
+same process with its own exact title and `workspace = "special:ambient silent"`; see ADR-008 and
+ADR-009.
 
 Notes verified against Hyprland 0.57.2 source:
 
@@ -230,23 +241,40 @@ Notes verified against Hyprland 0.57.2 source:
   layer-**top** surfaces (the DMS bar) and keeps the overlay layer (notifications).
 - `"… silent"` must be the last token and requires the explicit workspace string.
 - `pin` cannot be combined with tiled fullscreen; `binds:allow_pin_fullscreen` defaults to false.
-- `toggle_special` takes the bare name (`"ambient"`); every other dispatcher wants
-  `special:ambient`.
-- A special workspace is destroyed when its last window unmaps (`misc:close_special_on_empty`).
-  The ambient instance must therefore stay resident.
+- The `monitor` effect is required in v1. Without it, a named workspace can land on whichever monitor
+  the compositor chooses, and `doctor` must report that instead of guessing.
+- `no_initial_focus` prevents a restart from pulling focus; Spike A checks that it does not also
+  prevent the first show after login.
 - A named normal workspace needs `persistent = true` to survive being empty.
+- Title matching is checked at map time. The app sets the title in C++ before `show()`; Spike A
+  verifies the rule sees it. If it does not, the fallback is a distinct desktop identity, not a
+  class-only rule.
+- `special:ambient` notes (resident window, `toggle_special`, `close_special_on_empty`) are kept for
+  the post-v1 design, not applied in v1.
 
 ### 5.3 Launching apps from the board
 
-```lua
--- bind provided by the user, or run by the app through the Platform adapter
-hl.dispatch(hl.dsp.exec_cmd(app_command, { workspace = "emptyn silent" }))
-hl.dispatch(hl.dsp.focus({ workspace = "emptyn" }))
+The old flow (`exec` on `emptyn`, then focus `emptyn`) is withdrawn (ADR-010). It strands the user on
+a blank workspace when the app is single-instance and raises an existing window. The adapter does:
+
+```text
+1. Resolve the .desktop Exec, expand field codes, quote arguments.
+2. Register a PID-bound launch rule:
+     exec_cmd(cmd, { workspace = "emptyn silent" })
+   plus a class-keyed fallback rule for apps that fork or hand off.
+3. Watch Hyprland's client list / openwindow events for that PID or class.
+4. On map: focus the window's actual workspace.
+   On an existing window being raised: focus that window's workspace.
+   On timeout (~5 s): stay on the board and report the failure.
 ```
+
+Never focus the target workspace before step 4. The board stays visible because focus moves only
+after the app has somewhere to put it.
 
 `empty`, `emptym` and `emptyn` are source-supported workspace selectors meaning first free, same
 monitor, next free. They are undocumented on the wiki, so `doctor` probes them and falls back to a
-numbered workspace if they fail.
+numbered workspace if they fail. The workspace is created by the rule, not by focusing an empty
+selector.
 
 Gotchas the adapter must handle:
 
@@ -254,14 +282,19 @@ Gotchas the adapter must handle:
   workspace for ~10 s. Always pass an explicit `workspace` rule when launching from the board.
 - Inline `exec_cmd` rules match the spawned PID. Apps that fork or hand off to an existing instance
   lose the rule, so a `class`-keyed window rule acts as fallback.
-- `exec_cmd` runs through a shell; `exec_raw` does not. Use `exec_cmd` for anything with arguments.
+- `exec_cmd` runs through a shell; `exec_raw` does not. Use `exec_cmd` for anything with arguments,
+  and never interpolate unvalidated user text into it.
+- An app with its own user workspace rule should win. Check for an existing window before creating a
+  new workspace; do not fight a rule the user wrote.
 
 ### 5.4 Startup
 
 - A systemd user unit (`meez.service`) or one `exec-once` line starts the board.
+- `meez` is the only process. A second launch activates the first over D-Bus.
 - `hl.on("hyprland.start")` is for compositor glue only. Do not put a blocking wait in it.
 - On this machine, add `require("meez")` after the DMS window rules. Never write inside the
   `DMS_STARTUP_BEGIN` / `DMS_STARTUP_END` markers.
+- The app never edits the Lua config. It prints a block; the user pastes it.
 
 ---
 
@@ -282,11 +315,13 @@ rect(c,r,cs,rs) = (margin + c*(cw+gap), margin + r*(ch+gap),
                    cs*cw + (cs-1)*gap,  rs*ch + (rs-1)*gap)
 ```
 
-Because the grid is fixed, a span is a fraction of the usable area: a 3-column card is 25% of the
-width, a 2-row card is 25% of the height. That is the property that makes a layout survive resolution
-changes, fractional scaling and a changed bar height. Nisfere stores the same idea as floats in
-0..1 of the room; this project stores it as integer cells, which is easier to hand-edit and gives
-snapping for free.
+Because the grid is fixed, a span is a **proportion** of the usable area: a 3-column card is 25% of
+the width, a 2-row card is 25% of the height. That is the property that makes a layout survive
+resolution changes, fractional scaling and a changed bar height. Nisfere stores the same idea as
+floats in 0..1 of the room; this project stores **integer cells only**. There is no fractional
+geometry in the file, no free positioning, and no rounding drift on resize: a span is a count, and
+`GridGeometry` derives pixels from it. Reviewer B's objection to fractional `0..1` storage is
+accepted; Reviewer A's fixed-grid recommendation is the same decision.
 
 ### 6.1 Do not use GridView
 
@@ -332,10 +367,10 @@ via `LayoutMirroring.enabled`, which is correct there.
 ### 6.4 Persistence key
 
 Key layouts on **column count** (`"12x8"`, `"6x8"`), not pixel resolution. Resolution and scale
-changes keep the same layout because the grid is fractional; only a genuinely narrower board (a
-portrait monitor or a small window) switches to the 6-column layout. Two 1080p monitors share one
-file, and an ultrawide reshapes the same cells instead of inventing a second layout. Users who want a
-different arrangement there can add an aspect override (`"21x9"`); the default is one file.
+changes keep the same layout because cells are proportional; only a genuinely narrower board (a
+portrait monitor or a small window) switches to the 6-column layout. An ultrawide reshapes the same
+cells instead of inventing a second layout. Users who want a different arrangement there can add an
+aspect override (`"21x9"`); the default is one file. Multi-monitor layouts are post-v1.
 
 ### 6.5 Default board
 
@@ -343,8 +378,7 @@ different arrangement there can add an aspect override (`"21x9"`); the default i
 | --- | ---: | ---: | ---: | ---: |
 | Clock | 0 | 0 | 4 | 2 |
 | Weather | 4 | 0 | 3 | 2 |
-| Search | 7 | 0 | 5 | 1 |
-| Shortcuts | 7 | 1 | 5 | 1 |
+| Shortcuts | 7 | 0 | 5 | 2 |
 | Todo | 0 | 2 | 4 | 4 |
 | Calendar | 4 | 2 | 4 | 4 |
 | Notes | 8 | 2 | 4 | 2 |
@@ -401,6 +435,17 @@ That covers most "put my own thing on the board" requests with no API promise an
 fiction. QML plugins are unsandboxed by construction; adding a manifest would only add the
 appearance of a boundary.
 
+Execution limits, because this is arbitrary local code, not just another widget (both reviewers):
+
+- one configured command string per card; a newline is rejected, so it is not a script channel;
+- `QProcess` with a 5 s timeout, process-group kill, and no terminal;
+- stdout capped at 64 KiB, truncated with a visible marker; stderr is logged, never rendered;
+- interval floor 30 s, and the command does not run while the board is hidden;
+- no shell interpolation of widget data; the command is passed as configured by the user;
+- a shared or downloaded layout that contains a command card is **untrusted**: importing it prompts
+  for explicit confirmation and shows the command before it is enabled;
+- the widget description states that it runs with the user's privileges.
+
 Out-of-tree QML loading (`QQmlComponent::isError()`, per-widget error isolation) exists in Qt and is
 reserved for v2. It is not designed now, because an API with three users is all API and no users.
 
@@ -412,12 +457,14 @@ reserved for v2. It is not designed now, because an API with three users is all 
 | --- | --- | --- | --- |
 | Clock | `QDateTime` | 1 s while visible | Digital/analog, Persian digits, Jalali + Gregorian |
 | Weather | Open-Meteo + Nominatim | 10 min; cache 60 min | No key; show "updated X min ago" |
-| Search | `.desktop` index, math parser, `xdg-open` | on keystroke | Apps first; defer if it cannot beat rofi/fuzzel |
 | Shortcuts | `.desktop` parsing | on directory change | `QFileSystemWatcher`; icon from theme |
 | Todo | JSON/Markdown, SQLite later | on write | `- [ ]` lines; no sync |
 | Notes | Markdown files | on write | Preview via Qt Markdown; no WYSIWYG |
 | Calendar | `KCalendarCore` over `.ics` | 5 min + `inotify` | Month + agenda; read-only |
-| Command | `QProcess` | user interval | stdout text or one JSON line |
+| Command | `QProcess` | user interval, floor 30 s | stdout text or one JSON line; see §7.1 limits |
+
+Search is explicitly cut from v1: it loses to rofi/fuzzel and drags in a launcher's scope. Reviewer A
+and B both argued against building a general-purpose launcher.
 
 Calendar is the risky service: read-only `.ics` only in v1, `vdirsyncer` for sync, no OAuth, no
 CalDAV write. Recurrence support comes from `KCalendarCore`, which is more complete than a
@@ -446,7 +493,11 @@ identifying User-Agent and at most one request per second.
 
 ---
 
-## 10. Ambient mode and idle
+## 10. Ambient mode and idle (post-v1, not scheduled)
+
+**Status:** deferred by ADR-008. This section is the design if the mode is admitted, not a v1 task.
+Nothing here is built, no `KIdleTime` is linked, and `setup --print` does not emit a special
+workspace rule. The five-point gate in ADR-008 decides whether it is scheduled at all.
 
 ### 10.1 Policy
 
@@ -459,9 +510,22 @@ idle 20 min  -> the existing lock policy runs (DMS here, hyprlock elsewhere)
 input        -> hide special:ambient, or stay covered by the lock surface
 ```
 
-Ambient renders the **same widgets as the board**, through the same model, with a different profile:
-a visibility allowlist, larger type, no interactive chrome, and content that is useful from across a
-room. There is no separate screensaver format and no separate data path.
+Ambient renders the **same widgets as the board**, through the same model, with a stricter profile:
+a default-deny allowlist, larger type, no interactive chrome, and content useful from across a room.
+There is no separate screensaver format and no separate data path.
+
+Privacy is default-deny, with **zero free-text fields** (both reviewers):
+
+- public: clock, date, weather;
+- aggregate counts only: number of open todos, number of remaining events;
+- calendar: free/busy blocks, never titles, attendees or locations;
+- never: notes, todo text, command output, search queries, notification contents;
+- no "opt in per widget" in the first version. A widget type is either safe for ambient or it is not
+  on the ambient allowlist. Adding a free-text field to that list requires a new review.
+
+Ambient must cover **every output** or refuse to start. One blanked monitor beside an exposed one is
+the failure Reviewer B named; a single special workspace cannot span monitors, so multi-monitor
+ambient needs per-output surfaces or is not shipped.
 
 Precedent worth copying: omarchy-screensafe owns its renderer, borrows the compositor's idle timer,
 ships its content as data, and hash-binds approval for video. Copy the ownership split — the app
@@ -470,12 +534,14 @@ work (flashing limits, confined workers) is the right bar for anything animated 
 
 ### 10.2 Idle source
 
-`KIdleTime` with the `ext-idle-notify-v1` backend. Create one notification at the ambient timeout,
-obeying inhibitors so video playback does not trigger the board. Do not use logind `IdleHint`: it is
-set by the session, not by the app.
+Only if ambient is scheduled: `KIdleTime` with the `ext-idle-notify-v1` backend. Create one
+notification at the ambient timeout, obeying inhibitors so video playback does not trigger the board.
+Do not use logind `IdleHint`: it is set by the session, not by the app.
 
 On this machine DMS owns idle and lock. Installing `hypridle` beside it would create two policies
-and two lock callers, so the app reads idle itself and leaves lock alone.
+and two lock callers. Reviewer B's stronger point: do not run a second idle daemon at all. The app
+must either use DMS's own idle signal (once its D-Bus/hook API is documented) or not ship ambient.
+Reading `ext-idle-notify-v1` beside DMS is a coordination risk, not a neutral observer.
 
 ### 10.3 Suppression
 
@@ -485,10 +551,13 @@ There is no XDG Inhibit portal on Hyprland with XDPH today. The app therefore ch
 
 ### 10.4 Security
 
-- Ambient excludes notes, todo text and calendar titles by default. Each widget opts in.
+- Ambient is default-deny with no free-text fields; see 10.1.
 - Ambient suspends on `LockedHint`.
 - Ambient never inhibits idle or DPMS.
 - With `misc:session_lock_xray = false` (default), the board is not rendered under a lock.
+- An unfocused ambient window must not pass the first keypress or click through to the window
+  underneath. If the compositor cannot guarantee that, ambient is not shipped.
+- If any output cannot be covered, ambient refuses to start rather than exposing a second screen.
 
 ---
 
@@ -513,10 +582,14 @@ heavy widgets, avoid `ShaderEffect` on every card, measure with `ps_mem` and Qt 
 
 - No telemetry, no accounts, no cloud sync in v1.
 - Secrets, if any, live in `~/.config/meez/secrets.json`, mode `0600`, never logged.
-- Launching apps uses parsed `.desktop` `Exec` values, never `sh -c` with interpolated user text.
+- Launching apps uses parsed `.desktop` `Exec` values, expanded and quoted field by field. Never
+  build a shell string from the file name, the app title or board data.
 - URLs are validated (`http`/`https`) before `xdg-open`.
 - `.ics` and note content is rendered as plain text or Markdown, never injected into QML.
-- The command widget runs a command the user wrote. Say so in the widget description.
+- The command widget runs a command the user wrote, with the timeout and output limits in §7.1. A
+  layout file is not a trusted code container: command cards require explicit confirmation on import.
+- The app never edits Hyprland configuration. `doctor` compares; `setup --print` prints.
+- Qt 6.8 API floor: do not call 6.9+ symbols in core code, even when the dev box has 6.12.
 
 ---
 
@@ -527,10 +600,12 @@ heavy widgets, avoid `ShaderEffect` on every card, measure with `ps_mem` and Qt 
 | AUR | primary | `-git` plus a release `PKGBUILD`; this audience is on Arch |
 | Release tarball | primary | works on any distro with Qt 6.8+ |
 | Nix flake | secondary | overlay + Home Manager module |
-| Flatpak | reach | Qt 6.11 inside `org.kde.Platform`; compositor IPC and host launching degrade |
+| Flatpak | **deferred, not built** | Qt 6.11 inside `org.kde.Platform`; compositor IPC, host launching and `.desktop` scanning degrade |
 
-Do not use `flatpak-spawn --host` in v1: it is a broad permission and a Flathub review flag. Do not
-publish a distribution matrix that CI has not built.
+Reviewer A allows Flatpak later; Reviewer B argues it fights the app's core jobs (host `.desktop`
+scanning, Hyprland IPC, command execution) and should be dropped. No Flatpak work is scheduled. If
+it is ever built, do not use `flatpak-spawn --host` in v1: it is a broad permission and a Flathub
+review flag. Do not publish a distribution matrix that CI has not built.
 
 ---
 
@@ -538,28 +613,39 @@ publish a distribution matrix that CI has not built.
 
 | Milestone | Scope | Estimate |
 | --- | --- | --- |
-| M0 | Research, decision, architecture (this document) | done |
-| M1 | Window, CLI/D-Bus, config store, theme tokens, static grid, clock, shortcuts; plus the two spikes: window on `name:home`, ambient vs DMS lock | 1-2 weeks |
+| M0 | Research, decision, architecture, two external reviews (this document) | done |
+| **Spike A** | Bare Qt window on `name:home`: exact-title rule, `silent`, fullscreen, restart focus, one monitor, launch-elsewhere against a running app | day 1-2 |
+| M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | 1-2 weeks |
+| **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011) | 2 weeks |
 | M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | 1-2 weeks |
-| M3 | Todo, notes, calendar + agenda, Jalali, RTL, `.ics` | 2-3 weeks |
-| M4 | `doctor`, Hyprland adapter, launch-on-workspace, weather, command widget | 1-2 weeks |
-| M5 | Ambient mode, idle, privacy allowlist, packaging, accessibility pass | 1-2 weeks |
+| M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | 2-3 weeks |
+| M4 | `doctor`, weather, hardened command widget, packaging, accessibility pass | 1-2 weeks |
+| M5 (post-v1) | Ambient, idle, privacy allowlist — only after ADR-008's five checks pass | gated |
 
-MVP is M1-M3 plus `doctor` and weather. Ambient is v1.0, not v0.1: it carries the security and idle
-risk and should not block the first usable board.
+A usable v0.1 is M1-M4. Spike A is not a milestone; it is the first two days and it may change the
+rule design before any C++ class exists. Ambient is not scheduled and does not block v0.1.
+
+The M1 board is deliberately not the full v1: clock, shortcuts and a Markdown todo are enough to
+answer "do I visit this place", which is the only question the gate asks.
 
 ---
 
 ## 15. Testing
 
+- **Spike A (manual, live session):** exact-title rule matches before map; lands on `name:home`;
+  fullscreen covers bar; restart does not steal focus; single monitor; `meez` relaunch activates the
+  same window; shortcut to an already-running browser does not strand on a blank workspace.
 - **Unit (C++):** `GridGeometry` snap/collision/mirror, config migration, Jalali conversion against
   known dates, `.ics` parsing, `.desktop` `Exec` field codes.
 - **GUI:** run under a headless compositor for CI (`weston --backend=headless` or a nested
   Hyprland), capture frames, assert non-blank and correct grid geometry.
 - **Locale:** screenshot tests under `LANG=fa_IR`, with Gregorian ISO as the stored source of truth.
-- **Manual matrix:** Hyprland 0.57 only in v1; 1 and 2 monitors; 100% and 150% scale; RTL; dark and
-  light; no network; missing font.
+- **Manual matrix:** Hyprland 0.57 only in v1; **one monitor**; 100% and 150% scale; RTL; dark and
+  light; no network; missing font. Multi-monitor is post-v1 and must be tested before it is claimed.
+- **Launch matrix:** browser already running, editor already running, terminal, an app with its own
+  workspace rule, an app that forks, and a failed launch.
 - **Performance:** `ps_mem`, frame timing while dragging, CPU while hidden.
+- **Dogfood:** visibility minutes and shortcut launches per day for 14 days (ADR-011).
 
 ---
 
@@ -567,26 +653,50 @@ risk and should not block the first usable board.
 
 | Risk | Mitigation |
 | --- | --- |
+| Board is never visited (top risk) | ADR-011: 14-day daily-use gate before M2; kill criterion |
 | App cannot place itself or other apps | `Platform` interface + `doctor`; degraded mode is a plain fullscreen window that still works |
+| Launch race strands the user on a blank workspace | ADR-010: focus only after the window maps; test with already-running apps |
+| Window rule bleeds onto settings and dialogs | Exact title match, not class alone; Spike A |
 | Hyprland rule churn | Rules live in user config, not app code; version-probe and print, never rewrite |
-| Special workspace destroyed when empty | Ambient instance stays resident; `doctor` reports it |
 | Qt Quick accessibility is opt-in | `Accessible.role/name/onPressAction` on every interactive item; Orca pass before v1 |
-| Ambient leaks private content | Allowlist excludes private widgets; suspend on `LockedHint`; documented |
-| Flatpak lags Qt and sandboxes IPC | Baseline 6.8, CI builds in the runtime, no host spawn, documented degradation |
+| Grid unusable at fractional scale | Integer cells plus per-width layout; test 100%/150% before claiming |
+| Command widget exposes secrets or hangs | Timeout, output cap, no newline, import confirmation (§7.1) |
 | Grid/RTL regressions | Mirror in the model, unit-test the math, Persian screenshot tests |
 | Scope creep into a shell | ADR-001: no bar, tray, notifications, Polkit or lock, ever |
-| Name collision | ADR-007: decide before publishing |
+| Name collision | ADR-007 re-opened: decide before publishing |
+| Ambient failure modes (post-v1) | ADR-008 gate: wake input, rule bleed, DMS idle, privacy, all outputs |
+
+Deferred risks are still recorded: a special workspace is destroyed when its last window unmaps
+(`misc:close_special_on_empty`), so an ambient window would have to stay resident; `no_initial_focus`
+may pass the first input through; one special workspace cannot cover multiple monitors. None of these
+are v1 problems because ambient is not built.
 
 ---
 
 ## 17. Must test before promising anything
 
-1. A fullscreen normal window on `special:ambient` covers the bar and the previous workspace, and
-   toggling it off restores focus. (Source says yes; not run on a live session.)
-2. `workspace = "N silent"` and `emptyn` behave as documented, and
-   `misc:initial_workspace_tracking` does not drag later windows back.
-3. Ambient fires before the DMS lock, exactly one lock screen appears, and input dismisses ambient
-   without unlocking.
-4. Orca reads the board on Hyprland.
-5. Real GL memory at 4K with a full board.
-6. Actual Qt versions in each target distribution.
+**Spike A, before M1 code (blocking):**
+
+1. A normal window with the exact title lands on `name:home`, fullscreen, `silent`, on one monitor.
+2. The title is visible to the rule at map time; class-only does not catch dialogs or settings.
+3. Restarting the app does not steal focus; launching it again activates the same window.
+4. A shortcut to an app that is **already running** focuses that app and does not leave the user on
+   a blank `emptyn` workspace.
+5. `workspace = "N silent"`, `emptyn` and `misc:initial_workspace_tracking` behave as documented.
+6. `no_initial_focus` does not prevent the first show after login.
+
+**Before v1:**
+
+7. Orca reads the board on Hyprland.
+8. Real GL memory at 4K with a full board.
+9. Fractional scaling at 150% keeps text and cards usable.
+10. Actual Qt versions in each target distribution.
+
+**Post-v1, before ambient is scheduled (ADR-008):**
+
+11. A fullscreen normal window on `special:ambient` covers the bar and the previous workspace;
+    toggling it off restores focus.
+12. The first wake keypress or click does not reach the window underneath.
+13. Ambient fires before the DMS lock, exactly one lock screen appears, and input dismisses ambient
+    without unlocking.
+14. Every output is covered, or ambient refuses to start.

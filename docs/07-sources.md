@@ -167,6 +167,20 @@ current guarantees.
 | [`research/hyprland-integration.md`](../research/hyprland-integration.md) | Hyprland 0.57.2 workspace, window-rule, launch and idle mechanics with source citations |
 | [`research/stack-survey.md`](../research/stack-survey.md) | Qt/GTK/Slint/web comparison, measured memory, grid and idle APIs |
 | [`research/product-and-demand.md`](../research/product-and-demand.md) | Demand signals, positioning, licensing, naming, kill criteria |
+| [`research/expert-a.md`](../research/expert-a.md) | External review A, GO WITH CHANGES, 2026-12-22 |
+| [`research/expert-b.md`](../research/expert-b.md) | External review B, RECONSIDER, 2026-12-22 |
+
+## Naming checks (post-review, 2026-12-22)
+
+| Source | URL | Finding |
+| --- | --- | --- |
+| meez recipe software | <https://getmeez.com> | Active culinary recipe-management and food-costing software company; owns the "meez" name in software search |
+| meez terms | <https://www.getmeez.com/terms-of-use> | Returned 403 to the fetcher; existence and product class confirmed from search results, not the terms text |
+| mise | <https://mise.jdx.dev/> | Developer tool, explicitly pronounced "meez"; same audience as this project |
+| mise about | <https://mise.jdx.dev/about.html> | States the pronunciation directly |
+
+No trademark register search was performed. The fetcher could not read `getmeez.com/terms-of-use`
+(403), so no claim is made about its trademark scope.
 | [`docs/RESEARCH.md`](RESEARCH.md) | Deep survey of the local environment, stack options, launchers, weather, Jalali, RTL, todos, config, and layout engines |
 
 ## Fetch notes and limitations

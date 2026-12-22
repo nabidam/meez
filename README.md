@@ -1,14 +1,14 @@
 # Meez
 
-A home board and away screen for Wayland desktops. One workspace holds a fullscreen board of
-user-placed widgets — clock, weather, calendar, agenda, todo, notes, app shortcuts — and the same
-board can take over as an ambient screen when the machine goes idle.
+A home board for Wayland desktops. One workspace holds a fullscreen board of user-placed widgets —
+clock, weather, calendar, agenda, todo, notes, app shortcuts — as an ordinary window you can return
+to. Launch from it and the board stays put while the app opens elsewhere.
 
 It is a **normal application**, not a shell: it can be minimized, it appears in the task switcher,
 it accepts IME input, and it does not replace your bar, launcher, notifications, Polkit agent or lock
 screen.
 
-> **Status:** research and design complete, implementation not started.
+> **Status:** research, design and two external reviews complete. Implementation starts with Spike A.
 > Read the [executive summary](docs/00-executive-summary.md), then the
 > [decisions](docs/08-decisions.md) and the [architecture](docs/06-architecture.md).
 
@@ -20,26 +20,33 @@ editing notes or typing in Persian. Existing web dashboards (Glance, Homepage, H
 widget model but no desktop integration. Shells (DMS, Noctalia, Omarchy) bundle a fixed dashboard
 inside a much larger desktop.
 
-This project's bet is narrow: **a normal window that owns a workspace**, plus an ambient mode on a
-special workspace that does not require layer-shell at all.
+This project's bet is narrow: **a normal window that owns a workspace**, and a launcher that does not
+replace it. An ambient/away mode on a special workspace is designed but **deferred** until the board
+is used daily and its safety checks pass.
 
 ## Scope
 
-In:
+In v1:
 
 - Fullscreen board on a persistent named workspace, launched at login or by keybind.
 - Grid of user-placed widgets with drag, resize, snap and per-column-count layouts.
-- Shortcuts that open apps on another workspace, leaving the board in place.
-- Ambient mode after an idle timeout, with private widgets hidden.
+- Shortcuts that open apps on another workspace, leaving the board in place, focused only after the
+  app maps.
+- One configured monitor. Ambiguous setups fail visibly instead of guessing.
 - Persian, RTL and Jalali as first-class.
 - Local-first data: Markdown todo/notes, read-only `.ics`, no account.
+
+Deferred:
+
+- Ambient/away mode and idle handling. Post-v1, gated by ADR-008.
+- Multi-monitor boards, Flatpak, cross-desktop parity.
 
 Out:
 
 - Bar, tray, notification daemon, Polkit, lock screen.
-- Plugin API or marketplace. A command widget is the escape hatch.
+- Plugin API or marketplace. A command widget is the escape hatch, with execution limits.
 - CalDAV write, accounts, sync, mobile.
-- Cross-desktop parity in v1. Hyprland first; KDE and X11 later.
+- Search box: it loses to rofi/fuzzel.
 
 ## Documents
 
@@ -67,6 +74,8 @@ Out:
 | [`research/hyprland-integration.md`](research/hyprland-integration.md) | Hyprland 0.57.2 source-level notes: rules, workspaces, idle, launching |
 | [`research/stack-survey.md`](research/stack-survey.md) | Qt vs GTK vs Slint vs web; grid, idle, packaging, risks |
 | [`research/product-and-demand.md`](research/product-and-demand.md) | Demand evidence, positioning, licensing, naming, kill criteria |
+| [`research/expert-a.md`](research/expert-a.md) | External review A: GO WITH CHANGES |
+| [`research/expert-b.md`](research/expert-b.md) | External review B: RECONSIDER |
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Local environment, stack matrix, launchers, weather, Jalali, RTL |
 
 ## Name
@@ -80,9 +89,11 @@ Codeberg Go project, an RP2040 keyboard and a hoverboard SKU, and the `Hypr` pre
 Hyprland-only while the plan is cross-desktop. See
 [the naming decision](docs/08-decisions.md#adr-007-the-name-is-meez).
 
-No trademark or registry clearance has been performed for *Meez*. Before publishing packages, check
-AUR, crates.io, npm, the GitHub org name, and a plain web search. Known noise: `meez.com` was a
-defunct avatar service, and the word appears in food contexts.
+No trademark or registry clearance has been performed for *Meez*, and the name is **re-opened for
+publication**: `getmeez.com` is an active recipe-software company, and `mise` is a developer tool
+pronounced "meez". Both collide in search and speech with this audience. Development paths stay
+`meez` until the name is decided. See
+[the naming decision](docs/08-decisions.md#adr-007-the-name-is-meez).
 
 The interface is **English by default**. Persian is a full translation with RTL layout and the
 Jalali calendar, not a later add-on.
