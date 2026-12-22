@@ -21,19 +21,26 @@ QString detectMonitor()
     return name.isEmpty() ? QStringLiteral("DP-1") : name;
 }
 
-QString text(const QString &monitor)
+QString text(const QString &monitor, const QString &mode)
 {
+    // ADR-012: maximized keeps the bar visible, fullscreen covers it.
+    const QString windowState =
+        mode == QLatin1String("fullscreen")
+            ? QStringLiteral("    fullscreen = true,\n")
+            : QStringLiteral("    -- Maximized, not fullscreen: fullscreen covers the DMS bar.\n"
+                             "    fullscreen_state = \"1 1\",\n");
+
     return QStringLiteral(R"LUA(
 -- Meez: a normal window on a persistent named workspace, one monitor.
 -- Paste after your existing startup rules. Do not put this inside the DMS markers.
+-- Window mode comes from %2, key "window": {"mode": "maximized"|"fullscreen"}.
 hl.window_rule({
     name = "meez-home",
     match = { class = "^(meez)$", title = "^Meez$" },
     workspace = "name:home silent",
     monitor = "%1",
-    fullscreen = true,
-    -- No no_initial_focus: "silent" already keeps focus, and setting it stops the
-    -- rule from applying fullscreen at map (Window.cpp:1539). Measured 2026-12-22.
+%3    -- No no_initial_focus: "silent" already keeps focus, and setting it stops the
+    -- rule applying the window state at map (Window.cpp:1539). Measured 2026-12-22.
     suppress_event = "activate activatefocus",
     -- `no_border` is a workspace_rule field only; decorate=false drops border,
     -- rounding and shadow on the window itself.
@@ -50,7 +57,7 @@ hl.workspace_rule({
 hl.bind("SUPER + B", hl.dsp.focus({ workspace = "name:home" }))
 hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("meez show"))
 )LUA")
-        .arg(monitor);
+        .arg(monitor, QStringLiteral("~/.config/meez/config.json"), windowState);
 }
 
 QStringList bindConflicts()

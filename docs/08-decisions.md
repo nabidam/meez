@@ -366,6 +366,16 @@ workspace.
 Test with real applications in M1, including one already running: browser, editor, terminal, and an
 app with its own user workspace rule.
 
+**Update 2026-12-22, first live session.** Step 4 did not fire for apps that are not single-instance:
+clicking a shortcut while the app already had a window launched a second window or process, because
+nothing in the app raised the old one. The adapter now checks for an existing window by
+`StartupWMClass` (or the desktop id) **before** launching and focuses the most recently used match
+(`focusHistoryID`). Steps 1-3 run only when no window exists. The post-launch class check stays as a
+fallback for apps that hand off to an existing process.
+
+Apps that map no window at all (tray apps) still end in the 5 s toast even though the process
+started; the message now says the app may be running in the tray. That is acceptable for M1.
+
 ---
 
 ## ADR-011: M1 ends with a 14-day dogfood gate
@@ -386,6 +396,39 @@ features on the assumption that it will be used.
 Why: both reviewers named abandonment as the top risk, above any compositor bug. Reviewer A: "users
 enjoy configuring them more than using them"; Reviewer B: habit decay leaves the home workspace
 unvisited. A gate is cheaper than discovering this after M5.
+
+---
+
+## ADR-012: Bar-visible maximize is the default window mode
+
+**Status:** accepted, 2026-12-22. **Supersedes:** the implicit "fullscreen covers the bar" default in
+ADR-002 and 06 §5.2.
+
+On the first live session the fullscreen rule covered the DMS bar on `name:home`. The board owner
+prefers the bar visible, so the default is a **maximized window, not fullscreen**:
+
+- the app calls `showMaximized()`;
+- the printed rule sets `fullscreen_state = "1 1"` (internal + client maximize) instead of
+  `fullscreen = true`;
+- the workspace rule keeps `gaps_in`/`gaps_out` at 0 and `decorate = false`;
+- maximize respects the layer-top bar's exclusive zone, so the board fills the work area below it.
+
+`"window": { "mode": "fullscreen" }` in `config.json` restores the cover-bar behaviour. `meez setup
+--print` reads that key, prints the matching rule, and the app calls `showFullScreen()` in that mode.
+Changing the key requires re-printing the rule: the compositor rule applies the state at map, so a
+snippet that disagrees with the app makes the two fight.
+
+Why the app and the rule both change: `no_initial_focus` was dropped on 0.57.2 because it also
+cleared the rule's state at map (06 §5.2), so the rule is what lands a silently spawned board
+correctly. The app's request and the rule must agree.
+
+Consequences:
+
+- Spike A's fullscreen geometry checks describe the opt-in mode; they remain valid.
+- The bar is part of the home workspace, so the usable grid area is the monitor minus the bar.
+- Ambient, if admitted, keeps fullscreen: it must cover the screen (ADR-008).
+- A bar that reserves no exclusive zone (floating overlay) would still be covered by a maximized
+  window; `doctor` should report that once it exists.
 
 ---
 

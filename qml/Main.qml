@@ -1,8 +1,9 @@
 import QtQuick
 import QtQuick.Window
 
-// Root window. C++ sets the title and calls showFullScreen() before the window is
-// visible, because the Hyprland rule matches the title at map time (Spike A).
+// Root window. C++ sets the title and shows it (maximized by default, fullscreen
+// when configured) before the window is visible, because the Hyprland rule matches
+// the title at map time (Spike A, ADR-012).
 Window {
     id: window
 

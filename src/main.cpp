@@ -79,9 +79,18 @@ int main(int argc, char *argv[])
         }
 
         QCoreApplication cli(argc, argv);
+        QCoreApplication::setApplicationName(QStringLiteral("meez"));
+
+        // The snippet must match the app's own window mode (ADR-012). Reading the
+        // config here only creates it on a first run; it is never edited.
+        Config config;
+        if (!config.load()) {
+            std::fprintf(stderr, "meez: using defaults; check %s\n",
+                         qUtf8Printable(config.configPath()));
+        }
 
         const QString monitor = HyprlandSnippet::detectMonitor();
-        const QByteArray snippet = HyprlandSnippet::text(monitor).toUtf8();
+        const QByteArray snippet = HyprlandSnippet::text(monitor, config.windowMode()).toUtf8();
         std::fwrite(snippet.constData(), 1, snippet.size(), stdout);
 
         // A bind the user already owns is the one mistake the snippet can cause.
@@ -195,9 +204,18 @@ int main(int argc, char *argv[])
                      [&usage] { usage.setActive(false); });
     usage.setActive(window->isActive());
 
+    // ADR-012: maximized by default so the bar stays visible; fullscreen is opt-in.
+    const bool fullscreen = config.windowMode() == QLatin1String("fullscreen");
+    auto presentWindow = [window, fullscreen] {
+        if (fullscreen)
+            window->showFullScreen();
+        else
+            window->showMaximized();
+    };
+
     QObject::connect(&instance, &SingleInstance::showRequested, window,
-                     [window, &platform] {
-                         window->showFullScreen();
+                     [window, &platform, presentWindow] {
+                         presentWindow();
                          // `meez show` must bring the board to the user: focus its window
                          // (which follows it to `home`), not an empty workspace.
                          platform.showBoard();
@@ -205,7 +223,7 @@ int main(int argc, char *argv[])
                          window->requestActivate();
                      });
 
-    window->showFullScreen();
+    presentWindow();
 
     // A fresh `meez show` maps silently onto `home`, so nothing would be visible.
     // Map first, then focus (ADR-010); a plain launch keeps the board out of the way.

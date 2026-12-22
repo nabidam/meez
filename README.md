@@ -1,8 +1,9 @@
 # Meez
 
-A home board for Wayland desktops. One workspace holds a fullscreen board of user-placed widgets —
-clock, weather, calendar, agenda, todo, notes, app shortcuts — as an ordinary window you can return
-to. Launch from it and the board stays put while the app opens elsewhere.
+A home board for Wayland desktops. One workspace holds a board of user-placed widgets — clock,
+weather, calendar, agenda, todo, notes, app shortcuts — as an ordinary window you can return to.
+Launch from it and the board stays put while the app opens elsewhere, or comes forward if that app
+is already running.
 
 It is a **normal application**, not a shell: it can be minimized, it appears in the task switcher,
 it accepts IME input, and it does not replace your bar, launcher, notifications, Polkit agent or lock
@@ -30,7 +31,8 @@ is used daily and its safety checks pass.
 
 In v1:
 
-- Fullscreen board on a persistent named workspace, launched at login or by keybind.
+- A board on a persistent named workspace, launched at login or by keybind. Maximized by default so
+  the bar stays visible; `"window": { "mode": "fullscreen" }` covers it instead.
 - Grid of user-placed widgets with drag, resize, snap and per-column-count layouts.
 - Shortcuts that open apps on another workspace, leaving the board in place, focused only after the
   app maps.
@@ -62,6 +64,9 @@ ctest --test-dir build --output-on-failure
 ./build/meez setup --print   # paste the block into the Hyprland config
 ./build/meez                 # start or show the board
 ```
+
+The printed rule follows `~/.config/meez/config.json` (`window.mode`). Change the mode, then re-print
+and re-paste: the rule and the app have to agree.
 
 Current state and known gaps: [M1 notes](docs/10-m1-notes.md).
 

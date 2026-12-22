@@ -28,7 +28,11 @@ add_executable(tst_platform tst_platform.cpp)
 target_link_libraries(tst_platform PRIVATE meez_core Qt6::Test)
 add_test(NAME platform COMMAND tst_platform)
 
+add_executable(tst_snippet tst_snippet.cpp)
+target_link_libraries(tst_snippet PRIVATE meez_core Qt6::Test)
+add_test(NAME snippet COMMAND tst_snippet)
+
 # meez_core links QtGui, so QTEST_MAIN constructs a QGuiApplication. The tests are
 # headless: never require a Wayland session to run them.
-set_tests_properties(grid config todo shortcuts usage platform
+set_tests_properties(grid config todo shortcuts usage platform snippet
     PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

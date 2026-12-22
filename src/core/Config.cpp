@@ -19,6 +19,18 @@ QString Config::configDirectory()
     return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
 }
 
+QString Config::windowMode() const
+{
+    const QString mode = m_root.value(QStringLiteral("window"))
+                             .toObject()
+                             .value(QStringLiteral("mode"))
+                             .toString();
+    // Unknown values fall back to the default rather than guessing at a mode the
+    // snippet cannot express.
+    return mode == QLatin1String("fullscreen") ? QStringLiteral("fullscreen")
+                                               : QStringLiteral("maximized");
+}
+
 QString Config::configPath() const
 {
     return configDirectory() + QStringLiteral("/config.json");
@@ -58,6 +70,7 @@ QJsonObject Config::defaults()
 
     return QJsonObject{
         {QStringLiteral("version"), 1},
+        {QStringLiteral("window"), QJsonObject{{QStringLiteral("mode"), QStringLiteral("maximized")}}},
         {QStringLiteral("layout"), layout},
     };
 }

@@ -19,6 +19,9 @@ private slots:
     void saveRoundTripsALayout();
     void brokenJsonIsNotOverwritten();
     void missingLayoutFallsBackToDefaults();
+    void windowModeDefaultsToMaximized();
+    void windowModeReadsFullscreen();
+    void unknownWindowModeFallsBack();
     void cleanup();
 };
 
@@ -132,6 +135,54 @@ void TestConfig::missingLayoutFallsBackToDefaults()
     Config incomplete;
     QVERIFY(!incomplete.load());
     QVERIFY(!incomplete.layout().isEmpty());
+}
+
+void TestConfig::windowModeDefaultsToMaximized()
+{
+    Config config;
+    QVERIFY(config.load());
+    QCOMPARE(config.windowMode(), QStringLiteral("maximized"));
+}
+
+void TestConfig::windowModeReadsFullscreen()
+{
+    Config config;
+    QVERIFY(config.load());
+    QVERIFY(config.save());
+
+    QFile file(config.configPath());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    root.insert(QStringLiteral("window"),
+                QJsonObject{{QStringLiteral("mode"), QStringLiteral("fullscreen")}});
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(root).toJson());
+    file.close();
+
+    Config reloaded;
+    QVERIFY(reloaded.load());
+    QCOMPARE(reloaded.windowMode(), QStringLiteral("fullscreen"));
+}
+
+void TestConfig::unknownWindowModeFallsBack()
+{
+    Config config;
+    QVERIFY(config.load());
+
+    QFile file(config.configPath());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    root.insert(QStringLiteral("window"),
+                QJsonObject{{QStringLiteral("mode"), QStringLiteral("cover-bar")}});
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(root).toJson());
+    file.close();
+
+    Config reloaded;
+    QVERIFY(reloaded.load());
+    QCOMPARE(reloaded.windowMode(), QStringLiteral("maximized"));
 }
 
 void TestConfig::cleanup()

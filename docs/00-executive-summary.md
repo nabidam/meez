@@ -16,7 +16,8 @@ the board is used daily and the ambient-specific risks are measured.
 
 A native application that behaves like an ordinary desktop window:
 
-- fullscreen on a dedicated named workspace, minimizable, alt-tabbable;
+- on a dedicated named workspace, minimizable, alt-tabbable, maximized by default so the bar stays
+  visible (ADR-012);
 - a grid of user-placed widgets: clock and date, weather, calendar, agenda, todo, notes, app
   shortcuts, and a command card;
 - clicking a shortcut opens the app on **another** workspace, leaving the board in place;

@@ -6,11 +6,14 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
 #include <QSharedPointer>
 #include <QTimer>
+
+#include <limits>
 
 namespace {
 
@@ -52,7 +55,12 @@ QStringList addresses(const QJsonArray &clients)
 
 QString clientClass(const QJsonObject &client)
 {
-    return client.value(QStringLiteral("class")).toString();
+    // `class` is what the app has now; `initialClass` is what it declared at map.
+    // Some toolkits change the former, so both are checked.
+    const QString windowClass = client.value(QStringLiteral("class")).toString();
+    if (!windowClass.isEmpty())
+        return windowClass;
+    return client.value(QStringLiteral("initialClass")).toString();
 }
 
 // The board's own window class, as Hyprland reports it and as the snippet matches it.
@@ -153,6 +161,44 @@ void Platform::focusWindow(const QString &address) const
              QStringLiteral("address:") + address});
 }
 
+QString Platform::findWindow(const QString &targetClass, const QString &idBase) const
+{
+    if (targetClass.isEmpty() && idBase.isEmpty())
+        return {};
+
+    const QJsonArray now = clients();
+    QString best;
+    int bestHistory = std::numeric_limits<int>::max();
+    for (const QJsonValue &value : now) {
+        const QJsonObject client = value.toObject();
+        const QString windowClass = clientClass(client);
+        if (windowClass.isEmpty() || windowClass.compare(QLatin1String("meez"),
+                                                         Qt::CaseInsensitive) == 0)
+            continue;
+
+        const bool matches =
+            (!targetClass.isEmpty()
+             && windowClass.compare(targetClass, Qt::CaseInsensitive) == 0)
+            || (!idBase.isEmpty()
+                && windowClass.compare(idBase, Qt::CaseInsensitive) == 0);
+        if (!matches)
+            continue;
+
+        const QString address = client.value(QStringLiteral("address")).toString();
+        if (address.isEmpty())
+            continue;
+
+        // 0 is the most recently focused client; a missing field sorts last.
+        const int history =
+            client.value(QStringLiteral("focusHistoryID")).toInt(bestHistory);
+        if (best.isEmpty() || history < bestHistory) {
+            best = address;
+            bestHistory = history;
+        }
+    }
+    return best;
+}
+
 void Platform::showBoard()
 {
     if (!m_hyprland)
@@ -198,6 +244,23 @@ void Platform::openApp(const QString &desktopId)
         return;
     }
 
+    QString idBase = desktopId;
+    if (idBase.endsWith(QLatin1String(".desktop")))
+        idBase.chop(8);
+    const QString targetClass =
+        m_shortcuts ? m_shortcuts->windowClassForId(desktopId) : QString();
+
+    // Focus-first. A live check showed that the "launch first" flow opens a second
+    // window for apps that do not reuse their instance (Dolphin, Firefox). If a
+    // window for this app already exists, bring it forward and do not launch at
+    // all. ADR-010 is updated with this result.
+    const QString existing = findWindow(targetClass, idBase);
+    if (!existing.isEmpty()) {
+        focusWindow(existing);
+        emit launched(desktopId);
+        return;
+    }
+
     // Snapshot before launch: an app that raises an existing window creates no new
     // client, so the adapter must not focus an empty workspace (ADR-010).
     const QStringList before = addresses(clients());
@@ -215,12 +278,6 @@ void Platform::openApp(const QString &desktopId)
         return;
     }
     emit launched(desktopId);
-
-    QString idBase = desktopId;
-    if (idBase.endsWith(QLatin1String(".desktop")))
-        idBase.chop(8);
-    const QString targetClass =
-        m_shortcuts ? m_shortcuts->windowClassForId(desktopId) : QString();
 
     auto elapsed = QSharedPointer<QElapsedTimer>::create();
     elapsed->start();

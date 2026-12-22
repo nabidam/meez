@@ -38,6 +38,9 @@ signals:
 
 private:
     void focusWindow(const QString &address) const;
+    // Address of an existing window for this app, preferring the most recently
+    // focused one. Empty when the app is not running.
+    QString findWindow(const QString &targetClass, const QString &idBase) const;
     bool dispatch(const QString &expression) const;
 
     ShortcutModel *m_shortcuts = nullptr;

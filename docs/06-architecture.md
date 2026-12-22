@@ -202,7 +202,7 @@ User state never lives in the checkout:
 
 | Action | Owner | Mechanism |
 | --- | --- | --- |
-| Fullscreen | app | `Window.visibility = Window.FullScreen` |
+| Fill the workspace | app + compositor | `showMaximized()` by default; `showFullScreen()` when `window.mode` is `fullscreen` (ADR-012) |
 | Land on `name:home` at login | compositor | `window_rule { workspace = "name:home silent", monitor = "<one monitor>" }` |
 | One monitor only | compositor | `monitor` effect in the rule; `doctor` refuses ambiguity |
 | Open a shortcut app elsewhere | compositor + app | launch rule, then focus only after the window maps (ADR-010) |
@@ -229,9 +229,11 @@ hl.window_rule({
     match = { class = "^(meez)$", title = "^Meez$" },
     workspace = "name:home silent",   -- do not switch to it on spawn
     monitor = "DP-1",                 -- v1 is single-monitor; setup fills the real name
-    fullscreen = true,
+    -- Maximized by default (ADR-012): the DMS bar stays visible.
+    -- `fullscreen = true` covers the bar and is opt-in via config.
+    fullscreen_state = "1 1",
     -- no no_initial_focus here: "silent" already keeps focus, and the flag clears the
-    -- rule's fullscreen request at map (Window.cpp:1539 on 0.57.2).
+    -- rule's window state at map (Window.cpp:1539 on 0.57.2).
     suppress_event = "activate activatefocus",
     no_blur = true, no_dim = true, no_shadow = true,
     decorate = false,                 -- border, rounding and shadow; no_border is workspace-only
@@ -256,16 +258,22 @@ ADR-009.
 
 Notes verified against Hyprland 0.57.2 source:
 
-- `fullscreen = true` maps to `FSMODE_FULLSCREEN`, covering the whole logical box. It hides
-  layer-**top** surfaces (the DMS bar) and keeps the overlay layer (notifications).
+- `fullscreen_state = "1 1"` is internal + client **maximize**: the window fills the work area,
+  so a layer-top bar with an exclusive zone stays visible. `fullscreen = true` maps to
+  `FSMODE_FULLSCREEN`, covering the whole logical box, hiding layer-**top** surfaces (the DMS bar)
+  and keeping the overlay layer (notifications). ADR-012 makes maximize the default and fullscreen
+  opt-in; `setup --print` reads `window.mode` and prints the matching rule.
+- The app and the rule must agree. A maximized app under a `fullscreen = true` rule (or the reverse)
+  leaves one of them to win by accident, which is why `setup --print` is the only supported way to
+  produce the rule.
 - `"… silent"` must be the last token and requires the explicit workspace string.
 - `pin` cannot be combined with tiled fullscreen; `binds:allow_pin_fullscreen` defaults to false.
 - The `monitor` effect is required in v1. Without it, a named workspace can land on whichever monitor
   the compositor chooses, and `doctor` must report that instead of guessing.
 - `no_initial_focus` prevents a restart from pulling focus, but on 0.57.2 it also **cancels the rule's
-  `fullscreen`**: `Window.cpp:1539` only honours the request when the state bit is clear. Measured on
+  window state**: `Window.cpp:1539` only honours the request when the state bit is clear. Measured on
   a live session (see [10 - M1 notes](10-m1-notes.md)); the snippet relies on `"… silent"` for focus
-  instead. Spike A check 6 covered the first show, not the fullscreen box; it now does both.
+  instead. Spike A check 6 covered the first show, not the window box; it now does both.
 - A named normal workspace needs `persistent = true` to survive being empty.
 - Title matching is checked at map time. The app sets the title in C++ before `show()`; Spike A
   verifies the rule sees it. If it does not, the fallback is a distinct desktop identity, not a
@@ -279,15 +287,23 @@ The old flow (`exec` on `emptyn`, then focus `emptyn`) is withdrawn (ADR-010). I
 a blank workspace when the app is single-instance and raises an existing window. The adapter does:
 
 ```text
+0. Look for an existing window for this app (StartupWMClass, else the desktop id).
+   If one exists, focus the most recently used match and stop: do not launch.
 1. Resolve the .desktop Exec, expand field codes, quote arguments.
 2. Register a PID-bound launch rule:
      exec_cmd(cmd, { workspace = "emptyn silent" })
    plus a class-keyed fallback rule for apps that fork or hand off.
 3. Watch Hyprland's client list / openwindow events for that PID or class.
 4. On map: focus the window's actual workspace.
-   On an existing window being raised: focus that window's workspace.
+   On an existing window being raised by the new process: focus that window.
    On timeout (~5 s): stay on the board and report the failure.
 ```
+
+Step 0 is what the first live session made necessary: browsers and file managers are not
+single-instance, so launching them while a window exists opens a second window rather than raising
+the old one. Focus-first is also the only path that cannot duplicate a window. Steps 1-3 remain for
+apps that are not running, and step 4's class match still catches a process that hands off to an
+existing instance.
 
 Never focus the target workspace before step 4. The board stays visible because focus moves only
 after the app has somewhere to put it.

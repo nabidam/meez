@@ -57,8 +57,50 @@ so the printed snippet changed too.
 
 Two useful confirmations from the same run: a shortcut target lands on the next empty workspace when
 launched with `{ workspace = "emptyn silent" }` and does not pull focus, and focusing by address
-follows the window to its workspace. `hyprctl configerrors` is empty and the board covers 2560×1440
-with the bar hidden.
+follows the window to its workspace. `hyprctl configerrors` is empty and the board covered 2560×1440
+with the bar hidden — that last part is the behaviour ADR-012 now makes opt-in.
+
+## Second live run: duplicate windows, and the bar
+
+Two further problems came out of the same session. Both are decisions, not only code, so they are
+recorded as ADR-012 and an ADR-010 update rather than patched quietly.
+
+5. **Clicking a shortcut opened a second window for a running app.** Live check 4 asks the adapter to
+   focus an app that is already open. It did not: the flow launched first and only looked for an
+   existing window after 1.2 s, by which time Firefox (and Dolphin) had opened a new window of their
+   own. Non-single-instance apps never raise on a second `exec`, so no post-launch heuristic can fix
+   this. The adapter now looks for an existing window **before** launching:
+   `Platform::findWindow` matches `StartupWMClass` (or the desktop id) against `hyprctl clients -j`,
+   prefers the lowest `focusHistoryID` (most recently used), and calls
+   `hl.dsp.focus({ window = "address:…" })`. Only when no window exists does the launch path run.
+   The post-launch class check stays for apps that hand off to an existing process. `class` falls
+   back to `initialClass`, because a toolkit can rename the class after map.
+6. **The fullscreen rule covered the DMS bar.** The board being fullscreen with no bar on `name:home`
+   is a valid preference, but not the default the user wants. ADR-012 makes a **maximized** window
+   the default: the app calls `showMaximized()`, the printed rule uses
+   `fullscreen_state = "1 1"` instead of `fullscreen = true`, and the bar keeps its exclusive zone.
+   `"window": { "mode": "fullscreen" }` in `config.json` opts back in, and `meez setup --print` reads
+   that key so the snippet and the app always agree. The rule still applies the state at map because
+   `no_initial_focus` had to be dropped; the two must not disagree.
+
+`tst_snippet` pins the printed rule for both modes and pins the absence of `no_initial_focus`.
+`tst_config` pins the default, the opt-in and the fallback for an unknown mode. The launch fix has no
+automated test: it is a `hyprctl clients` query against a live compositor, and the honest check is a
+live one.
+
+## Live checks, recorded
+
+| # | Check | Result |
+| --- | --- | --- |
+| 1 | Board lands on `name:home` without switching to it on spawn | pass (first run) |
+| 2 | Exact-title rule matches at map | pass (first run) |
+| 3 | Restarting `meez` does not steal focus | pass (first run) |
+| 4 | Shortcut to a running app focuses it instead of duplicating | **fixed in this tree, needs a live re-run** |
+| 5 | Maximized default leaves the DMS bar visible | **needs a live re-run with the new snippet** |
+| 6 | `window.mode = "fullscreen"` covers the bar again | **needs a live re-run** |
+
+Checks 4-6 are the ones to watch on the next session. Do not mark them passed without the live
+observation; a rule that looks right in the printed text is not evidence.
 
 ## What M1 contains
 
