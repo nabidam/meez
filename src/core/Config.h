@@ -4,7 +4,6 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
-#include <QString>
 
 // Owns ~/.config/meez/config.json. The file is the source of truth; the UI never
 // holds state the file cannot express (docs/06-architecture.md section 6.2).
@@ -20,6 +19,10 @@ public:
     bool load();
     bool save();
 
+    // Layouts keyed "<columns>x<rows>" ("12x8", "6x8"). `layout()` is the
+    // 12-column one, kept for callers that only care about the wide board.
+    QJsonObject layouts() const;
+    void setLayouts(const QJsonObject &layouts);
     QJsonArray layout() const;
 
     // "maximized" (bar visible, default) or "fullscreen" (covers the bar).

@@ -69,9 +69,11 @@ QJsonObject Config::defaults()
     };
 
     return QJsonObject{
-        {QStringLiteral("version"), 1},
+        // 2 keys layouts by column count; 1 had a single "layout" array.
+        {QStringLiteral("version"), 2},
         {QStringLiteral("window"), QJsonObject{{QStringLiteral("mode"), QStringLiteral("maximized")}}},
-        {QStringLiteral("layout"), layout},
+        {QStringLiteral("layouts"),
+         QJsonObject{{QStringLiteral("12x8"), layout}}},
     };
 }
 
@@ -94,8 +96,21 @@ bool Config::load()
     }
 
     m_root = doc.object();
-    if (!m_root.contains(QStringLiteral("layout"))
-        || !m_root.value(QStringLiteral("layout")).isArray()) {
+
+    // M1 wrote one "layout". M2 keys layouts by column count. Migrate in memory;
+    // the next save writes the new shape and drops the old key.
+    if (!m_root.value(QStringLiteral("layouts")).isObject()) {
+        const QJsonArray legacy = m_root.value(QStringLiteral("layout")).toArray();
+        if (legacy.isEmpty()) {
+            m_root = defaults();
+            return false;
+        }
+        m_root.insert(QStringLiteral("layouts"),
+                      QJsonObject{{QStringLiteral("12x8"), legacy}});
+    }
+    m_root.remove(QStringLiteral("layout"));
+
+    if (m_root.value(QStringLiteral("layouts")).toObject().isEmpty()) {
         m_root = defaults();
         return false;
     }
@@ -116,7 +131,19 @@ bool Config::save()
     return file.commit();
 }
 
+QJsonObject Config::layouts() const
+{
+    return m_root.value(QStringLiteral("layouts")).toObject();
+}
+
+void Config::setLayouts(const QJsonObject &layouts)
+{
+    if (layouts.isEmpty())
+        return;
+    m_root.insert(QStringLiteral("layouts"), layouts);
+}
+
 QJsonArray Config::layout() const
 {
-    return m_root.value(QStringLiteral("layout")).toArray();
+    return layouts().value(QStringLiteral("12x8")).toArray();
 }

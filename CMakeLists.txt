@@ -35,6 +35,8 @@ add_library(meez_core STATIC
     src/services/TodoModel.h
     src/services/UsageLog.cpp
     src/services/UsageLog.h
+    src/widgets/WidgetCatalog.cpp
+    src/widgets/WidgetCatalog.h
 )
 
 target_include_directories(meez_core PUBLIC src)

@@ -168,27 +168,29 @@ gate passes.
 Rule: `qml/` holds no business logic; `src/` holds no visual constants. The board model is the
 single source of truth.
 
-**M1 state (2026-12-22).** The tree above is the v1 target, not what exists yet. M1 has:
+**M2 state (2026-12-22).** The tree above is the v1 target, not what exists yet. What exists:
 
 ```
 src/app/{HyprlandSnippet,SingleInstance}
 src/board/{BoardModel,GridGeometry}     # WidgetInstance is a struct in BoardModel.h
-src/core/Config                         # load/save + defaults, no per-width store yet
+src/core/Config                         # load/save, defaults, per-column-count layouts
 src/platform/Platform                   # launch + map-then-focus (ADR-010)
-src/services/{ClockService,IconProvider,ShortcutModel,TodoModel}
+src/services/{ClockService,IconProvider,ShortcutModel,TodoModel,UsageLog}
+src/widgets/WidgetCatalog               # built-in descriptors: minimums and defaults
 qml/{Main,Board,Toast}.qml, qml/widgets/{Clock,Shortcuts,Todo}Card.qml
 packaging/meez.desktop                  # data/ and org.meez.Board.metainfo.xml are not written
-tests/tst_{grid,config,todo,shortcuts}.cpp
+tests/tst_{grid,config,board,todo,shortcuts,usage,platform,snippet}.cpp
 ```
 
-`Config` is the M1 name for `LayoutStore`; it owns the whole `config.json`. It gains per-column-count
-layouts when edit mode lands in M2. `qml/Widgets/` is `qml/widgets/` for now and holds one component
-per widget type.
+`Config` owns the whole `config.json`, including the `"layouts"` object keyed by column count
+(`"12x8"`, `"6x8"`). `BoardModel` is mutable and is the only writer of a layout; edit-mode gestures
+call it and the app debounces the file write. `qml/Widgets/` is `qml/widgets/` for now and holds one
+component per widget type.
 
 User state never lives in the checkout:
 
 ```
-~/.config/meez/config.json         settings + layout (M1)
+~/.config/meez/config.json         settings + layouts keyed by columns (M2)
 ~/.local/share/meez/todo.md        Markdown todo (M1)
 ~/.local/share/meez/meez.db   notes, todo, event cache (when SQLite lands)
 ~/.cache/meez/                     weather, geocoding, generated palettes
@@ -425,7 +427,9 @@ via `LayoutMirroring.enabled`, which is correct there.
 
 Key layouts on **column count** (`"12x8"`, `"6x8"`), not pixel resolution. Resolution and scale
 changes keep the same layout because cells are proportional; only a genuinely narrower board (a
-portrait monitor or a small window) switches to the 6-column layout. An ultrawide reshapes the same
+portrait monitor or a small window) switches to the 6-column layout. **Implemented in M2:** the
+switch happens when the window is narrower than 1000 px or its width/height ratio drops below 1.15;
+the 6×8 key is derived at minimum spans and stored the first time it is needed. An ultrawide reshapes the same
 cells instead of inventing a second layout. Users who want a different arrangement there can add an
 aspect override (`"21x9"`); the default is one file. Multi-monitor layouts are post-v1.
 
@@ -677,7 +681,7 @@ review flag. Do not publish a distribution matrix that CI has not built.
 | **Spike A** | Bare Qt window on `name:home`: exact-title rule, `silent`, fullscreen, restart focus, one monitor, launch-elsewhere against a running app | **done, 2026-12-22** |
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | **implemented, see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011, soft gate, in progress alongside M2) | 2 weeks |
-| M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | 1-2 weeks |
+| M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | **in progress: gestures, picker, persistence and breakpoints built; settings forms open** |
 | M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | 2-3 weeks |
 | M4 | `doctor`, weather, hardened command widget, packaging, accessibility pass | 1-2 weeks |
 | M5 (post-v1) | Ambient, idle, privacy allowlist — only after ADR-008's five checks pass | gated |
@@ -695,8 +699,9 @@ answer "do I visit this place", which is the only question the gate asks.
 - **Spike A (manual, live session):** exact-title rule matches before map; lands on `name:home`;
   fullscreen covers bar; restart does not steal focus; single monitor; `meez` relaunch activates the
   same window; shortcut to an already-running browser does not strand on a blank workspace.
-- **Unit (C++):** `GridGeometry` snap/collision/mirror, config migration, Jalali conversion against
-  known dates, `.ics` parsing, `.desktop` `Exec` field codes.
+- **Unit (C++):** `GridGeometry` snap/collision/mirror, `BoardModel` move/resize/collision/
+  duplication/breakpoints, config migration, Jalali conversion against known dates, `.ics` parsing,
+  `.desktop` `Exec` field codes.
 - **GUI:** run under a headless compositor for CI (`weston --backend=headless` or a nested
   Hyprland), capture frames, assert non-blank and correct grid geometry.
 - **Locale:** screenshot tests under `LANG=fa_IR`, with Gregorian ISO as the stored source of truth.

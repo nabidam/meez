@@ -17,6 +17,8 @@ private slots:
     void firstRunCreatesTheFile();
     void defaultsDescribeTheBoard();
     void saveRoundTripsALayout();
+    void legacyLayoutMigrates();
+    void layoutsRoundTrip();
     void brokenJsonIsNotOverwritten();
     void missingLayoutFallsBackToDefaults();
     void windowModeDefaultsToMaximized();
@@ -80,7 +82,8 @@ void TestConfig::saveRoundTripsALayout()
     QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
     file.close();
 
-    QJsonArray layout = root.value(QStringLiteral("layout")).toArray();
+    QJsonObject layouts = root.value(QStringLiteral("layouts")).toObject();
+    QJsonArray layout = layouts.value(QStringLiteral("12x8")).toArray();
     QVERIFY(!layout.isEmpty());
     QJsonObject first = layout.at(0).toObject();
     first.insert(QStringLiteral("col"), 7);
@@ -88,7 +91,8 @@ void TestConfig::saveRoundTripsALayout()
     first.insert(QStringLiteral("colSpan"), 5);
     first.insert(QStringLiteral("rowSpan"), 3);
     layout.replace(0, first);
-    root.insert(QStringLiteral("layout"), layout);
+    layouts.insert(QStringLiteral("12x8"), layout);
+    root.insert(QStringLiteral("layouts"), layouts);
 
     QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
     file.write(QJsonDocument(root).toJson());
@@ -101,6 +105,44 @@ void TestConfig::saveRoundTripsALayout()
     QCOMPARE(stored.value(QStringLiteral("row")).toInt(), 5);
     QCOMPARE(stored.value(QStringLiteral("colSpan")).toInt(), 5);
     QCOMPARE(stored.value(QStringLiteral("rowSpan")).toInt(), 3);
+}
+
+void TestConfig::legacyLayoutMigrates()
+{
+    Config config;
+    QVERIFY(config.load());
+
+    // M1 shape: one "layout" array, no "layouts" object.
+    const QJsonArray legacy = config.layout();
+    QFile file(config.configPath());
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(QJsonObject{{QStringLiteral("version"), 1},
+                                         {QStringLiteral("layout"), legacy}})
+                   .toJson());
+    file.close();
+
+    Config migrated;
+    QVERIFY(migrated.load());
+    QVERIFY(migrated.layouts().contains(QStringLiteral("12x8")));
+    QCOMPARE(migrated.layout().size(), legacy.size());
+}
+
+void TestConfig::layoutsRoundTrip()
+{
+    Config config;
+    QVERIFY(config.load());
+    QJsonObject layouts = config.layouts();
+    QVERIFY(!layouts.isEmpty());
+
+    QJsonArray narrow = layouts.value(QStringLiteral("12x8")).toArray();
+    layouts.insert(QStringLiteral("6x8"), narrow);
+    config.setLayouts(layouts);
+    QVERIFY(config.save());
+
+    Config reloaded;
+    QVERIFY(reloaded.load());
+    QVERIFY(reloaded.layouts().contains(QStringLiteral("6x8")));
+    QCOMPARE(reloaded.layouts().value(QStringLiteral("6x8")).toArray().size(), narrow.size());
 }
 
 void TestConfig::brokenJsonIsNotOverwritten()

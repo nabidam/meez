@@ -11,8 +11,9 @@ screen.
 
 > **Status:** research, design, two external reviews and Spike A complete. M1 is implemented and
 > passed its live checks on Hyprland 0.57.2: config, 12×8 grid, clock/date, `.desktop` shortcuts,
-> Markdown todo, `setup --print` and the launch-elsewhere flow. The 14-day dogfood gate is running
-> as a soft gate (ADR-011), so M2 edit mode proceeds in parallel. Read the
+> Markdown todo, `setup --print` and the launch-elsewhere flow. M2 edit mode is in progress (drag,
+> resize, picker, persistence and both breakpoints; settings forms still open). The 14-day dogfood
+> gate runs as a soft gate (ADR-011). Read the
 > [executive summary](docs/00-executive-summary.md), then the
 > [decisions](docs/08-decisions.md) and the [architecture](docs/06-architecture.md).
 
@@ -34,7 +35,8 @@ In v1:
 
 - A board on a persistent named workspace, launched at login or by keybind. Maximized by default so
   the bar stays visible; `"window": { "mode": "fullscreen" }` covers it instead.
-- Grid of user-placed widgets with drag, resize, snap and per-column-count layouts.
+- Grid of user-placed widgets with drag, resize, snap, collision rejection and per-column-count
+  layouts. `F2` opens edit mode; the layout is written back to `config.json`.
 - Shortcuts that open apps on another workspace, leaving the board in place, focused only after the
   app maps.
 - One configured monitor. Ambiguous setups fail visibly instead of guessing.
@@ -69,7 +71,7 @@ ctest --test-dir build --output-on-failure
 The printed rule follows `~/.config/meez/config.json` (`window.mode`). Change the mode, then re-print
 and re-paste: the rule and the app have to agree.
 
-Current state and known gaps: [M1 notes](docs/10-m1-notes.md).
+Current state and known gaps: [M1 notes](docs/10-m1-notes.md) and [M2 notes](docs/11-m2-notes.md).
 
 ## Documents
 
@@ -86,6 +88,7 @@ Current state and known gaps: [M1 notes](docs/10-m1-notes.md).
 | [08 - Decisions](docs/08-decisions.md) | Architecture decision record; supersedes the shell plan |
 | [09 - Expert review brief](docs/09-expert-review-brief.md) | Self-contained brief and fixed response format for external review |
 | [10 - M1 notes](docs/10-m1-notes.md) | Spike A result, what M1 contains, build and run, known gaps |
+| [11 - M2 notes](docs/11-m2-notes.md) | Edit mode, config migration, breakpoints, what is still open |
 
 ### Research artifacts
 

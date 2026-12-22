@@ -3,8 +3,138 @@ import "widgets"
 
 // One card per layout entry. Not a GridView: cards carry their own col/row/spans
 // and the board never scrolls (docs/06-architecture.md section 6.1).
+//
+// Edit mode is a property of the board, not a second screen: cards keep their
+// contents, an overlay takes the pointer, and every mutation goes through
+// BoardModel, which rejects collisions. The file stays the source of truth.
 Item {
     id: root
+
+    objectName: "board"
+    property bool editing: false
+    property bool pickerOpen: false
+    property int selectedIndex: -1
+
+    signal notice(string text)
+
+    focus: editing
+    Keys.onPressed: (event) => handleKey(event)
+
+    onEditingChanged: {
+        pickerOpen = false
+        if (editing) {
+            selectedIndex = boardModel.count > 0 ? 0 : -1
+            forceActiveFocus()
+        } else {
+            selectedIndex = -1
+        }
+    }
+
+    function cellWidth() {
+        return (grid.width - 2 * grid.margin - (grid.columns - 1) * grid.gap) / grid.columns
+    }
+
+    function cellHeight() {
+        return (grid.height - 2 * grid.margin - (grid.rows - 1) * grid.gap) / grid.rows
+    }
+
+    // Visual x to logical column, honouring the RTL mirror. `span` keeps a card
+    // from being pushed past the mirrored edge.
+    function columnAt(x, span) {
+        const step = cellWidth() + grid.gap
+        if (step <= 0)
+            return 0
+        let visual = Math.round((x - grid.margin) / step)
+        visual = Math.max(0, Math.min(grid.columns - span, visual))
+        return grid.mirrored ? grid.columns - visual - span : visual
+    }
+
+    function rowAt(y) {
+        const step = cellHeight() + grid.gap
+        if (step <= 0)
+            return 0
+        return Math.max(0, Math.min(grid.rows - 1, Math.round((y - grid.margin) / step)))
+    }
+
+    function selectCard(index) {
+        selectedIndex = index
+        forceActiveFocus()
+    }
+
+    function handleKey(event) {
+        if (!editing) {
+            if (event.key === Qt.Key_F2) {
+                editing = true
+                event.accepted = true
+            }
+            return
+        }
+
+        if (event.key === Qt.Key_Escape) {
+            if (pickerOpen)
+                pickerOpen = false
+            else
+                editing = false
+            event.accepted = true
+            return
+        }
+
+        if (selectedIndex < 0 || selectedIndex >= boardModel.count) {
+            event.accepted = false
+            return
+        }
+
+        if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
+            if (boardModel.removeWidget(selectedIndex))
+                selectedIndex = Math.min(selectedIndex, boardModel.count - 1)
+            event.accepted = true
+            return
+        }
+
+        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+            if (boardModel.count > 0) {
+                const back = (event.modifiers & Qt.ShiftModifier) !== 0
+                selectedIndex = (selectedIndex + (back ? -1 : 1) + boardModel.count)
+                                % boardModel.count
+            }
+            event.accepted = true
+            return
+        }
+
+        if (event.key === Qt.Key_D && (event.modifiers & Qt.ControlModifier) !== 0) {
+            const copy = boardModel.duplicateWidget(selectedIndex)
+            if (copy >= 0)
+                selectedIndex = copy
+            else
+                root.notice(qsTr("No free space for a copy."))
+            event.accepted = true
+            return
+        }
+
+        let dCol = 0
+        let dRow = 0
+        switch (event.key) {
+        case Qt.Key_Left: dCol = -1; break
+        case Qt.Key_Right: dCol = 1; break
+        case Qt.Key_Up: dRow = -1; break
+        case Qt.Key_Down: dRow = 1; break
+        default:
+            event.accepted = false
+            return
+        }
+
+        // Alt resizes; a plain arrow moves. Both are rejected by the model when
+        // they would collide or leave the grid.
+        const resize = (event.modifiers & Qt.AltModifier) !== 0
+        boardModel.stepWidget(selectedIndex, dCol, dRow, resize)
+        event.accepted = true
+    }
+
+    // F2 rather than Ctrl+E: Ctrl+E belongs to whatever text field has focus.
+    Shortcut {
+        sequence: "F2"
+        onActivated: root.editing = !root.editing
+    }
 
     Repeater {
         model: boardModel
@@ -31,7 +161,12 @@ Item {
                 grid.mirrored
                 return grid.rect(col, row, colSpan, rowSpan)
             }
+            readonly property bool isSelected: root.editing && root.selectedIndex === index
 
+            property real moveGhostX: 0
+            property real moveGhostY: 0
+            property real sizeGhostWidth: 0
+            property real sizeGhostHeight: 0
             x: cell.x
             y: cell.y
             width: cell.width
@@ -58,6 +193,407 @@ Item {
                     }
                 }
             }
+
+            // Dimmed contents while editing: the chrome belongs to the layout, not
+            // to the widget's own buttons.
+            Rectangle {
+                anchors.fill: parent
+                visible: root.editing
+                color: theme.bg
+                opacity: 0.45
+                radius: card.radius
+            }
+
+            Item {
+                id: editOverlay
+
+                anchors.fill: parent
+                visible: root.editing
+                z: 10
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: card.radius
+                    color: "transparent"
+                    border.width: card.isSelected ? 2 : 1
+                    border.color: card.isSelected ? theme.accent : theme.line
+                    opacity: card.isSelected ? 1 : 0.6
+                }
+
+                TapHandler {
+                    onTapped: root.selectCard(card.index)
+                }
+
+                DragHandler {
+                    id: moveHandler
+
+                    target: null
+                    cursorShape: Qt.SizeAllCursor
+                    enabled: root.editing
+
+                    onActiveChanged: {
+                        if (active) {
+                            root.selectCard(card.index)
+                            card.moveGhostX = card.x
+                            card.moveGhostY = card.y
+                            moveGhost.visible = true
+                        } else {
+                            const targetCol = root.columnAt(card.moveGhostX, card.colSpan)
+                            const targetRow = root.rowAt(card.moveGhostY)
+                            if (boardModel.moveWidget(card.index, targetCol, targetRow)) {
+                                moveGhost.visible = false
+                            } else {
+                                flashRect.opacity = 1
+                                flashFade.restart()
+                                moveBack.restart()
+                            }
+                        }
+                    }
+
+                    onTranslationChanged: {
+                        if (active) {
+                            card.moveGhostX = Math.max(0, Math.min(root.width - card.width,
+                                                                   card.x + translation.x))
+                            card.moveGhostY = Math.max(0, Math.min(root.height - card.height,
+                                                                   card.y + translation.y))
+                        }
+                    }
+                }
+
+                Rectangle {
+                    id: resizeHandle
+
+                    width: 22
+                    height: 22
+                    radius: 11
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 8
+                    color: theme.accent
+                    border.width: 2
+                    border.color: theme.bg
+
+                    DragHandler {
+                        id: resizeHandler
+
+                        target: null
+                        cursorShape: Qt.SizeFDiagCursor
+                        enabled: root.editing
+
+                        onActiveChanged: {
+                            if (active) {
+                                root.selectCard(card.index)
+                                card.sizeGhostWidth = card.width
+                                card.sizeGhostHeight = card.height
+                                resizeGhost.visible = true
+                            } else {
+                                const stepX = root.cellWidth() + grid.gap
+                                const stepY = root.cellHeight() + grid.gap
+                                const targetColSpan = Math.round((card.sizeGhostWidth + grid.gap) / stepX)
+                                const targetRowSpan = Math.round((card.sizeGhostHeight + grid.gap) / stepY)
+                                if (boardModel.resizeWidget(card.index, targetColSpan, targetRowSpan)) {
+                                    resizeGhost.visible = false
+                                } else {
+                                    flashRect.opacity = 1
+                                    flashFade.restart()
+                                    resizeBack.restart()
+                                }
+                            }
+                        }
+
+                        onTranslationChanged: {
+                            if (active) {
+                                const stepX = root.cellWidth() + grid.gap
+                                const stepY = root.cellHeight() + grid.gap
+                                const minWidth = Math.max(stepX, 48)
+                                const minHeight = Math.max(stepY, 48)
+                                card.sizeGhostWidth = Math.max(minWidth,
+                                                               Math.min(root.width - card.x,
+                                                                        card.width + translation.x))
+                                card.sizeGhostHeight = Math.max(minHeight,
+                                                                Math.min(root.height - card.y,
+                                                                         card.height + translation.y))
+                            }
+                        }
+                    }
+                }
+
+                // Remove badge. Deliberately above the drag surface so a click
+                // removes instead of starting a drag.
+                Rectangle {
+                    width: 26
+                    height: 26
+                    radius: 13
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.margins: 8
+                    color: theme.cardAlt
+                    border.width: 1
+                    border.color: theme.line
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\u00d7"
+                        color: theme.muted
+                        font.pixelSize: 16
+                    }
+
+                    TapHandler {
+                        onTapped: {
+                            if (boardModel.removeWidget(card.index)) {
+                                root.selectedIndex = Math.min(root.selectedIndex,
+                                                              boardModel.count - 1)
+                                root.forceActiveFocus()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Rejection flash, under the overlay but above the card.
+            Rectangle {
+                id: flashRect
+
+                anchors.fill: parent
+                radius: card.radius
+                color: "transparent"
+                border.width: 2
+                border.color: theme.danger
+                opacity: 0
+                visible: opacity > 0
+                z: 9
+            }
+
+            NumberAnimation {
+                id: flashFade
+                target: flashRect
+                property: "opacity"
+                from: 1
+                to: 0
+                duration: 320
+                easing.type: Easing.OutCubic
+            }
+
+            // Ghosts live on the board root, not inside the clipped card, so a
+            // drag can leave its original cell.
+            Rectangle {
+                id: moveGhost
+
+                parent: root
+                visible: false
+                z: 150
+                x: card.moveGhostX
+                y: card.moveGhostY
+                width: card.width
+                height: card.height
+                radius: theme.radius
+                color: theme.accent
+                opacity: 0.18
+                border.width: 2
+                border.color: theme.accent
+            }
+
+            SequentialAnimation {
+                id: moveBack
+
+                NumberAnimation {
+                    target: card
+                    property: "moveGhostX"
+                    to: card.x
+                    duration: 160
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: card
+                    property: "moveGhostY"
+                    to: card.y
+                    duration: 160
+                    easing.type: Easing.OutCubic
+                }
+                ScriptAction { script: moveGhost.visible = false }
+            }
+
+            Rectangle {
+                id: resizeGhost
+
+                parent: root
+                visible: false
+                z: 150
+                x: card.x
+                y: card.y
+                width: card.sizeGhostWidth
+                height: card.sizeGhostHeight
+                radius: theme.radius
+                color: "transparent"
+                border.width: 2
+                border.color: theme.accent
+            }
+
+            SequentialAnimation {
+                id: resizeBack
+
+                ParallelAnimation {
+                    NumberAnimation {
+                        target: card
+                        property: "sizeGhostWidth"
+                        to: card.width
+                        duration: 160
+                        easing.type: Easing.OutCubic
+                    }
+                    NumberAnimation {
+                        target: card
+                        property: "sizeGhostHeight"
+                        to: card.height
+                        duration: 160
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                ScriptAction { script: resizeGhost.visible = false }
+            }
+        }
+    }
+
+    // Edit chrome: one toolbar and one picker. Kept out of the delegates so it
+    // never scales or clips with a card.
+    Rectangle {
+        id: toolbar
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: Math.max(12, grid.margin)
+        width: toolbarRow.width + 36
+        height: 52
+        radius: 26
+        color: theme.cardAlt
+        border.width: 1
+        border.color: theme.line
+        visible: root.editing
+        z: 300
+
+        Row {
+            id: toolbarRow
+
+            anchors.centerIn: parent
+            spacing: 18
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Edit layout")
+                color: theme.text
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+            }
+
+            ToolButton {
+                label: qsTr("Add widget")
+                onTapped: root.pickerOpen = !root.pickerOpen
+            }
+
+            ToolButton {
+                label: qsTr("Done")
+                onTapped: root.editing = false
+            }
+        }
+    }
+
+    Rectangle {
+        id: picker
+
+        anchors.centerIn: parent
+        width: 360
+        height: pickerColumn.height + 40
+        radius: theme.radius
+        color: theme.cardAlt
+        border.width: 1
+        border.color: theme.line
+        visible: root.editing && root.pickerOpen
+        z: 400
+
+        Column {
+            id: pickerColumn
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 40
+            spacing: 10
+
+            Text {
+                text: qsTr("Add a widget")
+                color: theme.text
+                font.pixelSize: 16
+                font.weight: Font.DemiBold
+            }
+
+            Repeater {
+                model: boardModel.catalog()
+
+                delegate: Rectangle {
+                    required property var modelData
+
+                    width: pickerColumn.width
+                    height: 56
+                    radius: 14
+                    color: theme.card
+                    border.width: 1
+                    border.color: theme.line
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.name
+                        color: theme.text
+                        font.pixelSize: 15
+                    }
+
+                    TapHandler {
+                        onTapped: {
+                            const added = boardModel.addWidget(modelData.type)
+                            if (added >= 0) {
+                                root.pickerOpen = false
+                                root.selectedIndex = added
+                                root.forceActiveFocus()
+                            } else {
+                                root.notice(qsTr("No free space for this widget."))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                width: parent.width
+                text: qsTr("Arrows move · Alt+arrows resize · Delete removes · Esc exits")
+                color: theme.muted
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
+    component ToolButton: Rectangle {
+        id: button
+
+        property string label
+        signal tapped
+
+        implicitWidth: labelText.implicitWidth + 26
+        implicitHeight: 34
+        radius: 17
+        color: theme.card
+        border.width: 1
+        border.color: theme.line
+
+        Text {
+            id: labelText
+            anchors.centerIn: parent
+            text: button.label
+            color: theme.text
+            font.pixelSize: 13
+        }
+
+        TapHandler {
+            onTapped: button.tapped()
         }
     }
 

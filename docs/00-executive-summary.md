@@ -115,7 +115,7 @@ lines of config. Any app must beat that, not beat nothing.
 | **Spike A** | Bare Qt window on `name:home`: rule with exact title, fullscreen, `silent`, restart without focus theft, single-monitor binding, shortcut launch with an already-running app | **done, 2026-12-22** |
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`; race-safe launch-elsewhere | **implemented; live checks pass 2026-12-22; dogfood gate running; see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use, visibility log, written verdict (ADR-011, soft, in progress) | 2 weeks |
-| M2 | Edit mode, drag/resize/snap/collision, widget picker, settings, breakpoints | 1-2 weeks |
+| M2 | Edit mode, drag/resize/snap/collision, widget picker, settings, breakpoints | **in progress: gestures, picker, persistence, breakpoints; settings forms open** |
 | M3 | Notes, calendar + agenda (`.ics`), Jalali and RTL pass | 2-3 weeks |
 | M4 | `doctor`, weather, hardened command widget, AUR/tarball, accessibility pass | 1-2 weeks |
 | M5 (post-v1) | Ambient, idle, privacy allowlist — only if ADR-008's gate passes | gated |

@@ -166,7 +166,7 @@ in `--self-test`; shortcut launches degrade to `QProcess::startDetached` with no
 
 ## Tests
 
-`ctest` runs seven headless binaries (`QT_QPA_PLATFORM=offscreen`):
+`ctest` runs eight headless binaries (`QT_QPA_PLATFORM=offscreen`):
 
 - `tst_grid` — margins, adjacency, span gaps, proportionality, clamping, mirroring.
 - `tst_config` — first run, defaults fit 12×8, round trip, broken JSON preserved, missing layout.
@@ -175,6 +175,8 @@ in `--self-test`; shortcut launches degrade to `QProcess::startDetached` with no
   field-code stripping including `%%`.
 - `tst_platform` — the exact Lua dispatch text the compositor receives (quoting, escapes, focus and
   exec forms), pinned to what was verified on the live session.
+- `tst_board` — move/resize collision rejection, grid clamping, catalogue minimums, add/duplicate/
+  remove, and switching between the 12x8 and 6x8 layouts.
 - `tst_snippet` — the printed rule for both window modes, the monitor and workspace fields, and the
   absence of `no_initial_focus`.
 
@@ -229,10 +231,11 @@ still changes what comes after M2.
 
 ## Known gaps entering M2
 
-- No edit mode, so the board is a fixed default layout. That is M2.
+- Edit mode is no longer a gap. M2 has drag, resize, picker, persistence and breakpoints; settings
+  forms are still open. See [11 - M2 notes](11-m2-notes.md).
 - No notes, calendar, agenda, weather or command widget.
 - No `doctor`; monitor ambiguity is not detected yet.
-- No config migration; `version` is written but ignored.
+- `version` is written but not used beyond the layout-shape migration.
 - Accessibility (`Accessible.role`/`name`) and an Orca pass are missing.
 - No packaging scripts: no AUR, tarball, Nix or systemd unit yet. `packaging/meez.desktop` and
   `packaging/meez.svg` exist and are installed by `cmake --install`.

@@ -18,15 +18,36 @@ Window {
         id: board
         anchors.fill: parent
 
-        onWidthChanged: syncGrid()
-        onHeightChanged: syncGrid()
-        Component.onCompleted: syncGrid()
+        onWidthChanged: {
+            syncGrid()
+            syncBreakpoint()
+        }
+        onHeightChanged: {
+            syncGrid()
+            syncBreakpoint()
+        }
+        Component.onCompleted: {
+            syncGrid()
+            syncBreakpoint()
+        }
 
         function syncGrid() {
             grid.width = width
             grid.height = height
             grid.margin = Math.round(Math.min(width, height) * 0.032)
             grid.gap = Math.round(grid.margin * 0.36)
+        }
+
+        // Narrow boards get their own 6x8 layout; the wide board keeps 12x8.
+        // Before the window has a size the ratio is meaningless, so wait.
+        function syncBreakpoint() {
+            if (width < 120 || height < 120)
+                return
+            const columns = (width < 1000 || width / height < 1.15) ? 6 : 12
+            if (boardModel.columns !== columns) {
+                boardModel.switchColumns(columns)
+                grid.columns = columns
+            }
         }
     }
 
@@ -41,6 +62,13 @@ Window {
         target: platform
         function onLaunchFailed(desktopId, reason) {
             toast.show(reason)
+        }
+    }
+
+    Connections {
+        target: board
+        function onNotice(text) {
+            toast.show(text)
         }
     }
 }

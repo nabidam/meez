@@ -138,7 +138,7 @@ int main(int argc, char *argv[])
     }
 
     BoardModel board;
-    board.setLayout(config.layout());
+    board.setLayouts(config.layouts());
 
     ClockService clock;
     ShortcutModel shortcuts;
@@ -160,6 +160,27 @@ int main(int argc, char *argv[])
                              "another instance may be starting.\n");
         return 4;
     }
+
+    // Edit-mode writes are debounced and atomic: a drag never causes a write per
+    // pixel, and a crash keeps the last committed layout (architecture 6.2).
+    QTimer layoutSave;
+    layoutSave.setSingleShot(true);
+    layoutSave.setInterval(300);
+    QObject::connect(&board, &BoardModel::layoutEdited, &layoutSave,
+                     qOverload<>(&QTimer::start));
+    QObject::connect(&layoutSave, &QTimer::timeout, &app, [&board, &config] {
+        config.setLayouts(board.layouts());
+        if (!config.save()) {
+            std::fprintf(stderr, "meez: could not save %s\n",
+                         qUtf8Printable(config.configPath()));
+        }
+    });
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &layoutSave, [&board, &config] {
+        if (!board.layouts().isEmpty()) {
+            config.setLayouts(board.layouts());
+            config.save();
+        }
+    });
 
     QVariantMap theme{
         {QStringLiteral("bg"), QStringLiteral("#0b0b0f")},
