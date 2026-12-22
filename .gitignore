@@ -1,0 +1,15 @@
+# Build trees
+build/
+build-*/
+cmake-build-*/
+
+# Editors and local files
+.idea/
+.vscode/
+*.user
+*.swp
+.DS_Store
+
+# Qt generated
+*_autogen/
+qmlcache/

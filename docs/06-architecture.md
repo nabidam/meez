@@ -675,7 +675,9 @@ are v1 problems because ambient is not built.
 
 ## 17. Must test before promising anything
 
-**Spike A, before M1 code (blocking):**
+**Spike A, before M1 code (blocking).** Harness: [`spike/a/`](../spike/a/README.md) — a bare Qt
+window, a Lua rule, and the pass/fail checklist. It builds and passes `--self-test` offscreen; it has
+**not** run on a live Hyprland session.
 
 1. A normal window with the exact title lands on `name:home`, fullscreen, `silent`, on one monitor.
 2. The title is visible to the rule at map time; class-only does not catch dialogs or settings.
