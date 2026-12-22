@@ -19,8 +19,18 @@ public:
 
     Q_INVOKABLE void openApp(const QString &desktopId);
 
+    // Bring the board forward: focus its window, never pre-switch a workspace.
+    Q_INVOKABLE void showBoard();
+
     // Exposed for tests: strips .desktop field codes without executing anything.
     static QString cleanExec(const QString &exec);
+
+    // Exposed for tests: Hyprland 0.57 parses `dispatch` as Lua, so every dispatch
+    // is built as a Lua expression and quoted rather than passed as legacy text.
+    static QString luaString(const QString &value);
+    static QString focusWindowLua(const QString &address);
+    static QString execLua(const QString &exec);
+    static QString focusWorkspaceLua(const QString &workspace);
 
 signals:
     void launched(const QString &desktopId);
@@ -28,7 +38,9 @@ signals:
 
 private:
     void focusWindow(const QString &address) const;
+    bool dispatch(const QString &expression) const;
 
     ShortcutModel *m_shortcuts = nullptr;
     bool m_hyprland = false;
+    bool m_lua = false;
 };

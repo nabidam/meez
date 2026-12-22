@@ -230,10 +230,11 @@ hl.window_rule({
     workspace = "name:home silent",   -- do not switch to it on spawn
     monitor = "DP-1",                 -- v1 is single-monitor; setup fills the real name
     fullscreen = true,
-    no_initial_focus = true,          -- restarting must not yank the user out of work
+    -- no no_initial_focus here: "silent" already keeps focus, and the flag clears the
+    -- rule's fullscreen request at map (Window.cpp:1539 on 0.57.2).
     suppress_event = "activate activatefocus",
-    no_blur = true, no_dim = true, no_shadow = true, no_border = true,
-    decorate = false,
+    no_blur = true, no_dim = true, no_shadow = true,
+    decorate = false,                 -- border, rounding and shadow; no_border is workspace-only
 })
 
 hl.workspace_rule({
@@ -261,8 +262,10 @@ Notes verified against Hyprland 0.57.2 source:
 - `pin` cannot be combined with tiled fullscreen; `binds:allow_pin_fullscreen` defaults to false.
 - The `monitor` effect is required in v1. Without it, a named workspace can land on whichever monitor
   the compositor chooses, and `doctor` must report that instead of guessing.
-- `no_initial_focus` prevents a restart from pulling focus; Spike A checks that it does not also
-  prevent the first show after login.
+- `no_initial_focus` prevents a restart from pulling focus, but on 0.57.2 it also **cancels the rule's
+  `fullscreen`**: `Window.cpp:1539` only honours the request when the state bit is clear. Measured on
+  a live session (see [10 - M1 notes](10-m1-notes.md)); the snippet relies on `"… silent"` for focus
+  instead. Spike A check 6 covered the first show, not the fullscreen box; it now does both.
 - A named normal workspace needs `persistent = true` to survive being empty.
 - Title matching is checked at map time. The app sets the title in C++ before `show()`; Spike A
   verifies the rule sees it. If it does not, the fallback is a distinct desktop identity, not a
@@ -288,6 +291,26 @@ a blank workspace when the app is single-instance and raises an existing window.
 
 Never focus the target workspace before step 4. The board stays visible because focus moves only
 after the app has somewhere to put it.
+
+**Dispatch dialect (0.57).** `hyprctl dispatch` no longer takes `verb argument` strings: the build
+evaluates the argument as Lua, so `focuswindow address:0x…` fails with `')' expected`. Every call the
+adapter makes is therefore a Lua expression, and `Platform` probes `hyprctl eval 'return true'` once
+at startup to know which dialect to speak:
+
+```text
+exec (step 2)     hl.dsp.exec_cmd("<exec>", { workspace = "emptyn silent" })
+focus (step 4)    hl.dsp.focus({ window = "address:0x…" })
+show the board    hl.dsp.focus({ window = "class:^(meez)$" })
+```
+
+The exec text comes from `.desktop` files, so it is escaped into a Lua string literal rather than
+concatenated. A build that is not Lua keeps the classic `exec [workspace emptyn silent] …` and
+`focuswindow address:…` forms; `tst_platform` pins both the quoted output and the escape rules.
+
+`meez show` uses the same `focus({ window = … })` call, which follows the board to `home` on the
+board's monitor. `raise()` + `requestActivate()` are not enough: the rule suppresses exactly those
+activation requests. A fresh `meez show` does the focus 200 ms after `show()`, so map-then-focus still
+holds.
 
 `empty`, `emptym` and `emptyn` are source-supported workspace selectors meaning first free, same
 monitor, next free. They are undocumented on the wiki, so `doctor` probes them and falls back to a
@@ -702,12 +725,16 @@ the titled window lands on `name:home`, fullscreen, without stealing focus, and 
 matches. M1 may proceed.
 
 1. A normal window with the exact title lands on `name:home`, fullscreen, `silent`, on one monitor.
+   **Checked on a live session 2026-12-22**: 2560×1440, `fullscreen = 2`, `configerrors` empty, and a
+   launch from workspace 2 leaves the user on workspace 2. Dropping `no_initial_focus` was required;
+   see [10 - M1 notes](10-m1-notes.md).
 2. The title is visible to the rule at map time; class-only does not catch dialogs or settings.
 3. Restarting the app does not steal focus; launching it again activates the same window.
 4. A shortcut to an app that is **already running** focuses that app and does not leave the user on
    a blank `emptyn` workspace.
 5. `workspace = "N silent"`, `emptyn` and `misc:initial_workspace_tracking` behave as documented.
-6. `no_initial_focus` does not prevent the first show after login.
+6. `no_initial_focus` does not prevent the first show after login. It does not: it prevents fullscreen
+   at map instead, so the rule no longer sets it and `"… silent"` carries the focus guarantee.
 
 **Before v1:**
 

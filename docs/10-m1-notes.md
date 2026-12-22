@@ -23,6 +23,43 @@ The harness was not re-run in this shell: the research environment has no Hyprla
 live session, which is what the checklist asks for. If a later run differs, record the difference here
 rather than editing the rule silently.
 
+## First live run: what the real session changed
+
+M1 was then exercised on the same live session (Hyprland 0.57.2, two outputs, DMS/Dux Shell). Four
+things in the M1 code were wrong and are fixed in this tree. All are source-level, not config-only,
+so the printed snippet changed too.
+
+1. **`no_initial_focus = true` silently cancels the rule's `fullscreen`.** The window mapped at
+   2560×1335 instead of 2560×1440, tiled under the bar. In 0.57.2 `Window.cpp:1539` gates the
+   fullscreen request on `!(WINDOW_STATE_NO_INITIAL_FOCUS)`. The flag is unnecessary here: the
+   `workspace = "name:home silent"` effect is what keeps focus, and it does so on its own — a launch
+   from workspace 2 leaves the user on workspace 2 with Chrome focused. The rule now sets
+   `fullscreen`, `suppress_event` and no `no_initial_focus`. Architecture §5.1 said Spike A should
+   check this; it is the check that failed, and it failed only for fullscreen, not for focus.
+2. **`hyprctl dispatch` is Lua in 0.57 and the classic verb syntax is a syntax error.** Every legacy
+   form M1 emitted came back as `error: [string "return hl.dispatch(focuswindow address:0x…")]:1:
+   ')' expected`. That is the shortcut launch, the post-map focus and `meez show`. `Platform` now
+   probes `hyprctl eval 'return true'` once at construction and, when it answers, emits Lua:
+   `hl.dsp.exec_cmd("<exec>", { workspace = "emptyn silent" })` and
+   `hl.dsp.focus({ window = "address:0x…" })`. The legacy strings are kept as the fallback for
+   non-Lua builds. Exec strings are escaped into a Lua literal (`Platform::luaString`), because the
+   command text comes from `.desktop` files.
+3. **`no_border` is a `workspace_rule` field only.** It is not in the window-rule effect list, and
+   Hyprland printed the error as an on-screen banner over the board. The window rule now uses
+   `no_shadow = true, decorate = false`, which drops border, rounding and shadow; the workspace rule
+   keeps `no_border` and `no_rounding` because those fields exist there.
+4. **`meez show` did nothing.** It only called `QWindow::raise()` + `requestActivate()`, and the rule
+   suppresses exactly those activation requests. It now focuses the board window through the
+   compositor (`hl.dsp.focus({ window = "class:^(meez)$" })`), which follows the window to `home` on
+   its own monitor, with the workspace as fallback when the window is not mapped yet. A fresh
+   `meez show` (no instance running) does the same 200 ms after `show()`, so map-then-focus still
+   holds.
+
+Two useful confirmations from the same run: a shortcut target lands on the next empty workspace when
+launched with `{ workspace = "emptyn silent" }` and does not pull focus, and focusing by address
+follows the window to its workspace. `hyprctl configerrors` is empty and the board covers 2560×1440
+with the bar hidden.
+
 ## What M1 contains
 
 | Area | State |
@@ -83,13 +120,15 @@ in `--self-test`; shortcut launches degrade to `QProcess::startDetached` with no
 
 ## Tests
 
-`ctest` runs four headless binaries (`QT_QPA_PLATFORM=offscreen`):
+`ctest` runs five headless binaries (`QT_QPA_PLATFORM=offscreen`):
 
 - `tst_grid` — margins, adjacency, span gaps, proportionality, clamping, mirroring.
 - `tst_config` — first run, defaults fit 12×8, round trip, broken JSON preserved, missing layout.
 - `tst_todo` — default file, checkbox parsing, toggle writes, add preserves other lines, reload.
 - `tst_shortcuts` — `.desktop` filtering, duplicate ids, class fallback, icon validation, sorting,
   field-code stripping including `%%`.
+- `tst_platform` — the exact Lua dispatch text the compositor receives (quoting, escapes, focus and
+  exec forms), pinned to what was verified on the live session.
 
 `tst_usage` covers the dogfood log: one JSON object per line, focus/unfocus pairing, no duplicate
 events, and a trailing focus that is not counted as measured time.

@@ -32,10 +32,12 @@ hl.window_rule({
     workspace = "name:home silent",
     monitor = "%1",
     fullscreen = true,
-    no_initial_focus = true,
+    -- No no_initial_focus: "silent" already keeps focus, and setting it stops the
+    -- rule from applying fullscreen at map (Window.cpp:1539). Measured 2026-12-22.
     suppress_event = "activate activatefocus",
-    no_blur = true, no_dim = true, no_shadow = true, no_border = true,
-    decorate = false,
+    -- `no_border` is a workspace_rule field only; decorate=false drops border,
+    -- rounding and shadow on the window itself.
+    no_blur = true, no_dim = true, no_shadow = true, decorate = false,
 })
 
 hl.workspace_rule({

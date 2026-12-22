@@ -55,6 +55,9 @@ QString clientClass(const QJsonObject &client)
     return client.value(QStringLiteral("class")).toString();
 }
 
+// The board's own window class, as Hyprland reports it and as the snippet matches it.
+constexpr auto kBoardClass = "^(meez)$";
+
 } // namespace
 
 Platform::Platform(ShortcutModel *shortcuts, QObject *parent)
@@ -64,6 +67,69 @@ Platform::Platform(ShortcutModel *shortcuts, QObject *parent)
     bool ok = false;
     hyprctl({QStringLiteral("version")}, &ok);
     m_hyprland = ok;
+
+    // Hyprland 0.57 replaces the classic `dispatch <verb> <args>` grammar with Lua:
+    // `dispatch` evaluates `return hl.dispatch(ARG)`, so "focuswindow address:0x…" is a
+    // syntax error there. Probe once instead of guessing from a version string.
+    if (m_hyprland) {
+        bool luaOk = false;
+        hyprctl({QStringLiteral("eval"), QStringLiteral("return true")}, &luaOk);
+        m_lua = luaOk;
+    }
+}
+
+QString Platform::luaString(const QString &value)
+{
+    QString out;
+    out.reserve(value.size() + 2);
+    out += QLatin1Char('"');
+    for (const QChar character : value) {
+        switch (character.unicode()) {
+        case u'\\':
+            out += QLatin1String("\\\\");
+            break;
+        case u'"':
+            out += QLatin1String("\\\"");
+            break;
+        case u'\n':
+            out += QLatin1String("\\n");
+            break;
+        case u'\r':
+            out += QLatin1String("\\r");
+            break;
+        default:
+            if (character.unicode() < 0x20)
+                out += QStringLiteral("\\%1").arg(static_cast<int>(character.unicode()), 3, 10,
+                                                 QLatin1Char('0'));
+            else
+                out += character;
+        }
+    }
+    out += QLatin1Char('"');
+    return out;
+}
+
+QString Platform::focusWindowLua(const QString &address)
+{
+    return QStringLiteral("hl.dsp.focus({ window = %1 })")
+        .arg(luaString(QStringLiteral("address:") + address));
+}
+
+QString Platform::execLua(const QString &exec)
+{
+    return QStringLiteral("hl.dsp.exec_cmd(%1, { workspace = \"emptyn silent\" })")
+        .arg(luaString(exec));
+}
+
+QString Platform::focusWorkspaceLua(const QString &workspace)
+{
+    return QStringLiteral("hl.dsp.focus({ workspace = %1 })").arg(luaString(workspace));
+}
+
+bool Platform::dispatch(const QString &expression) const
+{
+    return hyprctl({QStringLiteral("dispatch"), expression}).trimmed()
+        == QLatin1String("ok");
 }
 
 QString Platform::cleanExec(const QString &exec)
@@ -79,8 +145,32 @@ QString Platform::cleanExec(const QString &exec)
 
 void Platform::focusWindow(const QString &address) const
 {
+    if (m_lua) {
+        dispatch(focusWindowLua(address));
+        return;
+    }
     hyprctl({QStringLiteral("dispatch"), QStringLiteral("focuswindow"),
              QStringLiteral("address:") + address});
+}
+
+void Platform::showBoard()
+{
+    if (!m_hyprland)
+        return;
+
+    // Focus the window, not the workspace: Hyprland follows the window to its own
+    // monitor and workspace, which is right on a multi-monitor setup.
+    const QString boardClass = QStringLiteral("class:") + QString::fromLatin1(kBoardClass);
+
+    if (m_lua) {
+        if (dispatch(QStringLiteral("hl.dsp.focus({ window = %1 })").arg(luaString(boardClass))))
+            return;
+        // Not mapped yet: focus the workspace it will land on.
+        dispatch(focusWorkspaceLua(QStringLiteral("name:home")));
+        return;
+    }
+
+    hyprctl({QStringLiteral("dispatch"), QStringLiteral("focuswindow"), boardClass});
 }
 
 void Platform::openApp(const QString &desktopId)
@@ -113,9 +203,13 @@ void Platform::openApp(const QString &desktopId)
     const QStringList before = addresses(clients());
 
     bool ok = false;
-    hyprctl({QStringLiteral("dispatch"), QStringLiteral("exec"),
-             QStringLiteral("[workspace emptyn silent] ") + exec},
-            &ok);
+    if (m_lua) {
+        hyprctl({QStringLiteral("dispatch"), execLua(exec)}, &ok);
+    } else {
+        hyprctl({QStringLiteral("dispatch"), QStringLiteral("exec"),
+                 QStringLiteral("[workspace emptyn silent] ") + exec},
+                &ok);
+    }
     if (!ok) {
         emit launchFailed(desktopId, tr("Hyprland rejected the launch."));
         return;

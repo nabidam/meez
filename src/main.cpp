@@ -14,6 +14,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QTimer>
 #include <QVariantMap>
 
 #include <cstdio>
@@ -194,12 +195,22 @@ int main(int argc, char *argv[])
                      [&usage] { usage.setActive(false); });
     usage.setActive(window->isActive());
 
-    QObject::connect(&instance, &SingleInstance::showRequested, window, [window] {
-        window->showFullScreen();
-        window->raise();
-        window->requestActivate();
-    });
+    QObject::connect(&instance, &SingleInstance::showRequested, window,
+                     [window, &platform] {
+                         window->showFullScreen();
+                         // `meez show` must bring the board to the user: focus its window
+                         // (which follows it to `home`), not an empty workspace.
+                         platform.showBoard();
+                         window->raise();
+                         window->requestActivate();
+                     });
 
     window->showFullScreen();
+
+    // A fresh `meez show` maps silently onto `home`, so nothing would be visible.
+    // Map first, then focus (ADR-010); a plain launch keeps the board out of the way.
+    if (command == QLatin1String("show")) {
+        QTimer::singleShot(200, &platform, [&platform] { platform.showBoard(); });
+    }
     return app.exec();
 }
