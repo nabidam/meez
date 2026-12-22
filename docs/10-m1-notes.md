@@ -218,6 +218,10 @@ ADR-011: the gate runs for 14 days after M1's live checks are green, before any 
 - **Fail:** below either threshold, and feature work stops to ask why the board is not being used.
 - **Evidence:** `meez usage` output, kept in this file at the end of the window.
 
+Day 1 baseline, from the live log after the checks (`meez usage`, 2026-12-22):
+`2026-12-22  35m focused, 7 launches`. That already clears the daily floor; the question the gate
+answers is whether it holds for two weeks without the checks themselves propping it up.
+
 The gate is not a formality: no edit mode, no new widgets and no packaging work until it passes.
 
 ## Known gaps before the dogfood gate
