@@ -451,7 +451,12 @@ At 6 columns the same widgets stack in reading order. The preset is a JSON file,
 
 ## 7. Widget contract
 
-v1 ships **built-in widgets only**. Each is described by a C++ descriptor:
+**v1.0 ships built-in widgets only.** The long-term third-party contract is settled in
+[13 - Plugin platform](13-plugin-platform.md) and ADR-013: Tier 2 QML packages in v1.1, Tier 1
+declarative widgets in v1.2. The descriptor below is the v1.0 built-in shape; it maps onto the v1.1
+manifest rather than being a second permanent format.
+
+Each built-in is described by a C++ descriptor:
 
 ```cpp
 struct WidgetDescriptor {
@@ -467,8 +472,9 @@ struct WidgetDescriptor {
 ```
 
 The registry is a `QAbstractListModel` consumed by the picker and the board. Settings forms are
-generated from a small schema (`string`, `number`, `bool`, `enum`, `color`), so adding a widget does
-not require writing a settings page.
+generated from a small schema (`string`, `number`, `boolean`, `enum`, `color`), so adding a widget
+does not require writing a settings page. v1.1 uses the same schema subset in package manifests
+([13 §7](13-plugin-platform.md#7-settings-schema-lite)).
 
 Widget QML receives:
 
@@ -485,16 +491,16 @@ Widget QML receives:
 
 ### 7.1 The command widget is the escape hatch
 
-Instead of a plugin API, ship one widget that runs a command on an interval and renders stdout as
-text or as a single line of JSON:
+In v1.0, instead of a plugin API, ship one widget that runs a command on an interval and renders
+stdout as text or as a single line of JSON:
 
 ```json
 { "output": "42", "command": "~/.local/bin/my-status", "interval": 300, "format": "text" }
 ```
 
 That covers most "put my own thing on the board" requests with no API promise and no sandbox
-fiction. QML plugins are unsandboxed by construction; adding a manifest would only add the
-appearance of a boundary.
+fiction. QML plugins are unsandboxed by construction; the v1.1 manifest adds disclosure and
+host-mediated API control, not a containment boundary (ADR-013).
 
 Execution limits, because this is arbitrary local code, not just another widget (both reviewers):
 
@@ -507,8 +513,10 @@ Execution limits, because this is arbitrary local code, not just another widget 
   for explicit confirmation and shows the command before it is enabled;
 - the widget description states that it runs with the user's privileges.
 
-Out-of-tree QML loading (`QQmlComponent::isError()`, per-widget error isolation) exists in Qt and is
-reserved for v2. It is not designed now, because an API with three users is all API and no users.
+Out-of-tree QML loading (`QQmlComponent::isError()`, per-widget error isolation) is designed for
+v1.1 as the Tier 2 package contract, not for v1.0. It is not implemented yet; the settled scope,
+manifest and permission model are in [13 - Plugin platform](13-plugin-platform.md) and ADR-013.
+v1.0 still ships built-ins only.
 
 ---
 
@@ -652,6 +660,16 @@ heavy widgets, avoid `ShaderEffect` on every card, measure with `ps_mem` and Qt 
 - `.ics` and note content is rendered as plain text or Markdown, never injected into QML.
 - The command widget runs a command the user wrote, with the timeout and output limits in §7.1. A
   layout file is not a trusted code container: command cards require explicit confirmation on import.
+- Third-party widgets (v1.1, ADR-013) are trusted code, not sandboxed. The public statement is in
+  [13 §2](13-plugin-platform.md#2-public-trust-statement). Permissions are concrete and host-mediated;
+  no aggregate security level exists. Direct QML network is denied and network goes through the
+  declared-host allowlist.
+- Widget install is local and explicit; there is no auto-update and no index in v1.1. Package
+  extraction rejects paths outside the package, symlinks and hardlinks, and replaces packages
+  atomically.
+- Secrets are not exposed to widgets in v1.1. Authenticated HTTP and keyring-backed secrets are v1.2.
+- A widget can still hang the board's event loop or exhaust memory in-process. Safe mode must skip
+  third-party widgets after an unclean start.
 - The app never edits Hyprland configuration. `doctor` compares; `setup --print` prints.
 - Qt 6.8 API floor: do not call 6.9+ symbols in core code, even when the dev box has 6.12.
 
@@ -671,6 +689,10 @@ scanning, Hyprland IPC, command execution) and should be dropped. No Flatpak wor
 it is ever built, do not use `flatpak-spawn --host` in v1: it is a broad permission and a Flathub
 review flag. Do not publish a distribution matrix that CI has not built.
 
+Widgets are not a distribution channel of their own. v1.1 installs third-party packages from a local
+directory or tarball; a distro may ship packages in `/usr/share/meez/widgets`, which is treated as
+installed by the distro and listed by `doctor`. No widget index is hosted in v1.1 (ADR-013).
+
 ---
 
 ## 14. Roadmap
@@ -681,13 +703,17 @@ review flag. Do not publish a distribution matrix that CI has not built.
 | **Spike A** | Bare Qt window on `name:home`: exact-title rule, `silent`, fullscreen, restart focus, one monitor, launch-elsewhere against a running app | **done, 2026-12-22** |
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | **implemented, see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011, soft gate, in progress alongside M2) | 2 weeks |
-| M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | **in progress: gestures, picker, persistence and breakpoints built; settings forms open** |
+| M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | **in progress: gestures, picker, persistence and breakpoints built; settings forms unblocked 2026-12-23 with the schema-lite in [13 §7](13-plugin-platform.md#7-settings-schema-lite)** |
 | M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | 2-3 weeks |
 | M4 | `doctor`, weather, hardened command widget, packaging, accessibility pass | 1-2 weeks |
+| **v1.1** | Tier 2 QML widgets: manifest, loader, `WidgetHost` v0, concrete permissions, local install + consent, built-in migration, placeholders, safe mode. Starts only after v1.0 ships, ADR-011 passes, and 30 days of post-v1.0 use follow | 5-8 weeks, planning number |
+| **v1.2** | Tier 1 declarative widgets, static index with optional signatures, custom settings UI, per-package translations, authenticated HTTP + keyring secrets, opt-in `runCommand`, contract harness | 6-10 weeks, not scheduled |
 | M5 (post-v1) | Ambient, idle, privacy allowlist — only after ADR-008's five checks pass | gated |
 
 A usable v0.1 is M1-M4. Spike A is not a milestone; it is the first two days and it may change the
-rule design before any C++ class exists. Ambient is not scheduled and does not block v0.1.
+rule design before any C++ class exists. Ambient is not scheduled and does not block v0.1. v1.1 and
+v1.2 are post-v1.0 and do not delay M3 or M4; the plugin platform is not a rescue for an unused board.
+The v1.1 contract and scope are in [13 - Plugin platform](13-plugin-platform.md).
 
 The M1 board is deliberately not the full v1: clock, shortcuts and a Markdown todo are enough to
 answer "do I visit this place", which is the only question the gate asks.
@@ -711,6 +737,12 @@ answer "do I visit this place", which is the only question the gate asks.
   workspace rule, an app that forks, and a failed launch.
 - **Performance:** `ps_mem`, frame timing while dragging, CPU while hidden.
 - **Dogfood:** visibility minutes and shortcut launches per day for 14 days (ADR-011).
+- **Plugin platform (v1.1):** manifest validation, path/symlink rejection, duplicate-id refusal,
+  permission checks and revocation, settings schema defaults, config v2→v3 migration, missing-widget
+  round trip, and four hostile QML fixtures in a disposable subprocess. Prototype gate: 8 dynamically
+  loaded cards under 500 ms in the harness, app cold start still within the 800 ms budget, no drag
+  regression, RSS ceiling fixed before the test. Full list in
+  [13 §12](13-plugin-platform.md#12-testing).
 
 ---
 
@@ -726,6 +758,12 @@ answer "do I visit this place", which is the only question the gate asks.
 | Qt Quick accessibility is opt-in | `Accessible.role/name/onPressAction` on every interactive item; Orca pass before v1 |
 | Grid unusable at fractional scale | Integer cells plus per-width layout; test 100%/150% before claiming |
 | Command widget exposes secrets or hangs | Timeout, output cap, no newline, import confirmation (§7.1) |
+| Third-party widget hangs or crashes the board | In-process QML is not contained; safe mode skips third-party widgets after an unclean start; placeholder cards; performance gate before v1.1 |
+| Permission model over-promises safety | No aggregate security levels; concrete host-mediated permissions; normative "trusted code, not sandboxed" statement (13 §2) |
+| Malicious or replaced widget package | Explicit consent, no auto-update, per-package grants, atomic replacement, duplicate ids refused, provenance shown |
+| Supply-chain risk from a widget index | No index in v1.1; local install only; index deferred to v1.2 with checksums and an unmoderated-directory warning |
+| Tier 1 becomes a second framework | Deferred to v1.2; if built, a constrained consumer of the same host data service, never a parallel runtime |
+| Per-package translations collide (`QTranslator` is process-global) | No per-package `.qm` loading in v1.1; manifest-scoped strings or per-engine approach in v1.2 |
 | Grid/RTL regressions | Mirror in the model, unit-test the math, Persian screenshot tests |
 | Scope creep into a shell | ADR-001: no bar, tray, notifications, Polkit or lock, ever |
 | Name collision | ADR-007: name kept by user decision; collision accepted, no exclusivity claimed |
@@ -776,3 +814,17 @@ matches. M1 may proceed.
 13. Ambient fires before the DMS lock, exactly one lock screen appears, and input dismisses ambient
     without unlocking.
 14. Every output is covered, or ambient refuses to start.
+
+**Before v1.1 (plugin platform, ADR-013):**
+
+15. A migrated built-in and one external package load together; 8 dynamically loaded cards reach a
+    usable frame in under 500 ms in the harness, and app cold start stays within the 800 ms budget;
+    RSS is recorded against the v1.0 baseline; drag stays at 60 fps.
+16. `host.http` reaches a declared host, refuses an undeclared one, and revalidates redirects. Direct
+    QML `XMLHttpRequest` is denied and does not fall back to an allowed host.
+17. A hostile widget that hangs the event loop does not lock the user out: the next start enters safe
+    mode, the board opens, and the card can be disabled or removed.
+18. Installing a tarball with `..`, an absolute path or a symlink is refused; a duplicate id from a
+    different source is refused; uninstall leaves a placeholder with settings intact.
+19. Config v2→v3 migration gives unique instance ids, preserves unknown keys, and a missing package
+    round-trips as a placeholder.

@@ -150,7 +150,8 @@ Evidence: `research/hyprland-integration.md` §5.
 
 ## ADR-005: Built-in widgets only in v1; a command widget is the escape hatch
 
-**Status:** accepted, 2026-12-22.
+**Status:** accepted, 2026-12-22. **Amended 2026-12-23:** still binding for v1.0; third-party widgets
+are scheduled for v1.1/v1.2 by ADR-013. The "no plugin API" clause applies to v1.0 only.
 
 v1 ships a fixed widget set with a shared manifest describing id, name, minimum size, default size,
 QML source and default settings. There is no third-party plugin API, no marketplace, and no sandbox
@@ -242,7 +243,7 @@ silently; the tables below say what changed and what did not.
 | A6: refuse multi-monitor in v1 | AGREE | AGREE | Single configured monitor; `doctor` fails visibly if ambiguous. |
 | S2: default-deny ambient privacy, no free text | AGREE | AGREE | Policy strengthened; calendar is free/busy only. |
 | M1: compositor spikes before scaffolding | AGREE | AGREE | ADR-011 / roadmap: Spike A is day one, before CMake or CLI. |
-| D2/D3: no plugin API; isolate compositor calls | AGREE | AGREE | ADR-005 stands; `Platform` adapter is the only compositor caller. |
+| D2/D3: no plugin API; isolate compositor calls | AGREE | AGREE | ADR-005 stands for v1.0 (amended for post-v1.0 by ADR-013); `Platform` adapter is the only compositor caller. |
 | Dogfood before expanding scope | AGREE | AGREE | ADR-011: 14-day gate after M1, before edit mode. |
 
 ### Deferred, narrowed, or adopted with a dissent
@@ -447,6 +448,100 @@ Consequences:
 
 ---
 
+## Plugin platform review outcomes (2026-12-23)
+
+The owner reversed ADR-005 for post-v1.0 and asked for a pluggable widget platform. Two external
+reviewers read [12 - Plugin platform brief](12-plugin-platform-brief.md). Full text:
+[review A](../research/plugin-review-a.md), [review B](../research/plugin-review-b.md).
+
+| Reviewer | Verdict | One-line reason |
+| --- | --- | --- |
+| A | **GO WITH CHANGES** | Viable, but the design confuses consent, permissions and isolation. |
+| B | **GO WITH CHANGES** | Buildable only if Tier 1, index, security levels and extra APIs are cut. |
+
+Both reviewers independently reached the same three conclusions: do not build Tier 1 in v1.1, do not
+ship an unmoderated index in v1.1, and delete aggregate security levels. Those are adopted. Timing was
+the main difference: A wanted the ADR-011 gate plus settings stability; B wanted 30–60 days of
+post-v1.0 use. ADR-013 uses 30 days after a passing gate.
+
+### Adopted because both reviewers agreed
+
+| Point | Change |
+| --- | --- |
+| Tier 1 in v1.1 | Deferred to v1.2; Tier 2 first. Tier 1 becomes a constrained consumer of the same host data service, not a parallel runtime. |
+| Aggregate security levels | Removed. Concrete permissions only; stored per package id; ignored by layout import; re-consent on expansion. |
+| `runCommand`, clipboard, file writes, plaintext secrets | Deferred/refused in v1.1. The command card remains the only user-authored execution path. |
+| `apiVersion` | `0` (experimental) for v1.1; `1` only after two independently authored widgets. |
+| Settings schema | JSON-Schema-lite, in-house validator; generated forms only; custom `settingsUi` deferred. |
+| Distribution | Local directory/tarball install only in v1.1; static index and optional signatures in v1.2. |
+| Built-ins | Migrate onto the same contract during v1.1, one first, then the rest; not during M3. |
+| Broken/missing widgets | Placeholder card preserving rect and settings; invalid packages never load; duplicate ids from different sources are refused. |
+| Trust | No sandbox claim. Public wording in [13 §2](13-plugin-platform.md#2-public-trust-statement). |
+| M2 | Unblock the settings unit now with schema-lite and generated forms; no registry or loading code. |
+
+### Disagreements recorded
+
+| Point | A | B | Decision |
+| --- | --- | --- | --- |
+| Engine | Per-widget engine first, prototype and measure | Shared engine with per-widget contexts | Shared engine for v1.1; prototype measures both; per-engine is not a security boundary either way |
+| Index | Defer to v1.2 | Keep out indefinitely; documentation links only | Deferred to v1.2, not cancelled; not promised for a date |
+| Wait after v1.0 | Gate plus settings stability | 30–60 days | 30 days after a passing gate |
+| Contract harness | Worth 1–2 weeks | 2–3 days minimum; defer the CLI | 2–3 day minimum in v1.1; standalone harness in v1.2 |
+| Estimate | 7–10 weeks for the full brief; host/API may double | 12–16 weeks full; ~4 trimmed | 5–8 weeks for the trimmed v1.1; planning number only |
+
+### Not adopted
+
+- **B's "no index ever"**: the owner wants discovery eventually; the index is deferred, and B's
+  supply-chain reasoning is recorded in [13 §11](13-plugin-platform.md#11-distribution).
+- **A's full security test harness before authors exist**: reduced to the minimum that catches host
+  and migration failures.
+- **Re-litigating whether plugins should exist**: the owner fixed the requirement; both reviewers
+  confined their objection to timing and scope.
+
+---
+
+## ADR-013: Third-party widgets, Tier 2 first, no sandbox claim
+
+**Status:** accepted, 2026-12-23. **Amends:** ADR-005's "no third-party plugin API" for releases
+after v1.0 only. v1.0 still ships built-ins and the command card, with no package loading.
+**Design:** [13 - Plugin platform](13-plugin-platform.md).
+
+v1.1 adds **Tier 2 QML widgets** under a consent-only model:
+
+- A package is a directory with `manifest.json` and a QML entry, installed locally with explicit
+  consent. No curated gate, no mandatory signature, no auto-update.
+- The host contract is `apiVersion: 0`, experimental, with `WidgetHost` v0: settings, theme, locale,
+  clock, `openUrl`, `openApp`, `notify`, declared-host `http`, declared read-only files, per-instance
+  storage.
+- Permissions are **concrete strings**, not aggregate security levels. They are stored per package id,
+  never in a layout, re-consented when expanded, and revoked immediately for host-mediated calls.
+- Third-party QML runs in-process in one shared `QQmlEngine`, each widget in its own `QQmlContext`.
+  Direct QML network is denied; network goes through the host allowlist. This is a disclosure and
+  API-control boundary, **not** a sandbox.
+- Built-ins migrate to the same contract during v1.1. Missing or broken widgets become placeholder
+  cards; duplicate ids from different sources are refused; safe mode skips third-party widgets after
+  an unclean start.
+- v1.2 adds Tier 1 declarative widgets, the static index, custom settings UI, per-package
+  translations, authenticated HTTP with keyring-backed secrets, opt-in `runCommand`, and the
+  standalone contract harness.
+
+**Why:** the owner wants maximum widget customization, and the two-tier shape was accepted as the
+right long-term structure. The reviews showed that building both tiers, an index and a security-level
+model before one external widget exists is scope and supply-chain risk with no evidence behind it.
+The API is a long-term compatibility commitment; it should be proven by real packages, one tier at a
+time.
+
+**Consequences:**
+
+- v1.1 does not start until v1.0 ships, ADR-011's gate passes, and 30 days of post-v1.0 use follow.
+- No authenticated widgets in v1.1; public-data widgets only. Keyring and authenticated HTTP are v1.2.
+- No per-package translations in v1.1; `QTranslator` is process-global and collides across packages.
+- No aggregate level in config, UI or docs. A widget's consent screen lists its concrete permissions.
+- The public statement in [13 §2](13-plugin-platform.md#2-public-trust-statement) is normative.
+- The engine choice and network-denial feasibility are prototype gates, not settled facts.
+
+---
+
 ## Open questions
 
 1. **Resolved 2026-12-22:** Spike A passed on a live Hyprland session. A titled fullscreen normal
@@ -456,3 +551,9 @@ Consequences:
 3. Does ambient pass the ADR-008 re-entry gate, and is it worth the security surface? Deferred.
 4. **Resolved 2026-12-22:** the name stays **Meez**; collision risk accepted (ADR-007).
 5. Qt Quick accessibility is opt-in per item; an Orca pass on Hyprland is required before v1.
+6. **Open:** does v1.1 start? It requires v1.0 shipped, ADR-011 passed, and 30 days of post-v1.0 use
+   (ADR-013). Nothing in the plugin design overrides a failed gate.
+7. **Open:** shared `QQmlEngine` with per-widget contexts vs one engine per widget. The v1.1 prototype
+   measures 8-card cold start, RSS and drag frame time before the choice is final.
+8. **Deferred:** Tier 1, the static index, authenticated HTTP, custom settings UI and per-package
+   translations are v1.2. Revisit them only after v1.1 has real third-party packages.

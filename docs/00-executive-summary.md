@@ -1,16 +1,19 @@
 # Executive summary
 
-**Date:** 2026-12-22 (third revision, after two external reviews)
+**Date:** 2026-12-22 (third revision, after two external reviews); updated 2026-12-23 after the
+plugin-platform review.
 **Question:** should a normal desktop app turn one workspace into a personal home board, and should
 it be built?
 **Answer:** yes, build the **home board** as a small personal tool. Ambient mode is deferred until
 the board is used daily and the ambient-specific risks are measured.
 
 > This revision replaces the first one (Quickshell layer-shell dashboard) and narrows the second
-> (home board plus ambient in v1). Read [08 - Decisions](08-decisions.md) for ADR-001 to ADR-011 and
-> the review outcomes. The two expert reviews are in
+> (home board plus ambient in v1). Read [08 - Decisions](08-decisions.md) for ADR-001 to ADR-013 and
+> the review outcomes. The two v1.0 expert reviews are in
 > [`research/expert-a.md`](../research/expert-a.md) (GO WITH CHANGES) and
-> [`research/expert-b.md`](../research/expert-b.md) (RECONSIDER).
+> [`research/expert-b.md`](../research/expert-b.md) (RECONSIDER). The v1.1 pluggable-widget design
+> was reviewed separately on 2026-12-23: both reviewers returned GO WITH CHANGES, and the settled
+> scope is [13 - Plugin platform](13-plugin-platform.md) and ADR-013.
 
 ## The concept
 
@@ -100,8 +103,10 @@ lines of config. Any app must beat that, not beat nothing.
    they are used. No `KIdleTime` in v1.
 2. **One process, one window.** The home board on a persistent named workspace. No second instance.
    Ambient, if admitted later, is a second window in the same process (ADR-009).
-3. **Built-in widgets only.** A command widget is the escape hatch; no plugin API before users. The
-   command widget gets a timeout, an output cap and explicit configuration (06 §7.1).
+3. **Built-in widgets in v1.0.** A command widget is the escape hatch; no third-party loading before
+   v1.0 ships and the dogfood gate passes. v1.1 adds Tier 2 QML packages under ADR-013, with local
+   install, concrete permissions and no sandbox claim; Tier 1 and the index are v1.2. The command
+   widget keeps its timeout, output cap and explicit configuration (06 §7.1).
 4. **v1 is the home board.** Ambient is deferred behind a five-point safety gate (ADR-008).
 5. **Single monitor, Hyprland only.** Other compositors and multi-monitor boards are post-v1.
 6. **MIT OR Apache-2.0**, AUR and tarball first. Flatpak stays deferred and unbuilt.
@@ -115,12 +120,15 @@ lines of config. Any app must beat that, not beat nothing.
 | **Spike A** | Bare Qt window on `name:home`: rule with exact title, fullscreen, `silent`, restart without focus theft, single-monitor binding, shortcut launch with an already-running app | **done, 2026-12-22** |
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`; race-safe launch-elsewhere | **implemented; live checks pass 2026-12-22; dogfood gate running; see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use, visibility log, written verdict (ADR-011, soft, in progress) | 2 weeks |
-| M2 | Edit mode, drag/resize/snap/collision, widget picker, settings, breakpoints | **in progress: gestures, picker, persistence, breakpoints; settings forms open** |
+| M2 | Edit mode, drag/resize/snap/collision, widget picker, settings, breakpoints | **in progress: gestures, picker, persistence, breakpoints; settings forms unblocked 2026-12-23 (schema-lite)** |
 | M3 | Notes, calendar + agenda (`.ics`), Jalali and RTL pass | 2-3 weeks |
 | M4 | `doctor`, weather, hardened command widget, AUR/tarball, accessibility pass | 1-2 weeks |
+| **v1.1** | Tier 2 QML widgets: manifest, loader, `WidgetHost` v0, permissions, local install, safe mode. After v1.0 + gate + 30 days | 5-8 weeks, planning number |
+| **v1.2** | Tier 1 declarative widgets, index, custom settings UI, translations, authenticated HTTP, contract harness | not scheduled |
 | M5 (post-v1) | Ambient, idle, privacy allowlist — only if ADR-008's gate passes | gated |
 
-A usable v0.1 is M1 through M4. Ambient is not in v1 and does not block any of it.
+A usable v0.1 is M1 through M4. Ambient is not in v1 and does not block any of it. v1.1 and v1.2 are
+post-v1.0; the platform is not a substitute for the dogfood gate.
 
 ## Honest risk
 

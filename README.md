@@ -14,7 +14,8 @@ screen.
 > Markdown todo, `setup --print` and the launch-elsewhere flow. M2 edit mode is verified live end to
 > end: `F2`/`Esc`, move/resize with rejection, add/remove, both breakpoints and restart persistence.
 > Settings forms are the one M2 item left. The 14-day dogfood gate runs as a soft gate (ADR-011).
-> Read the
+> The v1.1 widget platform was reviewed on 2026-12-23: Tier 2 QML widgets first, local install only,
+> concrete permissions, no sandbox claim; Tier 1 and the index are v1.2 (ADR-013). Read the
 > [executive summary](docs/00-executive-summary.md), then the
 > [decisions](docs/08-decisions.md) and the [architecture](docs/06-architecture.md).
 
@@ -48,11 +49,13 @@ Deferred:
 
 - Ambient/away mode and idle handling. Post-v1, gated by ADR-008.
 - Multi-monitor boards, Flatpak, cross-desktop parity.
+- Third-party widgets: Tier 2 QML packages in v1.1 after v1.0 ships and the dogfood gate passes;
+  Tier 1 declarative widgets and a static index in v1.2 (ADR-013). Local install, no sandbox claim.
 
 Out:
 
 - Bar, tray, notification daemon, Polkit, lock screen.
-- Plugin API or marketplace. A command widget is the escape hatch, with execution limits.
+- Plugin API in v1.0. The command widget is the v1.0 escape hatch, with execution limits.
 - CalDAV write, accounts, sync, mobile.
 - Search box: it loses to rofi/fuzzel.
 
@@ -90,6 +93,8 @@ Current state and known gaps: [M1 notes](docs/10-m1-notes.md) and [M2 notes](doc
 | [09 - Expert review brief](docs/09-expert-review-brief.md) | Self-contained brief and fixed response format for external review |
 | [10 - M1 notes](docs/10-m1-notes.md) | Spike A result, what M1 contains, build and run, known gaps |
 | [11 - M2 notes](docs/11-m2-notes.md) | Edit mode, config migration, breakpoints, what is still open |
+| [12 - Plugin platform brief](docs/12-plugin-platform-brief.md) | Self-contained v1.1 review brief and fixed response format (answered) |
+| [13 - Plugin platform](docs/13-plugin-platform.md) | Settled v1.1/v1.2 widget contract: tiers, manifest, permissions, install, distribution, tests |
 
 ### Research artifacts
 
@@ -104,6 +109,8 @@ Current state and known gaps: [M1 notes](docs/10-m1-notes.md) and [M2 notes](doc
 | [`research/product-and-demand.md`](research/product-and-demand.md) | Demand evidence, positioning, licensing, naming, kill criteria |
 | [`research/expert-a.md`](research/expert-a.md) | External review A: GO WITH CHANGES |
 | [`research/expert-b.md`](research/expert-b.md) | External review B: RECONSIDER |
+| [`research/plugin-review-a.md`](research/plugin-review-a.md) | Plugin platform review A: GO WITH CHANGES |
+| [`research/plugin-review-b.md`](research/plugin-review-b.md) | Plugin platform review B: GO WITH CHANGES |
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Local environment, stack matrix, launchers, weather, Jalali, RTL |
 
 ## Name

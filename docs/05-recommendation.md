@@ -5,6 +5,11 @@ reviews. The previous revision recommended a Quickshell layer-shell dashboard; t
 The second revision shipped home and ambient together; ambient is now deferred (ADR-008). See
 [08 - Decisions](08-decisions.md).
 
+> **Update 2026-12-23.** The plugin-API position below is superseded for releases after v1.0 by
+> [ADR-013](08-decisions.md#adr-013-third-party-widgets-tier-2-first-no-sandbox-claim): v1.1 adds
+> Tier 2 QML widgets after the dogfood gate, and v1.2 adds Tier 1. v1.0 itself still ships built-ins
+> only. Kill criterion 5 is kept as a historical discipline note, not as a current gate.
+
 ## Decision
 
 **Build a small native application, and keep the ambition small.** Not a shell, not a plugin, not a
@@ -130,12 +135,12 @@ Explicitly out of v1:
 
 - **Ambient/away mode, idle timers, `special:ambient`.** Deferred by ADR-008.
 - Multi-monitor boards or mirroring. One configured monitor; `doctor` fails visibly if ambiguous.
-- Search box (it loses to rofi/fuzzel), CalDAV write, accounts, sync, plugin API, themes editor,
-  animations beyond fades, Flatpak-first distribution.
+- Search box (it loses to rofi/fuzzel), CalDAV write, accounts, sync, plugin API in v1.0, themes
+  editor, animations beyond fades, Flatpak-first distribution.
 - Freeform positioning and fractional 0..1 layout storage. Spans are integer cells.
 
-The command widget is the escape hatch that makes a plugin API unnecessary. It gets strict execution
-limits (06 §7.1). If someone needs more than that, they need a different product.
+The command widget is the v1.0 escape hatch. It gets strict execution limits (06 §7.1). It is not a
+substitute for the v1.1 widget platform, and the platform does not replace it.
 
 ## 6. Stack
 
@@ -208,7 +213,8 @@ Stop the product ambition and keep the personal build if any of these is true at
    offering integration.
 3. More than 30% of commits are "fix after Hyprland/Qt update" for two consecutive months.
 4. More than three runtime dependencies are needed to run.
-5. Anyone argues for a plugin API before there are 20 regular users.
+5. Anyone argues for a plugin API before there are 20 regular users. *(Historical: the owner decided
+   to build the platform after v1.0; ADR-013 gates it on the dogfood result instead.)*
 6. One credible report of private content appearing on a screen the user believed was locked. This
    applies to ambient if it ever ships, and to the board's own privacy defaults.
 

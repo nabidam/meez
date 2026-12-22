@@ -46,9 +46,13 @@ deliberately minimal, not a claim that the narrow board is well composed.
 ## What is not in M2 yet
 
 - **Settings forms.** The schema described in 06 §7 is not implemented, so `settings` is preserved
-  and duplicated but not editable. That is the next M2 unit.
+  and duplicated but not editable. **Unblocked 2026-12-23:** implement the JSON-Schema-lite subset in
+  [13 §7](13-plugin-platform.md#7-settings-schema-lite) — `string`, `number`, `integer`, `boolean`,
+  `enum`, `color`, defaults, required, min/max, title/description — with one generated form for the
+  three built-ins. No registry, package loading or custom settings QML in this unit.
 - **Widget descriptors as a model.** `WidgetCatalog` is a static list; the picker reads
-  `BoardModel::catalog()`. It is enough for three built-ins and has no extension point.
+  `BoardModel::catalog()`. It is enough for three built-ins and has no extension point. That stays
+  for v1.0; the v1.1 registry replaces it behind the same picker interface (ADR-013).
 - **Tidy / auto-arrange.** Collision is reject-only, as decided.
 - **Edge and centre snapping.** Drops snap to the grid only; the "snap to edges first" note in
   06 §6.2 is not implemented, and with zero workspace gaps an "edge" is the grid edge anyway.
@@ -86,4 +90,18 @@ first pass did not cover.
 | Layout survives quit and restart | **pass** |
 
 All M2 gesture and persistence checks are now observed, not assumed. The last M2 unit is settings
-forms, which is not started (deliberate stop to settle the widget-platform question first).
+forms, which was stopped to settle the widget-platform question.
+
+## Plugin-platform decision, 2026-12-23
+
+Two external reviews of the v1.1 platform are in: [review A](../research/plugin-review-a.md) and
+[review B](../research/plugin-review-b.md), both **GO WITH CHANGES**. The settled scope is
+[13 - Plugin platform](13-plugin-platform.md) and [ADR-013](08-decisions.md#adr-013-third-party-widgets-tier-2-first-no-sandbox-claim):
+Tier 2 only in v1.1, `apiVersion: 0`, concrete permissions, local install, no index, no secrets, no
+`runCommand`, and a shared `QQmlEngine`. v1.1 does not start until v1.0 ships and the ADR-011 gate
+passes plus 30 days of use.
+
+The settings unit is unblocked and is the next implementation step. It must implement the
+schema-lite in [13 §7](13-plugin-platform.md#7-settings-schema-lite) and generated forms for clock,
+todo and shortcuts, without touching the registry or loader. That keeps M2 independent of v1.1 while
+leaving one schema format for both built-ins and future manifests.
