@@ -11,9 +11,10 @@ screen.
 
 > **Status:** research, design, two external reviews and Spike A complete. M1 is implemented and
 > passed its live checks on Hyprland 0.57.2: config, 12×8 grid, clock/date, `.desktop` shortcuts,
-> Markdown todo, `setup --print` and the launch-elsewhere flow. M2 edit mode is in progress: `F2`,
-> resize, add/remove and persistence were verified on a live session; move/collision edges and
-> settings forms remain. The 14-day dogfood gate runs as a soft gate (ADR-011). Read the
+> Markdown todo, `setup --print` and the launch-elsewhere flow. M2 edit mode is verified live end to
+> end: `F2`/`Esc`, move/resize with rejection, add/remove, both breakpoints and restart persistence.
+> Settings forms are the one M2 item left. The 14-day dogfood gate runs as a soft gate (ADR-011).
+> Read the
 > [executive summary](docs/00-executive-summary.md), then the
 > [decisions](docs/08-decisions.md) and the [architecture](docs/06-architecture.md).
 
