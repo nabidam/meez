@@ -174,21 +174,25 @@ Evidence: `research/product-and-demand.md` §5.4, `research/stack-survey.md` §8
 
 ---
 
-## ADR-007: Drop the name `HyprBoard` before the first release
+## ADR-007: The name is Meez
 
-**Status:** accepted in principle, 2026-12-22. **Final name: open.**
+**Status:** accepted, 2026-12-22. **Supersedes:** the earlier "drop HyprBoard, final name open" entry.
 
-`HyprBoard` collides with `shashstormer/HyprBoard` (same audience, archived 2026-08-23),
-`codeberg.org/miketth/hyprboard`, `abjoru/hyprboard`, an RP2040 keyboard project, and a hoverboard
-SKU. The `Hypr` prefix also reads as upstream Hyprland branding while the plan is cross-desktop.
+Public name: **Meez** (میز, Persian for "desk" or "table"). Binary and package `meez`; application
+id `org.meez.Board`; config `~/.config/meez`; data `~/.local/share/meez`; D-Bus name
+`org.meez.Board`.
 
-Shortlist, no clearance performed: **Sill**, **Northlight**, **Veranda**, **Loggia**, **Dooryard**.
+`HyprBoard` is retired. It collided with `shashstormer/HyprBoard` (same audience, archived
+2026-08-23), `codeberg.org/miketth/hyprboard`, `abjoru/hyprboard`, an RP2040 keyboard project and a
+hoverboard SKU, and the `Hypr` prefix read as upstream Hyprland branding while the plan is
+cross-desktop.
 
-Constraints for the choice: no `hypr`, no `way`, no `-dash`, no `-board`; the binary must be short;
-product name, package name and binary name may differ.
+No trademark or registry clearance has been performed. Before publishing: AUR RPC, crates.io, npm,
+GitHub org availability, DNS, and a plain search for "<name> linux desktop". Known noise: `meez.com`
+was a defunct avatar service.
 
-This entry must be resolved before any package is published. Until then, code and documentation may
-use `hyprboard` as an internal identifier.
+Interface language: **English by default**. Persian ships as a complete translation with RTL
+mirroring, Persian digits and the Jalali calendar; Jalali is also selectable in an English UI.
 
 Evidence: `research/product-and-demand.md` §9.
 

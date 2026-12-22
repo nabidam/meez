@@ -1,4 +1,4 @@
-# HyprBoard (working name)
+# Meez
 
 A home board and away screen for Wayland desktops. One workspace holds a fullscreen board of
 user-placed widgets — clock, weather, calendar, agenda, todo, notes, app shortcuts — and the same
@@ -54,6 +54,7 @@ Out:
 | [06 - Architecture and plan](docs/06-architecture.md) | Stack, repo layout, Hyprland rules, grid, roadmap |
 | [07 - Sources](docs/07-sources.md) | Every URL consulted, plus fetch notes |
 | [08 - Decisions](docs/08-decisions.md) | Architecture decision record; supersedes the shell plan |
+| [09 - Expert review brief](docs/09-expert-review-brief.md) | Self-contained brief and fixed response format for external review |
 
 ### Research artifacts
 
@@ -70,11 +71,21 @@ Out:
 
 ## Name
 
-`HyprBoard` is a working identifier. It collides with [`shashstormer/HyprBoard`](https://github.com/shashstormer/HyprBoard)
-(archived 2026-08-23), a Codeberg Go project, an RP2040 keyboard, and a hoverboard SKU, and the
-`Hypr` prefix implies Hyprland-only while the plan is cross-desktop. Shortlist: **Sill**,
-**Northlight**, **Veranda**. No clearance performed. See
-[the naming decision](docs/08-decisions.md#adr-007-drop-the-name-hyprboard-before-the-first-release).
+**Meez** (میز, "desk" or "table" in Persian). The binary is `meez`, the application id is
+`org.meez.Board`.
+
+The previous working name `HyprBoard` was dropped: it collided with
+[`shashstormer/HyprBoard`](https://github.com/shashstormer/HyprBoard) (archived 2026-08-23), a
+Codeberg Go project, an RP2040 keyboard and a hoverboard SKU, and the `Hypr` prefix implied
+Hyprland-only while the plan is cross-desktop. See
+[the naming decision](docs/08-decisions.md#adr-007-the-name-is-meez).
+
+No trademark or registry clearance has been performed for *Meez*. Before publishing packages, check
+AUR, crates.io, npm, the GitHub org name, and a plain web search. Known noise: `meez.com` was a
+defunct avatar service, and the word appears in food contexts.
+
+The interface is **English by default**. Persian is a full translation with RTL layout and the
+Jalali calendar, not a later add-on.
 
 ## License
 

@@ -10,7 +10,7 @@ Assumptions:
 - Hyprland 0.57+ is the first target. Other desktops and X11 are out of scope for v1.
 - DMS/Dux Shell 2.2.1 is present on the reference machine and owns notifications, Polkit, idle and
   lock. The app is additive and must not claim those roles.
-- `hyprboard` is an internal identifier only. The public name is unresolved (ADR-007).
+- The binary is `meez`, the application id is `org.meez.Board` (ADR-007).
 
 ---
 
@@ -77,23 +77,23 @@ Jalali, Persian digits and shaping are native. No `jalaali-js` port, no `libjala
 One process, one window per mode. No daemon.
 
 ```
-hyprboard                       normal launch: home board window
-hyprboard --ambient             second instance: ambient window on special:ambient
-hyprboard show|toggle|hide      talk to the running instance over D-Bus, else start one
-hyprboard settings              settings window
-hyprboard doctor                print the Hyprland config this app needs
+meez                       normal launch: home board window
+meez --ambient             second instance: ambient window on special:ambient
+meez show|toggle|hide      talk to the running instance over D-Bus, else start one
+meez settings              settings window
+meez doctor                print the Hyprland config this app needs
 ```
 
 - `KDBusService` provides single-instance and D-Bus activation, with a `QLocalServer` fallback.
-- `hyprboard show` activates the existing instance; it does not spawn a second board.
+- `meez show` activates the existing instance; it does not spawn a second board.
 - The ambient instance is separate on purpose: it has its own window, its own workspace and its
   own title, so one window rule cannot confuse the two roles.
 - A crash takes down one window. Hyprland and the session are unaffected.
 
 ```
 Hyprland
-  └─ hyprboard (home)      normal window, fullscreen, name:home
-  └─ hyprboard (ambient)   normal window, fullscreen, special:ambient
+  └─ meez (home)      normal window, fullscreen, name:home
+  └─ meez (ambient)   normal window, fullscreen, special:ambient
        ├─ BoardModel -> WidgetInstance list
        ├─ GridGeometry   cell <-> pixel, snap, collision, RTL mirror
        ├─ WidgetRegistry built-in descriptors
@@ -108,7 +108,7 @@ clock.
 ## 4. Repository layout
 
 ```
-hyprboard/
+meez/
 ├─ CMakeLists.txt
 ├─ src/
 │  ├─ main.cpp
@@ -141,8 +141,8 @@ hyprboard/
 │  ├─ Widgets/{Clock,Weather,Calendar,Agenda,Todo,Notes,Shortcuts,Search}.qml
 │  └─ Settings/{SettingsWindow,WidgetPicker}.qml
 ├─ data/
-│  ├─ org.hyprboard.Board.desktop
-│  ├─ org.hyprboard.Board.metainfo.xml
+│  ├─ org.meez.Board.desktop
+│  ├─ org.meez.Board.metainfo.xml
 │  └─ presets/default.json
 ├─ packaging/{aur,flatpak,nix}/
 └─ tests/{unit,gui}/
@@ -154,9 +154,9 @@ single source of truth.
 User state never lives in the checkout:
 
 ```
-~/.config/hyprboard/config.json         settings + layout
-~/.local/share/hyprboard/hyprboard.db   notes, todo, event cache (when SQLite lands)
-~/.cache/hyprboard/                     weather, geocoding, generated palettes
+~/.config/meez/config.json         settings + layout
+~/.local/share/meez/meez.db   notes, todo, event cache (when SQLite lands)
+~/.cache/meez/                     weather, geocoding, generated palettes
 ```
 
 ---
@@ -178,8 +178,8 @@ User state never lives in the checkout:
 The app ships the config, it does not edit it:
 
 ```sh
-hyprboard doctor            # check what is present, report differences
-hyprboard setup --print     # print the exact snippet for this Hyprland version
+meez doctor            # check what is present, report differences
+meez setup --print     # print the exact snippet for this Hyprland version
 ```
 
 `setup --print` never rewrites a user config. The README tells users to paste the block.
@@ -189,8 +189,8 @@ hyprboard setup --print     # print the exact snippet for this Hyprland version
 ```lua
 -- Home board: a normal window on a persistent named workspace.
 hl.window_rule({
-    name = "hyprboard-home",
-    match = { class = "^(hyprboard)$" },
+    name = "meez-home",
+    match = { class = "^(meez)$" },
     workspace = "name:home silent",   -- do not switch to it on spawn
     fullscreen = true,
     no_initial_focus = true,          -- restarting must not yank the user out of work
@@ -202,8 +202,8 @@ hl.window_rule({
 -- Ambient board: same binary, second instance, special workspace so it can be
 -- toggled over the current workspace without switching.
 hl.window_rule({
-    name = "hyprboard-ambient",
-    match = { class = "^(hyprboard)$", title = "^HyprBoard Ambient$" },
+    name = "meez-ambient",
+    match = { class = "^(meez)$", title = "^Meez Ambient$" },
     workspace = "special:ambient silent",
     fullscreen = true,
     no_initial_focus = true,
@@ -220,7 +220,7 @@ hl.workspace_rule({
 })
 
 hl.bind("SUPER + 1", hl.dsp.focus({ workspace = "name:home" }))
-hl.bind("SUPER + D", hl.dsp.exec_cmd("hyprboard show"))
+hl.bind("SUPER + D", hl.dsp.exec_cmd("meez show"))
 hl.bind("SUPER + grave", hl.dsp.workspace.toggle_special("ambient"))
 ```
 
@@ -258,9 +258,9 @@ Gotchas the adapter must handle:
 
 ### 5.4 Startup
 
-- A systemd user unit (`hyprboard.service`) or one `exec-once` line starts the board.
+- A systemd user unit (`meez.service`) or one `exec-once` line starts the board.
 - `hl.on("hyprland.start")` is for compositor glue only. Do not put a blocking wait in it.
-- On this machine, add `require("hyprboard")` after the DMS window rules. Never write inside the
+- On this machine, add `require("meez")` after the DMS window rules. Never write inside the
   `DMS_STARTUP_BEGIN` / `DMS_STARTUP_END` markers.
 
 ---
@@ -512,7 +512,7 @@ heavy widgets, avoid `ShaderEffect` on every card, measure with `ps_mem` and Qt 
 ## 12. Security
 
 - No telemetry, no accounts, no cloud sync in v1.
-- Secrets, if any, live in `~/.config/hyprboard/secrets.json`, mode `0600`, never logged.
+- Secrets, if any, live in `~/.config/meez/secrets.json`, mode `0600`, never logged.
 - Launching apps uses parsed `.desktop` `Exec` values, never `sh -c` with interpolated user text.
 - URLs are validated (`http`/`https`) before `xdg-open`.
 - `.ics` and note content is rendered as plain text or Markdown, never injected into QML.
@@ -539,7 +539,7 @@ publish a distribution matrix that CI has not built.
 | Milestone | Scope | Estimate |
 | --- | --- | --- |
 | M0 | Research, decision, architecture (this document) | done |
-| M1 | Window, CLI/D-Bus, config store, theme tokens, static grid, clock, shortcuts | 1-2 weeks |
+| M1 | Window, CLI/D-Bus, config store, theme tokens, static grid, clock, shortcuts; plus the two spikes: window on `name:home`, ambient vs DMS lock | 1-2 weeks |
 | M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | 1-2 weeks |
 | M3 | Todo, notes, calendar + agenda, Jalali, RTL, `.ics` | 2-3 weeks |
 | M4 | `doctor`, Hyprland adapter, launch-on-workspace, weather, command widget | 1-2 weeks |

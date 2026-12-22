@@ -43,7 +43,7 @@ are from 2026-12-22.
   theme presets as data are easy to share.
 - **The plugin contracts are documentable.** Glance's extension protocol is four HTTP headers; Homepage's
   widget authoring docs pair a client component with a server-side proxy for secrets; Tabliss's widget
-  type is about 40 lines of TypeScript. That is the level of clarity HyprBoard needs.
+  type is about 40 lines of TypeScript. That is the level of clarity Meez needs.
 - **Home Assistant's Lovelace is the mature model.** A card is a widget *instance* (`type` + config),
   `custom:` loads third-party cards, themes are variables every card consumes, and the sections view
   does drag + resize. Copy the model, not the runtime.
@@ -125,7 +125,7 @@ that the *look* is not the hard part.
 - The **visual restraint**: translucent cards, one accent, generous spacing, large type hierarchy.
 - The **empty states**: a new board should look good before the user adds anything.
 - The **widget instance type** from Tabliss: key, name, component, optional settings component,
-  `data` vs `cache` split. HyprBoard's manifest is a superset of this.
+  `data` vs `cache` split. Meez's manifest is a superset of this.
 - The **search provider record**: `{ id, name, urlTemplate with %s, bang }`.
 
 ## 3. Desktop web wrappers (rejected)
@@ -174,7 +174,7 @@ dashboard that *is part of the compositor's desktop*.
    layouts.** The closest are Lovelace (per-device dashboards) and Bonjourr (drag + resize, no desktop
    integration). That intersection is genuinely unoccupied.
 
-## 5. Implication for HyprBoard
+## 5. Implication for Meez
 
 Do not embed a web dashboard. Reimplement the *model* natively:
 

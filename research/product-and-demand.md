@@ -1,5 +1,9 @@
 # Concept research: fullscreen "home board" + idle/screensaver mode for Linux
 
+> Historical note: this research was written while the working name was `HyprBoard` / `hyprboard`.
+> The project is now **Meez**, and identifiers in new code are `meez` / `org.meez.Board` (ADR-007).
+
+
 Researched 2026-12-22. Subject: an open-source native Linux app — fullscreen dashboard on a
 dedicated workspace, plus a screensaver-like idle mode, with editable widgets (clock, weather,
 calendar, todo, notes, app shortcuts, search). Hyprland first, other desktops deferred.

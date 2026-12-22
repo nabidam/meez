@@ -1,5 +1,9 @@
 # Native Wayland shell and widget survey
 
+> Historical note: this research was written while the working name was `HyprBoard` / `hyprboard`.
+> The project is now **Meez**, and identifiers in new code are `meez` / `org.meez.Board` (ADR-007).
+
+
 Research date: **2026-12-22**. Star counts and last-push dates are snapshots taken that day, not live
 values. This file keeps the evidence behind [01 - Native landscape](../docs/01-native-landscape.md)
 and [03 - Hyprland projects](../docs/03-hyprland-projects.md); it is deliberately more mechanical than

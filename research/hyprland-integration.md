@@ -1,5 +1,9 @@
 # Hyprland 0.57 integration notes: home workspace + ambient dashboard as a normal window
 
+> Historical note: this research was written while the working name was `HyprBoard` / `hyprboard`.
+> The project is now **Meez**, and identifiers in new code are `meez` / `org.meez.Board` (ADR-007).
+
+
 Research date: 2026-12-22. Target: Hyprland **0.57.2** (`hyprctl version` → 0.57.2, commit
 `11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947`, pacman `hyprland 0.57.2-5`), Lua config provider
 (`/home/navid/.config/hypr/hyprland.lua`).

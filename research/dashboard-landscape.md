@@ -1,5 +1,9 @@
 # Competitive landscape: native "home board" / ambient board for Linux
 
+> Historical note: this research was written while the working name was `HyprBoard` / `hyprboard`.
+> The project is now **Meez**, and identifiers in new code are `meez` / `org.meez.Board` (ADR-007).
+
+
 Survey date: **2026-12-22**. Written for the concept in `concept-brief.md`
 (a native app that makes one workspace a personal home board, with an
 idle/ambient mode). Read-only research; the `hyprboard` repo was not modified.

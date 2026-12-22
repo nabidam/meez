@@ -1,5 +1,9 @@
 # Stack research notes: home workspace dashboard
 
+> Historical note: this research was written while the working name was `HyprBoard` / `hyprboard`.
+> The project is now **Meez**, and identifiers in new code are `meez` / `org.meez.Board` (ADR-007).
+
+
 Raw working notes, 2026-12-22. Not documentation. Evidence-first: each claim marked
 `[verified]` (checked on this machine or in primary source) or `[verify]` (believed, not
 confirmed yet).

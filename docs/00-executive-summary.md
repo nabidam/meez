@@ -97,7 +97,7 @@ hook**. It costs ten lines of config. Any app must beat that, not beat nothing.
 
 | Milestone | Scope | Estimate |
 | --- | --- | --- |
-| M1 | Window, CLI/D-Bus, config, theme, static grid, clock, shortcuts | 1-2 weeks |
+| M1 | Window, CLI/D-Bus, config, theme, static grid, clock, shortcuts; plus the two design spikes | 1-2 weeks |
 | M2 | Edit mode, drag/resize/snap, picker, settings, breakpoints | 1-2 weeks |
 | M3 | Todo, notes, calendar, agenda, Jalali, RTL, `.ics` | 2-3 weeks |
 | M4 | `doctor`, Hyprland adapter, launch-on-workspace, weather, command widget | 1-2 weeks |
@@ -115,9 +115,13 @@ compositor or toolkit churn consumes the schedule. Both are written down as kill
 
 ## Naming
 
-`HyprBoard` should not ship. It collides with an archived project for the same audience and implies
-Hyprland-only. Shortlist: **Sill**, **Northlight**, **Veranda**, **Loggia**, **Dooryard**. No
-clearance performed. Resolve before the first package.
+The project is **Meez** (میز, "desk" or "table"). `HyprBoard` was retired because it collided with
+an archived project for the same audience and implied Hyprland-only. No trademark or registry
+clearance has been performed for *Meez*; check AUR, crates.io, npm, the GitHub org and a plain web
+search before publishing.
+
+The interface is **English by default**. Persian is a first-class translation with RTL and the
+Jalali calendar; Jalali is also selectable in an English UI.
 
 ## Limits of this research
 
@@ -128,10 +132,14 @@ clearance performed. Resolve before the first package.
   [06 - Architecture](06-architecture.md) §17.
 - Qt accessibility on Hyprland has not been tested with Orca.
 
-## Decision requested
+## Decisions taken (2026-12-22)
 
-1. Approve the **normal-window + special-workspace ambient** architecture.
-2. Approve **Qt 6 + QML** as the stack.
-3. Pick a name, or accept `hyprboard` as an internal identifier until release.
-4. Approve the **cheap tests first** sequence in [05 - Recommendation](05-recommendation.md) §8 rather
-   than starting with the full build.
+1. **Approved:** the normal-window + special-workspace ambient architecture.
+2. **Approved:** Qt 6 + QML as the stack.
+3. **Resolved:** the name is **Meez** (ADR-007). English UI by default; Persian with RTL and Jalali.
+4. **Resolved:** start **M1** rather than running a separate cheap-test gate. The two highest-risk
+   probes — a real window on `name:home`, and ambient coexisting with the DMS lock — are pulled
+   forward into M1 as spikes, because they can invalidate the design.
+
+The remaining open item is an **external expert review** of the concept and architecture, briefed in
+[09 - Expert review brief](09-expert-review-brief.md).

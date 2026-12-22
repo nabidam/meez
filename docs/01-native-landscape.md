@@ -158,7 +158,7 @@ It also has a real plugin system: Luau scripts in isolated VMs, `plugin.toml` ma
 community sources, and plugins can add bar widgets, desktop widgets, panels, launcher providers, and
 headless services.
 
-Verdict: the closest *shipped* product to HyprBoard's widget model. But it is desktop widgets, not a
+Verdict: the closest *shipped* product to Meez's widget model. But it is desktop widgets, not a
 full-screen dashboard with search, app shortcuts, todo, and notes; the widget type set is fixed unless
 you write Luau; and the C++/GLES renderer is not a practical base to fork. Copy the edit-mode model,
 not the codebase.
@@ -216,7 +216,7 @@ The plugin model is directly reusable:
 
 Omarchy itself is distro-coupled and its plugins target bar sections/panels, not a desktop widget
 grid. But its manifest + capability + validation model is the best existing answer to "how should a
-HyprBoard widget be packaged and trusted?"
+Meez widget be packaged and trusted?"
 
 ### nothingshell
 

@@ -135,19 +135,29 @@ The two facts that settle it:
 
 ## 7. Naming
 
-`HyprBoard` should not ship. It collides with an archived project for the same audience
-(`shashstormer/HyprBoard`), a Codeberg Go project, an RP2040 keyboard, and a hoverboard SKU. The
-`Hypr` prefix also reads as upstream Hyprland branding while the plan is cross-desktop.
+The name is **Meez** (میز, "desk" or "table" in Persian). It is short, pronounceable in both
+languages, and describes the product rather than the compositor. The binary is `meez`, the
+application id `org.meez.Board`.
 
-Shortlist, in order: **Sill**, **Northlight**, **Veranda**, **Loggia**, **Dooryard**. No trademark
-clearance has been performed. See [08 - Decisions](08-decisions.md), ADR-007.
+`HyprBoard` was retired: it collided with `shashstormer/HyprBoard`, a Codeberg Go project, an RP2040
+keyboard and a hoverboard SKU, and the `Hypr` prefix read as upstream Hyprland branding while the
+plan is cross-desktop.
 
-Rules: no `hypr`, no `way`, no `-dash`, no `-board`; short binary name; product, package and binary
-names may differ.
+No trademark or registry clearance has been performed. Before publishing: check AUR, crates.io, npm,
+the GitHub org name and a plain web search for "Meez". Known noise: `meez.com` was a defunct avatar
+service.
+
+Conventions: binary `meez`; app id `org.meez.Board`; config `~/.config/meez`; package `meez` or
+`meez-git` on the AUR. The interface is **English by default**, with Persian as a complete
+translation (RTL, Persian digits, Jalali calendar).
 
 ## 8. Cheap tests before real code
 
-Run these before investing months. They cost days.
+These were the cheap tests proposed before investing months. They cost days.
+
+**Status (2026-12-22):** M1 was chosen over a separate test gate. Tests 1 and 2 are therefore pulled
+into M1 as the first two spikes — a real window on `name:home`, and ambient coexisting with the DMS
+lock — because either can invalidate the design. Tests 3 to 5 stay useful but are not blocking.
 
 1. **Build the 200-line version first.** One window, `name:home`, clock, weather, next event from an
    `.ics`, twelve shortcut tiles. Does it survive two weeks of the author's own daily use?

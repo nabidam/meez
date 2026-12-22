@@ -23,7 +23,7 @@ and the Hyprland wiki.
   version selector, because paths and options change between releases.
 
 Implication: installation instructions that say "add this line to `hyprland.conf`" are already
-wrong for a growing share of users. HyprBoard's installer must detect `hyprland.lua` and
+wrong for a growing share of users. Meez's installer must detect `hyprland.lua` and
 `hyprland.conf`, write the matching snippet, or print it for manual inclusion.
 
 ## 2. What people actually run
@@ -116,14 +116,14 @@ the opportunity.
 - <https://github.com/Nisfeight8/Nisfere> - MIT, ~61 stars.
 - Quickshell + Python daemon; Git/Docker/SSH tools, embedded terminal, wallpaper theming.
 - Why it matters: evidence that a small daemon beside Quickshell is an accepted architecture when a
-  widget needs real data. HyprBoard can stay daemon-free longer by using Quickshell services.
+  widget needs real data. Meez can stay daemon-free longer by using Quickshell services.
 
 ### Waylandar
 
 - <https://github.com/samjoshuadud/waylandar> - MIT, ~92 stars.
 - Quickshell calendar widget + dashboard, multi-account ICS/CalDAV/Google/iCloud, read-only,
   Matugen theming, notifications.
-- Why it matters: the calendar problem is solved. HyprBoard should read `.ics` (including files
+- Why it matters: the calendar problem is solved. Meez should read `.ics` (including files
   synced by vdirsyncer) and can point users at Waylandar for full account sync.
 
 ### HyprPanel -> Wayle
@@ -142,18 +142,19 @@ the opportunity.
 - Why it matters: it validates free placement and a Python widget API, and it is the main alternative
   if the user wants ambient desktop widgets instead of a toggled board.
 
-### HyprBoard (name collision)
+### HyprBoard (previous working name; collision)
 
 - <https://github.com/shashstormer/HyprBoard> - archived, Rust/Iced, Hyprland/Waybar/Hyprlock config
   manager, supports Hyprland 0.52 only.
 - It is not a dashboard and not maintained. But it owns the name on GitHub and in search results.
-- Several unrelated tiny `hyprboard` repos exist (dotfiles, experiments).
-- Naming options are in [05 - Recommendation](05-recommendation.md#naming).
+- Several unrelated tiny repos use the same name (dotfiles, experiments).
+- The project is now called **Meez**; the naming decision is in
+  [08 - Decisions](08-decisions.md#adr-007-the-name-is-meez).
 
 ## 4. Recurring pain points in the ecosystem
 
 These themes show up repeatedly in READMEs, issues, and migration notes. They are design constraints
-for HyprBoard, not just observations.
+for Meez, not just observations.
 
 1. **Installation is the hard part.** HyprPanel's maintainer names installation headaches and too
    many dependencies as reasons for the rewrite. Any Hyprland tool that needs a dozen packages will

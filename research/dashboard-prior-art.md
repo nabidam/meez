@@ -1,5 +1,9 @@
 # Verified prior art: dashboard implementations
 
+> Historical note: this research was written while the working name was `HyprBoard` / `hyprboard`.
+> The project is now **Meez**, and identifiers in new code are `meez` / `org.meez.Board` (ADR-007).
+
+
 Checked 2026-12-22 by cloning the repos and reading source. Complements
 `landscape.md` and `product.md`, which are survey-level.
 
