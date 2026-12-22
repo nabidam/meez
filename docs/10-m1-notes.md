@@ -95,12 +95,16 @@ live one.
 | 1 | Board lands on `name:home` without switching to it on spawn | pass (first run) |
 | 2 | Exact-title rule matches at map | pass (first run) |
 | 3 | Restarting `meez` does not steal focus | pass (first run) |
-| 4 | Shortcut to a running app focuses it instead of duplicating | **fixed in this tree, needs a live re-run** |
-| 5 | Maximized default leaves the DMS bar visible | **needs a live re-run with the new snippet** |
-| 6 | `window.mode = "fullscreen"` covers the bar again | **needs a live re-run** |
+| 4 | Shortcut to a running app focuses it instead of duplicating | pass (live re-run 2026-12-22) |
+| 5 | Maximized default leaves the DMS bar visible | pass (live re-run 2026-12-22) |
+| 6 | `window.mode = "fullscreen"` covers the bar again | pass (live re-run 2026-12-22) |
 
-Checks 4-6 are the ones to watch on the next session. Do not mark them passed without the live
-observation; a rule that looks right in the printed text is not evidence.
+Checks 4-6 were re-run on the live session by the board owner and reported as passing, with no
+further rule changes needed after the fixes above. The apps used for check 4 were not recorded; if a
+future run duplicates a window, capture `hyprctl clients -j` for that app before changing anything.
+
+With checks 1-6 green, M1's live checks are closed and the dogfood gate is the only thing left in the
+milestone.
 
 ## What M1 contains
 
@@ -162,7 +166,7 @@ in `--self-test`; shortcut launches degrade to `QProcess::startDetached` with no
 
 ## Tests
 
-`ctest` runs five headless binaries (`QT_QPA_PLATFORM=offscreen`):
+`ctest` runs seven headless binaries (`QT_QPA_PLATFORM=offscreen`):
 
 - `tst_grid` — margins, adjacency, span gaps, proportionality, clamping, mirroring.
 - `tst_config` — first run, defaults fit 12×8, round trip, broken JSON preserved, missing layout.
@@ -171,13 +175,17 @@ in `--self-test`; shortcut launches degrade to `QProcess::startDetached` with no
   field-code stripping including `%%`.
 - `tst_platform` — the exact Lua dispatch text the compositor receives (quoting, escapes, focus and
   exec forms), pinned to what was verified on the live session.
+- `tst_snippet` — the printed rule for both window modes, the monitor and workspace fields, and the
+  absence of `no_initial_focus`.
 
 `tst_usage` covers the dogfood log: one JSON object per line, focus/unfocus pairing, no duplicate
 events, and a trailing focus that is not counted as measured time.
 
 Not covered yet:
 
-- Anything that needs a live compositor: window placement, launch-elsewhere, bind conflicts.
+- Anything that needs a live compositor: window placement, launch-elsewhere, bind conflicts. The
+  launch adapter's existing-window match (`findWindow`) is in this group: it is a `hyprctl clients`
+  query, tested only by the live check.
 - A GUI screenshot assertion. M1 was checked by rendering the real QML offscreen at 1920×1080 and
   inspecting the frame by hand; that harness is not committed yet.
 
@@ -199,6 +207,18 @@ current stretch.
 
 The file holds timestamps, the event name and the `.desktop` id of a launched app. No window titles,
 no arguments, no other process data, and nothing leaves the machine. `meez usage` is the only reader.
+
+## Dogfood gate
+
+ADR-011: the gate runs for 14 days after M1's live checks are green, before any edit-mode work.
+
+- **Window:** 2026-12-22 to 2027-01-05.
+- **Measure:** `meez usage` — focused minutes per day and shortcut launches.
+- **Pass:** at least 10 minutes of focused board time on at least 4 days per week.
+- **Fail:** below either threshold, and feature work stops to ask why the board is not being used.
+- **Evidence:** `meez usage` output, kept in this file at the end of the window.
+
+The gate is not a formality: no edit mode, no new widgets and no packaging work until it passes.
 
 ## Known gaps before the dogfood gate
 

@@ -9,9 +9,10 @@ It is a **normal application**, not a shell: it can be minimized, it appears in 
 it accepts IME input, and it does not replace your bar, launcher, notifications, Polkit agent or lock
 screen.
 
-> **Status:** research, design, two external reviews and Spike A complete. M1 is implemented:
-> config, 12×8 grid, clock/date, `.desktop` shortcuts, Markdown todo, `setup --print` and the
-> launch-elsewhere flow. Next is the 14-day dogfood gate (ADR-011). Read the
+> **Status:** research, design, two external reviews and Spike A complete. M1 is implemented and
+> passed its live checks on Hyprland 0.57.2: config, 12×8 grid, clock/date, `.desktop` shortcuts,
+> Markdown todo, `setup --print` and the launch-elsewhere flow. The 14-day dogfood gate is running
+> (ADR-011); no edit mode until it passes. Read the
 > [executive summary](docs/00-executive-summary.md), then the
 > [decisions](docs/08-decisions.md) and the [architecture](docs/06-architecture.md).
 

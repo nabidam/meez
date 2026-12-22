@@ -740,17 +740,21 @@ window, a Lua rule, and the pass/fail checklist. **Passed on a live Hyprland ses
 the titled window lands on `name:home`, fullscreen, without stealing focus, and the exact-title rule
 matches. M1 may proceed.
 
-1. A normal window with the exact title lands on `name:home`, fullscreen, `silent`, on one monitor.
-   **Checked on a live session 2026-12-22**: 2560×1440, `fullscreen = 2`, `configerrors` empty, and a
-   launch from workspace 2 leaves the user on workspace 2. Dropping `no_initial_focus` was required;
-   see [10 - M1 notes](10-m1-notes.md).
+1. A normal window with the exact title lands on `name:home`, filling the workspace, `silent`, on
+   one monitor. **Checked on a live session 2026-12-22**: 2560×1440, `fullscreen = 2`,
+   `configerrors` empty, and a launch from workspace 2 leaves the user on workspace 2. Dropping
+   `no_initial_focus` was required; see [10 - M1 notes](10-m1-notes.md). Maximize is the default
+   since ADR-012, and **checked on the second run**: the bar keeps its exclusive zone in maximize and
+   is covered again in `window.mode = "fullscreen"`.
 2. The title is visible to the rule at map time; class-only does not catch dialogs or settings.
 3. Restarting the app does not steal focus; launching it again activates the same window.
 4. A shortcut to an app that is **already running** focuses that app and does not leave the user on
-   a blank `emptyn` workspace.
+   a blank `emptyn` workspace. **Checked on a live session 2026-12-22** after the adapter learned to
+   look for an existing window before launching; it no longer opens a second window.
 5. `workspace = "N silent"`, `emptyn` and `misc:initial_workspace_tracking` behave as documented.
-6. `no_initial_focus` does not prevent the first show after login. It does not: it prevents fullscreen
-   at map instead, so the rule no longer sets it and `"… silent"` carries the focus guarantee.
+6. `no_initial_focus` does not prevent the first show after login. It does not: it prevents the rule
+   applying its window state at map instead, so the rule no longer sets it and `"… silent"` carries
+   the focus guarantee.
 
 **Before v1:**
 
