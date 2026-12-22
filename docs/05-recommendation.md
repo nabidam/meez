@@ -27,9 +27,9 @@ The attainable gap is narrow but real, and it is not "a nicer dashboard":
 
 Two facts make the first row true:
 
-1. Every implemented dashboard in this space is a layer-shell surface: hyprwidgets
-   (`Layer::Bottom`), waylandar (`Bottom` widget plus `Overlay` dashboard), omarchy-dashboard,
-   niri-dash (overlay, with an `xdg-shell` path only for standalone widgets). None is a normal
+1. Every implemented dashboard in this space is a layer-shell surface: hyprwidgets and Nisfere
+   (bottom-layer wallpaper widgets), waylandar (`Bottom` widget plus `Overlay` dashboard),
+   omarchy-dashboard, niri-dash (overlay), omarchy-screensafe (ambient overlay). None is a normal
    workspace window. A layer-shell surface cannot be minimized, does not appear in the task
    switcher, and cannot host an editor with ordinary IME and accessibility semantics.
 2. A normal window on a **special** workspace *is* rendered above the current workspace without a
@@ -38,6 +38,17 @@ Two facts make the first row true:
 
 That combination — ordinary window semantics for the home board, special-workspace overlay for
 ambient — is the unoccupied square. It is small. It is defensible. It is not a business.
+
+Be precise about what is not claimed. Widget grids exist (niri-dash, Plasma Dashboard, Homarr,
+Nisfere with drag only). Wallpaper widgets exist (Nisfere, DING, hyprwidgets). Ambient overlays exist
+(omarchy-screensafe). What has no occupant is the conjunction: a persistent board on its own
+workspace, a launcher that leaves the board in place, and one content model serving both the board
+and the ambient screen.
+
+> The board you launch from, that becomes your screensaver.
+
+Do **not** claim "first widget dashboard for Wayland" or "nobody lets you arrange widgets on your
+desktop". Both are refuted by niri-dash and Nisfere.
 
 ## 2. Why not adopt
 

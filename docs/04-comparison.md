@@ -35,10 +35,13 @@ Weights sum to 100. The weighted score is `sum(weight * score) / 5`, so the maxi
 | KDE Plasma 6 | 1 | 2 | 2 | 5 | 4 | 0 | 3 | 5 | 5 | 2 | **55.0** |
 | DMS / Dux Shell | 1 | 1 | 2 | 2 | 5 | 5 | 2 | 5 | 5 | 3 | **52.0** |
 | Glance/Homepage + idle hook | 1 | 3 | 3 | 3 | 4 | 1 | 1 | 1 | 5 | 4 | **49.8** |
+| DING widget layer | 2 | 2 | 1 | 4 | 3 | 1 | 1 | 5 | 4 | 3 | **48.0** |
 | MagicMirror² | 0 | 2 | 5 | 3 | 4 | 0 | 1 | 1 | 5 | 3 | **47.6** |
 | end-4 dots-hyprland | 1 | 1 | 1 | 1 | 5 | 5 | 3 | 5 | 3 | 2 | **45.0** |
 | Omarchy | 1 | 1 | 2 | 1 | 4 | 5 | 1 | 5 | 5 | 2 | **44.8** |
 | Fabric | 1 | 1 | 2 | 4 | 3 | 2 | 2 | 3 | 3 | 2 | **44.2** |
+| omarchy-screensafe | 1 | 1 | 5 | 1 | 2 | 2 | 1 | 5 | 3 | 2 | **43.0** |
+| Nisfere | 1 | 2 | 1 | 2 | 3 | 3 | 1 | 5 | 4 | 2 | **41.6** |
 | waylandar | 1 | 1 | 1 | 1 | 1 | 3 | 3 | 5 | 3 | 3 | **34.4** |
 | Tabliss / Bonjourr | 0 | 0 | 0 | 3 | 3 | 0 | 3 | 0 | 3 | 2 | **24.0** |
 
@@ -53,14 +56,33 @@ project's current state. A score of 0 means "cannot do this at all", not "does i
 dashboard with an edit mode, a real manual, a browser demo, and dual licensing. It targets niri and
 Plasma 6. It still scores below 60 here because it is an **overlay**: summoned over the current
 workspace, destroyed when hidden, and it takes over the screen you are already using. Its
-`xdg-shell` path exists only for running one widget as a standalone app, not for the board. It also
-has 1 star, which is the honest signal about demand rather than quality.
+`xdg-shell` path exists only for running one widget as a standalone app, not for the board. It was
+created in November 2026, so its 1 star is not yet evidence of demand either way — the demand signal
+comes from the pattern across projects, not from this one number. Treat it as the concept twin: 80%
+of the product, 0% of the market. Shipping without Hyprland, ambient and a launcher would make this
+project a worse niri-dash.
 
 **hyprwidgets (55.2)** is the closest thing to "widgets on the workspace", and the closest to zero
 users: a polished GTK4 bottom-layer widget set with iCal, weather, Apple Reminders and a themes
 system, 0 stars. It earns the only decent score for "owns a workspace" among existing projects
 because it appears on empty workspaces — but it does not own a designated one, cannot be minimized,
 and has no ambient path.
+
+**Nisfere (41.6)** is the most important project to watch: a Quickshell + Python **Hyprland shell**
+with draggable wallpaper widgets, a real edit mode, and a launcher with `@keyword` providers. It has
+the right audience and can absorb a board at any time. Its fractional 0..1 placement model is the
+one this project should copy.
+
+**DING / Adw Desktop Icons NG (48.0)** is the sleeper. A GNOME extension that grew a desktop widget
+layer with grid or free positioning, WebKit HTML widgets, and a "keep below normal windows" mode —
+and its standalone app now runs on Hyprland and Sway. It is the proof that bottom-layer widgets work
+across compositors, and the model for an install-time permission prompt if this project ever grows a
+widget format.
+
+**omarchy-screensafe (43.0)** is the ambient half, already native: Qt/QML, 18 data-driven packs,
+follows the compositor's idle timer, optional info overlay, and real safety engineering for flashing
+and video. It is not a board and has no content model. Use it as the renderer precedent and as the
+benchmark: a screensaver is judged on visual quality and frame safety.
 
 **Noctalia (55.0)** and **DMS (52.0)** are whole shells. Their dashboards are one panel inside a
 desktop replacement. Adopting them means adopting a bar, launcher, notifications, lock and settings
@@ -95,6 +117,28 @@ The deductions are deliberate:
   v1.
 
 A matrix that puts an unbuilt app at 96 is marketing. 81 is a plan with known holes.
+
+## The gap, stated narrowly
+
+Every clause of the concept is individually occupied. The conjunction is not.
+
+| Clause | Occupied by | What is missing there |
+| --- | --- | --- |
+| Fullscreen board on demand | niri-dash, Plasma Dashboard, waylandar, nothingshell | Hyprland (niri-dash); normal-window semantics (all) |
+| Persistent board on its own workspace | **nobody** | — |
+| Drag and resize widget grid | niri-dash, Homarr, DAKboard, Nisfere (drag only) | Hyprland; native; local-first |
+| Widgets on the wallpaper | Nisfere, DING, hyprwidgets, Noctalia | resize, summon, ambient |
+| Idle / ambient surface | omarchy-screensafe, Apple StandBy, hyprlock | any content, any interaction |
+| Launcher that leaves the board in place | **nobody** | — |
+| One content model for board *and* ambient | **nobody** | — |
+
+The defensible claim is the last three rows together:
+
+> The board you launch from, that becomes your screensaver.
+
+Claims that are **false** and must not be made: "first widget dashboard for Wayland", "first
+layer-shell board", "nobody lets you arrange widgets on your desktop". niri-dash, Nisfere and DING
+refute all three in one search.
 
 ## What the matrix does not capture
 

@@ -66,6 +66,13 @@ current guarantees.
 | hyprwidgets | <https://github.com/elyesghazel/hyprwidgets> | MIT, 0 stars, 21 commits; GTK4 `Layer::Bottom` widgets on empty workspaces |
 | niri-dash | <https://github.com/barafael/niri-dash> | MIT OR Apache-2.0, 1 star, 225 commits; Slint overlay dashboard, niri + Plasma 6 |
 | niri-dash show/hide model | <https://github.com/barafael/niri-dash/blob/main/book/src/explanation/show-and-hide.md> | Surface exists only while shown; data sources idle when hidden |
+| Nisfere | <https://github.com/Nisfeight8/Nisfere> | MIT, 61 stars; Hyprland shell with draggable wallpaper widgets and 0..1 placement |
+| DING / Adw Desktop Icons NG | <https://extensions.gnome.org/extension/5263/desktop-icons-ng/> | GPL-3.0; desktop widget layer, grid or free, WebKit widgets, runs standalone on Hyprland |
+| omarchy-screensafe | <https://github.com/jeremydixon22/omarchy-screensafe> | MIT, 7 stars; Qt/QML ambient renderer, 18 packs, idle-following, frame safety |
+| KDE Plasma Dashboard | <https://invent.kde.org/plasma/plasma-desktop> | GPL-2.0+; `index.docbook` on "Dashboard brings those widgets in front of you" |
+| Apple StandBy | <https://www.apple.com/newsroom/2023/06/ios-17-makes-iphone-more-personal-and-intuitive/> | Docked ambient mode; commercial reference for the job, not the code |
+| DAKboard | <https://dakboard.com/site> | Commercial ambient display; drag/drop/resizable blocks; pricing page 404, no prices quoted |
+| Skylight Calendar | <https://www.skylightframe.com/calendar/> | Commercial ambient appliance; fixed layouts; 1M+ families |
 | waylandar | <https://github.com/samjoshuadud/waylandar> | Quickshell + Python; `WlrLayer.Bottom` widget and `Overlay` dashboard |
 | omarchy-dashboard | <https://github.com/fatjyc/omarchy-dashboard> | Quickshell + Rust; appears on empty Hyprland workspaces |
 | infomarchy | <https://github.com/nixfred/infomarchy> | MIT, 151 stars; Omarchy plugin, wallpaper-as-desk |
@@ -156,6 +163,7 @@ current guarantees.
 | [`research/widget-dashboards-survey.md`](../research/widget-dashboards-survey.md) | Deep survey of web dashboards and new-tab extensions, with file-tree verification and fetch-failure log |
 | [`research/native-shell-survey.md`](../research/native-shell-survey.md) | Runtimes, shells, launchers and plugin models |
 | [`research/dashboard-prior-art.md`](../research/dashboard-prior-art.md) | Cloned repos, surface types, licence notes for the closest dashboards |
+| [`research/dashboard-landscape.md`](../research/dashboard-landscape.md) | Full landscape: 15-row master table, five closest products, gap analysis, UX patterns, dead projects |
 | [`research/hyprland-integration.md`](../research/hyprland-integration.md) | Hyprland 0.57.2 workspace, window-rule, launch and idle mechanics with source citations |
 | [`research/stack-survey.md`](../research/stack-survey.md) | Qt/GTK/Slint/web comparison, measured memory, grid and idle APIs |
 | [`research/product-and-demand.md`](../research/product-and-demand.md) | Demand signals, positioning, licensing, naming, kill criteria |
@@ -212,3 +220,7 @@ These are recorded so future research does not repeat dead ends or mistake missi
 - **Corrections to earlier notes:** `Jas-SinghFSU/HyprPanel` last pushed 2026-04-23 (stale, not
   archived mid-2026); DMS star count is ~9.4k, higher than the first revision's 7k. Both are reflected
   in [04 - Comparison](04-comparison.md).
+- **Landscape pass:** `gitlab.gnome.org` returned 403, so DING came from its
+  extensions.gnome.org release notes; KDE documentation came from `invent.kde.org` raw docbook
+  because the user wiki 404s; `xibo-player` is not public; Hearth was dropped after a 403.
+  `websearch` returned 403 for every query again. Nothing was guessed to fill a gap.

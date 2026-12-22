@@ -30,17 +30,19 @@ second asked "does anyone want a board that owns a workspace, and what is the ho
 
 Four findings did the work:
 
-1. **Every implemented dashboard is a layer-shell surface.** hyprwidgets (GTK4, bottom layer),
-   waylandar (Quickshell, bottom widget plus overlay dashboard), omarchy-dashboard (Quickshell),
-   niri-dash (Slint, overlay layer). None is a normal workspace window. The requested shape is
-   genuinely unoccupied.
+1. **Every implemented dashboard is a layer-shell surface.** hyprwidgets and Nisfere (bottom layer),
+   waylandar (bottom widget plus overlay dashboard), omarchy-dashboard (Quickshell), niri-dash
+   (overlay layer), omarchy-screensafe (ambient overlay). None is a normal workspace window. The
+   requested shape is genuinely unoccupied — not the widget grid, which several projects have, but
+   the conjunction: a persistent board on its own workspace, launching apps without covering
+   itself, sharing one content model with the ambient screen.
 2. **A normal window can still overlay the current workspace.** A window on a **special** workspace
    is rendered above the active workspace without switching to another numbered one. So ambient
    mode does not require layer-shell after all. This is the key technical finding of the revision.
 3. **Demand exists for the surface, not for the product.** MagicMirror² has 24.3k stars; the
    "always-on wall dashboard" idea recurs on Hacker News; Omarchy ships a screensaver by default.
-   But standalone dashboards die at single-digit stars: niri-dash has 225 commits and 1 star,
-   hyprwidgets has a polished release and 0 stars.
+   But standalone dashboards have no traction: niri-dash (weeks old, 225 commits) has 1 star,
+   hyprwidgets has a polished release and 0 stars, Nisfere has 61 as part of a larger shell.
 4. **The away screen is the underserved half, and it is where the bugs are.** Omarchy's own tracker
    has screensaver-killed-at-launch, blanking-without-opt-out, and inhibit-portal bugs. A solo
    developer can lose a month there and ship nothing visible.
@@ -69,6 +71,8 @@ Star counts verified 2026-12-22.
 | **waylandar** | 92 | Calendar widget plus dashboard overlay. Calendar only. |
 | **niri-dash** | **1**, 225 commits | Near-exact concept, excellent docs, overlay model, no users. |
 | **hyprwidgets** | **0**, 21 commits | Near-exact concept as bottom-layer widgets. No users. |
+| **Nisfere** | 61, Hyprland shell | Draggable wallpaper widgets with edit mode and a good placement model. A shell, not a board; no ambient. |
+| **omarchy-screensafe** | 7, Qt/QML | The ambient half, already native: 18 packs, idle-following, frame-safety work. No content model, no board. |
 | **MagicMirror²** | 24.3k | Dedicated-screen product, different job. Module ecosystem is the moat. |
 | **Glance / Homepage** | 38.7k / 34.2k | Web dashboards. No desktop integration. The incumbent workaround. |
 

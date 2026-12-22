@@ -267,7 +267,8 @@ Gotchas the adapter must handle:
 
 ## 6. Grid model
 
-A board is a column/row grid with square base cells. Widgets store **spans**, never pixels.
+A board is a column/row grid of base cells. Widgets store **spans in a fixed 12×8 logical grid**,
+never pixels.
 
 ```json
 { "id": "w_clock", "type": "clock", "col": 0, "row": 0, "colSpan": 3, "rowSpan": 2,
@@ -280,6 +281,12 @@ ch = (height - 2*margin - (rows-1)*gap) / rows
 rect(c,r,cs,rs) = (margin + c*(cw+gap), margin + r*(ch+gap),
                    cs*cw + (cs-1)*gap,  rs*ch + (rs-1)*gap)
 ```
+
+Because the grid is fixed, a span is a fraction of the usable area: a 3-column card is 25% of the
+width, a 2-row card is 25% of the height. That is the property that makes a layout survive resolution
+changes, fractional scaling and a changed bar height. Nisfere stores the same idea as floats in
+0..1 of the room; this project stores it as integer cells, which is easier to hand-edit and gives
+snapping for free.
 
 ### 6.1 Do not use GridView
 
@@ -303,6 +310,19 @@ Precedent: Plasma's desktop containment persists applet geometry per resolution
   `Delete` removes, `Ctrl+D` duplicates.
 - Persistence: debounce 300 ms, write atomically (`config.json.tmp` then rename).
 
+Edit mode follows patterns that already work in shipped projects:
+
+- **Dimmed state with chrome.** The board dims, cards get a highlight border, and the drag surface
+  sits *above* the widget's own buttons, so dragging never presses a button. Nisfere does exactly
+  this at 0.35 opacity.
+- **One exit.** `Esc` leaves edit mode; there is no second hidden gesture.
+- **Config is truth, the GUI writes overrides.** niri-dash and Noctalia converged on this
+  independently. The file stays hand-editable; the UI never owns state the file cannot express.
+- **Snap to edges and centre first, then the grid.** Edge alignment matters more than cell
+  quantisation for a board that looks composed.
+- **Allowed shapes per widget.** A calendar that can be resized to 1×1 is a bug. Descriptors declare
+  allowed aspect classes (`square`, `wide`, `tall`, `any`) so the grid refuses nonsense.
+
 ### 6.3 RTL, precisely
 
 Mirror the **column index inside `GridGeometry`**, not `LayoutMirroring` on the board root.
@@ -311,8 +331,11 @@ via `LayoutMirroring.enabled`, which is correct there.
 
 ### 6.4 Persistence key
 
-Key layouts on **column count** (`"12x6"`, `"6x8"`), not pixel resolution. Two 1080p monitors should
-share one layout; a laptop and an ultrawide should not.
+Key layouts on **column count** (`"12x8"`, `"6x8"`), not pixel resolution. Resolution and scale
+changes keep the same layout because the grid is fractional; only a genuinely narrower board (a
+portrait monitor or a small window) switches to the 6-column layout. Two 1080p monitors share one
+file, and an ultrawide reshapes the same cells instead of inventing a second layout. Users who want a
+different arrangement there can add an aspect override (`"21x9"`); the default is one file.
 
 ### 6.5 Default board
 
@@ -341,6 +364,7 @@ struct WidgetDescriptor {
     QString name;          // translated
     QSize   minCells{2,2};
     QSize   defaultCells{3,2};
+    AspectSet allowedShapes;     // square | wide | tall | any
     QUrl    qmlSource;     // qrc:/widgets/Clock.qml
     QJsonObject defaultSettings;
     QJsonObject settingsSchema;  // generates the settings form
@@ -434,6 +458,15 @@ idle 10 min  -> show special:ambient, hide private widgets
 idle 20 min  -> the existing lock policy runs (DMS here, hyprlock elsewhere)
 input        -> hide special:ambient, or stay covered by the lock surface
 ```
+
+Ambient renders the **same widgets as the board**, through the same model, with a different profile:
+a visibility allowlist, larger type, no interactive chrome, and content that is useful from across a
+room. There is no separate screensaver format and no separate data path.
+
+Precedent worth copying: omarchy-screensafe owns its renderer, borrows the compositor's idle timer,
+ships its content as data, and hash-binds approval for video. Copy the ownership split — the app
+draws, the compositor and the lock client decide when — not the screensaver packs. Its frame-safety
+work (flashing limits, confined workers) is the right bar for anything animated in ambient mode.
 
 ### 10.2 Idle source
 

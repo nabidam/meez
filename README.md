@@ -62,6 +62,7 @@ Out:
 | [`research/native-shell-survey.md`](research/native-shell-survey.md) | Runtimes, shells, launchers, plugin models |
 | [`research/widget-dashboards-survey.md`](research/widget-dashboards-survey.md) | Web dashboards and new-tab extensions |
 | [`research/dashboard-prior-art.md`](research/dashboard-prior-art.md) | Source-level comparison of dashboards that exist; every one is layer-shell |
+| [`research/dashboard-landscape.md`](research/dashboard-landscape.md) | 15-project landscape, five closest products, gap analysis, UX patterns, dead projects |
 | [`research/hyprland-integration.md`](research/hyprland-integration.md) | Hyprland 0.57.2 source-level notes: rules, workspaces, idle, launching |
 | [`research/stack-survey.md`](research/stack-survey.md) | Qt vs GTK vs Slint vs web; grid, idle, packaging, risks |
 | [`research/product-and-demand.md`](research/product-and-demand.md) | Demand evidence, positioning, licensing, naming, kill criteria |
