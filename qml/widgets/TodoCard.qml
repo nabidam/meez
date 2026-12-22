@@ -40,8 +40,8 @@ Item {
         ListView {
             id: list
             width: parent.width
-            height: root.height - root.pad * 2 - header.height - input.implicitHeight
-                    - parent.spacing * 2
+            height: Math.max(0, root.height - root.pad * 2 - header.height
+                                - input.implicitHeight - parent.spacing * 2)
             clip: true
             model: todoModel
             spacing: 2

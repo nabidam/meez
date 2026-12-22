@@ -158,10 +158,13 @@ void Platform::openApp(const QString &desktopId)
                     for (const QJsonValue &value : now) {
                         const QJsonObject client = value.toObject();
                         const QString windowClass = clientClass(client);
+                        const QString address =
+                            client.value(QStringLiteral("address")).toString();
+                        if (address.isEmpty())
+                            continue;
                         if (windowClass.compare(targetClass, Qt::CaseInsensitive) == 0
                             || windowClass.compare(idBase, Qt::CaseInsensitive) == 0) {
-                            focusWindow(
-                                client.value(QStringLiteral("address")).toString());
+                            focusWindow(address);
                             timer->stop();
                             timer->deleteLater();
                             return;
