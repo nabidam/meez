@@ -111,8 +111,8 @@ lines of config. Any app must beat that, not beat nothing.
 
 | Milestone | Scope | Estimate |
 | --- | --- | --- |
-| **Spike A** | Bare Qt window on `name:home`: rule with exact title, fullscreen, `silent`, restart without focus theft, single-monitor binding, shortcut launch with an already-running app | day 1-2 |
-| M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`; race-safe launch-elsewhere | 1-2 weeks |
+| **Spike A** | Bare Qt window on `name:home`: rule with exact title, fullscreen, `silent`, restart without focus theft, single-monitor binding, shortcut launch with an already-running app | **done, 2026-12-22** |
+| M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`; race-safe launch-elsewhere | **implemented; see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use, visibility log, written verdict (ADR-011) | 2 weeks |
 | M2 | Edit mode, drag/resize/snap/collision, widget picker, settings, breakpoints | 1-2 weeks |
 | M3 | Notes, calendar + agenda (`.ics`), Jalali and RTL pass | 2-3 weeks |
@@ -134,13 +134,13 @@ written.
 
 ## Naming
 
-The project is **Meez** (میز, "desk" or "table") as a working name. `HyprBoard` was retired because
-it collided with an archived project for the same audience and implied Hyprland-only.
+The project is **Meez** (میز, "desk" or "table"). `HyprBoard` was retired because it collided with
+an archived project for the same audience and implied Hyprland-only.
 
-The name is **re-opened for publication**. Reviewer B found that `getmeez.com` is an active culinary
-software company and that `mise` is a developer tool pronounced "meez"; both collide in search and in
-speech with this project's audience. No trademark or registry clearance has been performed. Decide
-before publishing; see ADR-007.
+Reviewer B found that `getmeez.com` is an active culinary software company and that `mise` is a
+developer tool pronounced "meez"; both collide in search and speech. **The name is kept by user
+decision (2026-12-22)** as accepted risk for a personal open-source tool: no exclusivity is claimed,
+no trademark clearance has been performed, and a rename before 1.0 remains allowed. See ADR-007.
 
 The interface is **English by default**. Persian is a first-class translation with RTL and the
 Jalali calendar; Jalali is also selectable in an English UI.
@@ -149,8 +149,8 @@ Jalali calendar; Jalali is also selectable in an English UI.
 
 - GitHub's unauthenticated API rate-limits aggressively; star counts come from `ungh.cc` snapshots.
 - Reddit thread bodies were largely unreachable; quotes are search-result excerpts.
-- No live Hyprland session existed during the code-level research, so compositor behaviour is read
-  from the 0.57.2 source, not observed. Spike A is the first live test and has not run yet.
+- No live Hyprland session existed during the code-level research, so compositor behaviour was read
+  from the 0.57.2 source. **Spike A has since passed on a live session (2026-12-22).**
 - Qt accessibility on Hyprland has not been tested with Orca.
 - The two reviews are one person each, with different confidence (A MEDIUM, B HIGH on scope and
   Wayland failure modes). They are evidence, not consensus.

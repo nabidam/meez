@@ -8,8 +8,10 @@ It is a **normal application**, not a shell: it can be minimized, it appears in 
 it accepts IME input, and it does not replace your bar, launcher, notifications, Polkit agent or lock
 screen.
 
-> **Status:** research, design and two external reviews complete. Implementation starts with Spike A.
-> Read the [executive summary](docs/00-executive-summary.md), then the
+> **Status:** research, design, two external reviews and Spike A complete. M1 is implemented:
+> config, 12×8 grid, clock/date, `.desktop` shortcuts, Markdown todo, `setup --print` and the
+> launch-elsewhere flow. Next is the 14-day dogfood gate (ADR-011). Read the
+> [executive summary](docs/00-executive-summary.md), then the
 > [decisions](docs/08-decisions.md) and the [architecture](docs/06-architecture.md).
 
 ## Why
@@ -62,6 +64,7 @@ Out:
 | [07 - Sources](docs/07-sources.md) | Every URL consulted, plus fetch notes |
 | [08 - Decisions](docs/08-decisions.md) | Architecture decision record; supersedes the shell plan |
 | [09 - Expert review brief](docs/09-expert-review-brief.md) | Self-contained brief and fixed response format for external review |
+| [10 - M1 notes](docs/10-m1-notes.md) | Spike A result, what M1 contains, build and run, known gaps |
 
 ### Research artifacts
 
@@ -89,11 +92,10 @@ Codeberg Go project, an RP2040 keyboard and a hoverboard SKU, and the `Hypr` pre
 Hyprland-only while the plan is cross-desktop. See
 [the naming decision](docs/08-decisions.md#adr-007-the-name-is-meez).
 
-No trademark or registry clearance has been performed for *Meez*, and the name is **re-opened for
-publication**: `getmeez.com` is an active recipe-software company, and `mise` is a developer tool
-pronounced "meez". Both collide in search and speech with this audience. Development paths stay
-`meez` until the name is decided. See
-[the naming decision](docs/08-decisions.md#adr-007-the-name-is-meez).
+No trademark or registry clearance has been performed for *Meez*. The name is **kept by user
+decision**: `getmeez.com` is an active recipe-software company and `mise` is a developer tool
+pronounced "meez", so expect search noise. No exclusivity is claimed; a rename before 1.0 remains
+possible. See [the naming decision](docs/08-decisions.md#adr-007-the-name-is-meez).
 
 The interface is **English by default**. Persian is a full translation with RTL layout and the
 Jalali calendar, not a later add-on.

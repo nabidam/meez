@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Meez
+GenericName=Home Board
+Comment=A home board of widgets on a dedicated workspace
+Exec=meez
+Icon=meez
+Terminal=false
+Categories=Utility;
+Keywords=board;dashboard;home;workspace;
+StartupNotify=false
+StartupWMClass=meez

@@ -81,3 +81,10 @@ the evidence for the map-then-focus flow in ADR-010. Do not paper over it by imm
 The window lands on `name:home`, fullscreen, without switching or stealing focus, and the class/title
 query matches. If instead the title is empty at map time, or `no_initial_focus` makes the first login
 show invisible, stop and revise ADR-009 before writing M1 code.
+
+## Result
+
+**Passed on a live Hyprland session on 2026-12-22.** The rule in [`meez.lua`](meez.lua) was used
+unchanged; no deviations were reported. M1 implementation may proceed. See
+[M1 notes](../../docs/10-m1-notes.md#spike-a-result) for the caveats and the parts that still need a
+live session.

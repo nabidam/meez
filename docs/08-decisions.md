@@ -181,9 +181,9 @@ Evidence: `research/product-and-demand.md` §5.4, `research/stack-survey.md` §8
 
 ## ADR-007: The name is Meez
 
-**Status:** re-opened for publication, 2026-12-22. The working name, binary
-and paths remain `meez` during development. Original status: accepted, 2026-12-22. **Supersedes:** the
-earlier "drop HyprBoard, final name open" entry.
+**Status:** accepted, 2026-12-22. **Confirmed by user:** keep **Meez** after review; the collision risk
+is accepted for a personal open-source tool. **Supersedes:** the earlier "drop HyprBoard, final name
+open" entry.
 
 Public name: **Meez** (میز, Persian for "desk" or "table"). Binary and package `meez`; application
 id `org.meez.Board`; config `~/.config/meez`; data `~/.local/share/meez`; D-Bus name
@@ -206,10 +206,10 @@ was a defunct avatar service.
 - [`mise`](https://mise.jdx.dev/) is a widely used developer tool explicitly pronounced "meez", which
   is the exact audience this project targets.
 
-Reviewer A independently found the name undistinctive and uncleared. The decision is therefore
-re-opened: keep `meez` as the development identifier, but do **not** publish packages, a domain or a
-trademark claim under it until the user chooses between keeping it, qualifying it (for example
-"Meez Board"), or renaming. No code or path change happens before that decision.
+Reviewer A independently found the name undistinctive and uncleared. **Decision (user, 2026-12-22):
+keep Meez.** The collision is treated as accepted risk, not as clearance: no package, domain or
+trademark claim should imply exclusivity, and a rename before 1.0 remains allowed if a real conflict
+appears. The development identifiers stay `meez` / `org.meez.Board`.
 
 Interface language: **English by default**. Persian ships as a complete translation with RTL
 mirroring, Persian digits and the Jalali calendar; Jalali is also selectable in an English UI.
@@ -254,7 +254,7 @@ silently; the tables below say what changed and what did not.
 | Flatpak | AGREE: later, with documented degradation | PARTLY: drop it entirely | Stays **deferred and unbuilt**. Neither reviewer asked to build it now; A keeps the option, B's sandbox argument is recorded in ADR-006. |
 | Persian sequencing | AGREE: architectural, not cosmetic | PARTLY: keep i18n hooks, defer RTL mirroring until the English board proves useful | Keep the first-class requirement. `tr()` plumbing and locale-aware formatting start in M1; the full RTL/Jalali pass stays in M3. |
 | Minimum useful board (M1) | Clock, shortcuts, **one information widget**, persistence | Clock, read-only `.ics` agenda, Markdown todo, no launcher, no ambient | M1 ships clock, shortcuts and a Markdown todo (the information widget). `.ics` agenda moves to M3. |
-| Name | No clearance; not distinctive | Two concrete collisions: `getmeez.com` and `mise` ("meez") | **Re-opened** (ADR-007 update). Working name stays Meez until the user decides; do not publish under it yet. |
+| Name | No clearance; not distinctive | Two concrete collisions: `getmeez.com` and `mise` ("meez") | **Kept by user** (ADR-007). Collision accepted; no exclusivity claimed; rename allowed before 1.0. |
 
 ### Single-reviewer evidence adopted
 
@@ -283,9 +283,9 @@ silently; the tables below say what changed and what did not.
 
 ## ADR-008: V1 is the home board; ambient is deferred
 
-**Status:** accepted, 2026-12-22. **Supersedes:** the two-role v1 scope in ADR-002 and the ambient
-schedule in ADR-004. **Narrows:** ADR-004's security policy, which remains binding if ambient
-returns.
+**Status:** accepted, 2026-12-22. **Confirmed by user, 2026-12-22:** keep ambient deferred.
+**Supersedes:** the two-role v1 scope in ADR-002 and the ambient schedule in ADR-004. **Narrows:**
+ADR-004's security policy, which remains binding if ambient returns.
 
 v1 ships **one role and one window**: the fullscreen home board on `name:home`. There is no idle
 timer, no `--ambient` mode, no `special:ambient` window rule in `setup --print`, and no `KIdleTime`
@@ -391,10 +391,10 @@ unvisited. A gate is cheaper than discovering this after M5.
 
 ## Open questions
 
-1. Does a titled fullscreen normal window land on `name:home`, survive restart, and keep focus? Spike
-   A, not yet run: no live session was available during research.
+1. **Resolved 2026-12-22:** Spike A passed on a live Hyprland session. A titled fullscreen normal
+   window lands on `name:home`, keeps focus behaviour, and the exact-title rule works. Details and
+   any caveats go in the M1 notes.
 2. Is the board visited often enough to justify M2? ADR-011's 14-day log is the criterion.
 3. Does ambient pass the ADR-008 re-entry gate, and is it worth the security surface? Deferred.
-4. Does the name survive clearance? `getmeez.com` is an active culinary software company and `mise`
-   is pronounced "meez"; both are search collisions in the target audience. Decide before publishing.
+4. **Resolved 2026-12-22:** the name stays **Meez**; collision risk accepted (ADR-007).
 5. Qt Quick accessibility is opt-in per item; an Orca pass on Hyprland is required before v1.

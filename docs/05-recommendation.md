@@ -162,17 +162,16 @@ application id `org.meez.Board`.
 keyboard and a hoverboard SKU, and the `Hypr` prefix read as upstream Hyprland branding while the
 plan is cross-desktop.
 
-**The name is re-opened for publication.** Post-review checks found:
+**The name is kept (user decision, 2026-12-22).** Post-review checks found:
 
 - [`getmeez.com`](https://getmeez.com) — an active recipe-management and food-costing software
   company, 1,200+ kitchens. Different product class, same name, first search result.
 - [`mise`](https://mise.jdx.dev/) — a ubiquitous developer tool explicitly pronounced "meez", the
   same audience as this project.
 
-Reviewer A independently called the name undistinctive and uncleared. Options are: keep `meez` and
-accept search noise, qualify it (for example "Meez Board"), or rename before publishing. No package,
-domain or trademark claim should be made until that is decided. Development paths stay `meez` so the
-decision does not block M1.
+Reviewer A independently called the name undistinctive and uncleared. Keeping it means accepting
+search noise and possible confusion, not claiming clearance: no exclusivity, no trademark claim, and
+a rename before 1.0 stays allowed if a real conflict appears. Development paths are `meez`.
 
 Conventions while the name is provisional: binary `meez`; app id `org.meez.Board`; config
 `~/.config/meez`; package `meez` or `meez-git` on the AUR. The interface is **English by default**,

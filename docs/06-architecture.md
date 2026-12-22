@@ -168,10 +168,28 @@ gate passes.
 Rule: `qml/` holds no business logic; `src/` holds no visual constants. The board model is the
 single source of truth.
 
+**M1 state (2026-12-22).** The tree above is the v1 target, not what exists yet. M1 has:
+
+```
+src/app/{HyprlandSnippet,SingleInstance}
+src/board/{BoardModel,GridGeometry}     # WidgetInstance is a struct in BoardModel.h
+src/core/Config                         # load/save + defaults, no per-width store yet
+src/platform/Platform                   # launch + map-then-focus (ADR-010)
+src/services/{ClockService,IconProvider,ShortcutModel,TodoModel}
+qml/{Main,Board,Toast}.qml, qml/widgets/{Clock,Shortcuts,Todo}Card.qml
+packaging/meez.desktop                  # data/ and org.meez.Board.metainfo.xml are not written
+tests/tst_{grid,config,todo,shortcuts}.cpp
+```
+
+`Config` is the M1 name for `LayoutStore`; it owns the whole `config.json`. It gains per-column-count
+layouts when edit mode lands in M2. `qml/Widgets/` is `qml/widgets/` for now and holds one component
+per widget type.
+
 User state never lives in the checkout:
 
 ```
-~/.config/meez/config.json         settings + layout
+~/.config/meez/config.json         settings + layout (M1)
+~/.local/share/meez/todo.md        Markdown todo (M1)
 ~/.local/share/meez/meez.db   notes, todo, event cache (when SQLite lands)
 ~/.cache/meez/                     weather, geocoding, generated palettes
 ```
@@ -614,8 +632,8 @@ review flag. Do not publish a distribution matrix that CI has not built.
 | Milestone | Scope | Estimate |
 | --- | --- | --- |
 | M0 | Research, decision, architecture, two external reviews (this document) | done |
-| **Spike A** | Bare Qt window on `name:home`: exact-title rule, `silent`, fullscreen, restart focus, one monitor, launch-elsewhere against a running app | day 1-2 |
-| M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | 1-2 weeks |
+| **Spike A** | Bare Qt window on `name:home`: exact-title rule, `silent`, fullscreen, restart focus, one monitor, launch-elsewhere against a running app | **done, 2026-12-22** |
+| M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | **implemented, see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011) | 2 weeks |
 | M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | 1-2 weeks |
 | M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | 2-3 weeks |
@@ -663,7 +681,7 @@ answer "do I visit this place", which is the only question the gate asks.
 | Command widget exposes secrets or hangs | Timeout, output cap, no newline, import confirmation (§7.1) |
 | Grid/RTL regressions | Mirror in the model, unit-test the math, Persian screenshot tests |
 | Scope creep into a shell | ADR-001: no bar, tray, notifications, Polkit or lock, ever |
-| Name collision | ADR-007 re-opened: decide before publishing |
+| Name collision | ADR-007: name kept by user decision; collision accepted, no exclusivity claimed |
 | Ambient failure modes (post-v1) | ADR-008 gate: wake input, rule bleed, DMS idle, privacy, all outputs |
 
 Deferred risks are still recorded: a special workspace is destroyed when its last window unmaps
@@ -676,8 +694,9 @@ are v1 problems because ambient is not built.
 ## 17. Must test before promising anything
 
 **Spike A, before M1 code (blocking).** Harness: [`spike/a/`](../spike/a/README.md) — a bare Qt
-window, a Lua rule, and the pass/fail checklist. It builds and passes `--self-test` offscreen; it has
-**not** run on a live Hyprland session.
+window, a Lua rule, and the pass/fail checklist. **Passed on a live Hyprland session on 2026-12-22**:
+the titled window lands on `name:home`, fullscreen, without stealing focus, and the exact-title rule
+matches. M1 may proceed.
 
 1. A normal window with the exact title lands on `name:home`, fullscreen, `silent`, on one monitor.
 2. The title is visible to the rule at map time; class-only does not catch dialogs or settings.

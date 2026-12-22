@@ -1,0 +1,184 @@
+#include "app/HyprlandSnippet.h"
+#include "app/SingleInstance.h"
+#include "board/BoardModel.h"
+#include "board/GridGeometry.h"
+#include "core/Config.h"
+#include "platform/Platform.h"
+#include "services/ClockService.h"
+#include "services/IconProvider.h"
+#include "services/ShortcutModel.h"
+#include "services/TodoModel.h"
+
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickWindow>
+#include <QVariantMap>
+
+#include <cstdio>
+
+#ifndef MEEZ_VERSION
+#define MEEZ_VERSION "0.1.0"
+#endif
+
+namespace {
+
+int usage(bool ok = false)
+{
+    std::fprintf(ok ? stdout : stderr,
+                 "meez - a home board for Wayland desktops\n"
+                 "\n"
+                 "usage:\n"
+                 "  meez                 start or show the board\n"
+                 "  meez show            show a running board\n"
+                 "  meez setup --print   print the Hyprland snippet (does not edit config)\n"
+                 "  meez --self-test     load config and models, print counts, exit\n"
+                 "  meez --version\n");
+    return ok ? 0 : 2;
+}
+
+bool isSubcommand(const QString &value)
+{
+    return value == QLatin1String("show") || value == QLatin1String("setup")
+           || value == QLatin1String("doctor");
+}
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    // Plain argv scan first: --help, --version and setup --print must work on a
+    // headless machine, and constructing QGuiApplication there aborts without a
+    // display. Only the board itself needs a platform plugin.
+    QStringList args;
+    args.reserve(argc);
+    for (int i = 1; i < argc; ++i)
+        args.append(QString::fromLocal8Bit(argv[i]));
+
+    if (args.contains(QStringLiteral("--help")) || args.contains(QStringLiteral("-h")))
+        return usage(true);
+    if (args.contains(QStringLiteral("--version"))) {
+        std::printf("meez %s\n", MEEZ_VERSION);
+        return 0;
+    }
+
+    const QString command = args.value(0);
+    if (!command.isEmpty() && command.startsWith(QLatin1Char('-'))
+        && command != QLatin1String("--self-test"))
+        return usage();
+    if (!command.isEmpty() && !command.startsWith(QLatin1Char('-')) && !isSubcommand(command))
+        return usage();
+
+    if (command == QLatin1String("setup")) {
+        if (!args.contains(QStringLiteral("--print"))) {
+            std::fprintf(stderr, "usage: meez setup --print\n");
+            return 2;
+        }
+
+        QCoreApplication cli(argc, argv);
+
+        const QString monitor = HyprlandSnippet::detectMonitor();
+        const QByteArray snippet = HyprlandSnippet::text(monitor).toUtf8();
+        std::fwrite(snippet.constData(), 1, snippet.size(), stdout);
+
+        // A bind the user already owns is the one mistake the snippet can cause.
+        // Only the live compositor is consulted; the app never parses Hyprland configs.
+        const QStringList conflicts = HyprlandSnippet::bindConflicts();
+        if (!conflicts.isEmpty()) {
+            std::fprintf(stderr,
+                         "meez: warning: %s already bound. Change the key in the snippet "
+                         "before pasting; meez will not do it for you.\n",
+                         qUtf8Printable(conflicts.join(QStringLiteral(", "))));
+        }
+        return 0;
+    }
+
+    if (command == QLatin1String("doctor")) {
+        std::fprintf(stderr, "meez doctor lands in M4; setup --print is available now.\n");
+        return 2;
+    }
+
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationName(QStringLiteral("meez"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(MEEZ_VERSION));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Meez"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("meez"));
+
+    SingleInstance instance;
+
+    // `meez show` talks to the running instance. A plain launch does the same if one
+    // exists, then exits; this keeps the process model at one window (ADR-009).
+    if (instance.notifyExisting())
+        return 0;
+
+    Config config;
+    if (!config.load()) {
+        std::fprintf(stderr, "meez: using defaults; check %s\n",
+                     qUtf8Printable(config.configPath()));
+    }
+
+    BoardModel board;
+    board.setLayout(config.layout());
+
+    ClockService clock;
+    ShortcutModel shortcuts;
+    TodoModel todo(config.todoPath());
+    GridGeometry grid;
+    Platform platform(&shortcuts);
+
+    if (args.contains(QStringLiteral("--self-test"))) {
+        std::fprintf(stderr,
+                     "config: %s\nlayout: %d\nshortcuts: %d\ntodos: %d\nhyprland: %s\n",
+                     qUtf8Printable(config.configPath()), board.rowCount(), shortcuts.count(),
+                     todo.count(), platform.hyprlandAvailable() ? "yes" : "no");
+        return 0;
+    }
+
+    if (!instance.listen()) {
+        std::fprintf(stderr, "meez: could not create the single-instance socket; "
+                             "another instance may be starting.\n");
+        return 4;
+    }
+
+    QVariantMap theme{
+        {QStringLiteral("bg"), QStringLiteral("#0b0b0f")},
+        {QStringLiteral("card"), QStringLiteral("#16161d")},
+        {QStringLiteral("cardAlt"), QStringLiteral("#1d1d26")},
+        {QStringLiteral("line"), QStringLiteral("#2a2a35")},
+        {QStringLiteral("text"), QStringLiteral("#f2f2f7")},
+        {QStringLiteral("muted"), QStringLiteral("#9a9aa8")},
+        {QStringLiteral("accent"), QStringLiteral("#8ab4ff")},
+        {QStringLiteral("danger"), QStringLiteral("#ff7b72")},
+        {QStringLiteral("radius"), 22},
+    };
+
+    QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("theme"), new IconProvider);
+    engine.rootContext()->setContextProperty(QStringLiteral("boardModel"), &board);
+    engine.rootContext()->setContextProperty(QStringLiteral("clock"), &clock);
+    engine.rootContext()->setContextProperty(QStringLiteral("shortcutModel"), &shortcuts);
+    engine.rootContext()->setContextProperty(QStringLiteral("todoModel"), &todo);
+    engine.rootContext()->setContextProperty(QStringLiteral("grid"), &grid);
+    engine.rootContext()->setContextProperty(QStringLiteral("platform"), &platform);
+    engine.rootContext()->setContextProperty(QStringLiteral("theme"), theme);
+
+    engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
+    if (engine.rootObjects().isEmpty())
+        return 3;
+
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    if (!window)
+        return 3;
+
+    // Title before show: the Hyprland rule matches it at map time (Spike A).
+    window->setTitle(QStringLiteral("Meez"));
+
+    QObject::connect(&instance, &SingleInstance::showRequested, window, [window] {
+        window->showFullScreen();
+        window->raise();
+        window->requestActivate();
+    });
+
+    window->showFullScreen();
+    return app.exec();
+}

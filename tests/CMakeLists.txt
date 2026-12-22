@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.21)
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
+
+# Each test binary sets XDG_CONFIG_HOME/XDG_DATA_HOME to a temporary directory
+# before constructing the application, so no user file is touched.
+add_executable(tst_grid tst_grid.cpp)
+target_link_libraries(tst_grid PRIVATE meez_core Qt6::Test)
+add_test(NAME grid COMMAND tst_grid)
+
+add_executable(tst_config tst_config.cpp)
+target_link_libraries(tst_config PRIVATE meez_core Qt6::Test)
+add_test(NAME config COMMAND tst_config)
+
+add_executable(tst_todo tst_todo.cpp)
+target_link_libraries(tst_todo PRIVATE meez_core Qt6::Test)
+add_test(NAME todo COMMAND tst_todo)
+
+add_executable(tst_shortcuts tst_shortcuts.cpp)
+target_link_libraries(tst_shortcuts PRIVATE meez_core Qt6::Test)
+add_test(NAME shortcuts COMMAND tst_shortcuts)
+
+# meez_core links QtGui, so QTEST_MAIN constructs a QGuiApplication. The tests are
+# headless: never require a Wayland session to run them.
+set_tests_properties(grid config todo shortcuts
+    PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
