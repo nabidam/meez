@@ -676,7 +676,7 @@ review flag. Do not publish a distribution matrix that CI has not built.
 | M0 | Research, decision, architecture, two external reviews (this document) | done |
 | **Spike A** | Bare Qt window on `name:home`: exact-title rule, `silent`, fullscreen, restart focus, one monitor, launch-elsewhere against a running app | **done, 2026-12-22** |
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | **implemented, see [M1 notes](10-m1-notes.md)** |
-| **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011) | 2 weeks |
+| **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011, soft gate, in progress alongside M2) | 2 weeks |
 | M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | 1-2 weeks |
 | M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | 2-3 weeks |
 | M4 | `doctor`, weather, hardened command widget, packaging, accessibility pass | 1-2 weeks |
@@ -713,7 +713,7 @@ answer "do I visit this place", which is the only question the gate asks.
 
 | Risk | Mitigation |
 | --- | --- |
-| Board is never visited (top risk) | ADR-011: 14-day daily-use gate before M2; kill criterion |
+| Board is never visited (top risk) | ADR-011: soft 14-day daily-use gate alongside M2; verdict pauses new scope |
 | App cannot place itself or other apps | `Platform` interface + `doctor`; degraded mode is a plain fullscreen window that still works |
 | Launch race strands the user on a blank workspace | ADR-010: focus only after the window maps; test with already-running apps |
 | Window rule bleeds onto settings and dialogs | Exact title match, not class alone; Spike A |

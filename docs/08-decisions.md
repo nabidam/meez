@@ -378,12 +378,17 @@ started; the message now says the app may be running in the tray. That is accept
 
 ---
 
-## ADR-011: M1 ends with a 14-day dogfood gate
+## ADR-011: M1 ends with a 14-day dogfood gate (soft)
 
-**Status:** accepted, 2026-12-22.
+**Status:** accepted, 2026-12-22. **Amended 2026-12-22: soft gate, in progress** (2026-12-22 to
+2027-01-05).
 
-No edit mode, drag/resize, calendar, weather or ambient work starts until the static M1 board has
-been the author's daily landing workspace for **14 consecutive days**, with:
+M2 may start while the gate runs. The gate is a **soft** gate: it measures whether the board earns
+its place, and a failure triggers a scope review before the next milestone rather than an automatic
+stop of work already underway.
+
+The static M1 board is still measured as the author's daily landing workspace for **14 consecutive
+days**, with:
 
 - at least one useful shortcut launch per working day;
 - a visibility log (the app already knows when its window is focused/visible);
@@ -396,6 +401,16 @@ features on the assumption that it will be used.
 Why: both reviewers named abandonment as the top risk, above any compositor bug. Reviewer A: "users
 enjoy configuring them more than using them"; Reviewer B: habit decay leaves the home workspace
 unvisited. A gate is cheaper than discovering this after M5.
+
+**Amendment, 2026-12-22.** The gate was written as a hard stop before M2. M1's live checks passed the
+same day, and the first day of real use logged 35 focused minutes and 7 launches, so idling for two
+weeks would produce no evidence that a running clock does not already produce. The author chose a
+soft gate: M2 starts now, the 14-day log and the written verdict still land on 2027-01-05, and a
+failure (below 10 minutes on fewer than 4 days a week) pauses **new milestone scope** for a review.
+M2 that is already in the tree is not reverted on a failed gate; it is judged with the evidence.
+
+The risk this accepts: M2 is built on the assumption the board is used. The mitigation is that the
+gate still reports, `meez usage` is the measure, and the verdict is still written before M3.
 
 ---
 

@@ -54,8 +54,8 @@ reviews asked "will you still open it, and what breaks first".
    workspace cannot cover multiple monitors, and it duplicates DMS's idle/lock policy. Deferring it
    is the cheap decision.
 5. **The top risk is abandonment, not code.** Both reviewers put "the author stops opening the
-   board" above every compositor bug. M1 therefore ends with a 14-day daily-use gate before edit
-   mode or any other widget is built (ADR-011).
+   board" above every compositor bug. M1 therefore runs a 14-day daily-use gate; it is a **soft**
+   gate (ADR-011), measured while M2 is built, with the verdict written before M3.
 
 ## What was asked for, and what it costs
 
@@ -114,7 +114,7 @@ lines of config. Any app must beat that, not beat nothing.
 | --- | --- | --- |
 | **Spike A** | Bare Qt window on `name:home`: rule with exact title, fullscreen, `silent`, restart without focus theft, single-monitor binding, shortcut launch with an already-running app | **done, 2026-12-22** |
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`; race-safe launch-elsewhere | **implemented; live checks pass 2026-12-22; dogfood gate running; see [M1 notes](10-m1-notes.md)** |
-| **Gate** | 14 days of daily use, visibility log, written verdict (ADR-011) | 2 weeks |
+| **Gate** | 14 days of daily use, visibility log, written verdict (ADR-011, soft, in progress) | 2 weeks |
 | M2 | Edit mode, drag/resize/snap/collision, widget picker, settings, breakpoints | 1-2 weeks |
 | M3 | Notes, calendar + agenda (`.ics`), Jalali and RTL pass | 2-3 weeks |
 | M4 | `doctor`, weather, hardened command widget, AUR/tarball, accessibility pass | 1-2 weeks |
@@ -130,8 +130,8 @@ shortcuts will not beat fuzzel or rofi on speed, so the board has to win on cont
 speed. Reviewer A's version: people enjoy configuring dashboards more than using them.
 
 The second risk is compositor and toolkit churn. Both are written down as kill criteria in
-[05 - Recommendation](05-recommendation.md), and the first is tested by ADR-011 before more code is
-written.
+[05 - Recommendation](05-recommendation.md), and the first is measured by ADR-011's soft gate while
+M2 is built.
 
 ## Naming
 
@@ -163,7 +163,7 @@ Jalali calendar; Jalali is also selectable in an English UI.
 3. **Resolved:** the name is **Meez** as a working name (ADR-007), re-opened for publication after
    the review's collision evidence.
 4. **Changed after review:** ambient is deferred from v1 (ADR-008); one process, one window
-   (ADR-009); launches focus only after the app maps (ADR-010); M1 ends with a 14-day dogfood gate
+   (ADR-009); launches focus only after the app maps (ADR-010); M1 runs a soft 14-day dogfood gate
    (ADR-011).
 5. **Changed after review:** Spike A runs before any application scaffolding. Spike B (ambient vs
    DMS lock) is no longer part of M1; it is the ADR-008 re-entry test.

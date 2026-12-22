@@ -12,7 +12,7 @@ screen.
 > **Status:** research, design, two external reviews and Spike A complete. M1 is implemented and
 > passed its live checks on Hyprland 0.57.2: config, 12×8 grid, clock/date, `.desktop` shortcuts,
 > Markdown todo, `setup --print` and the launch-elsewhere flow. The 14-day dogfood gate is running
-> (ADR-011); no edit mode until it passes. Read the
+> as a soft gate (ADR-011), so M2 edit mode proceeds in parallel. Read the
 > [executive summary](docs/00-executive-summary.md), then the
 > [decisions](docs/08-decisions.md) and the [architecture](docs/06-architecture.md).
 

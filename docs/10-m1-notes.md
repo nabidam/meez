@@ -103,8 +103,8 @@ Checks 4-6 were re-run on the live session by the board owner and reported as pa
 further rule changes needed after the fixes above. The apps used for check 4 were not recorded; if a
 future run duplicates a window, capture `hyprctl clients -j` for that app before changing anything.
 
-With checks 1-6 green, M1's live checks are closed and the dogfood gate is the only thing left in the
-milestone.
+With checks 1-6 green, M1's live checks are closed. The dogfood gate (ADR-011) is a **soft** gate and
+runs in the background while M2 starts.
 
 ## What M1 contains
 
@@ -210,23 +210,26 @@ no arguments, no other process data, and nothing leaves the machine. `meez usage
 
 ## Dogfood gate
 
-ADR-011: the gate runs for 14 days after M1's live checks are green, before any edit-mode work.
+ADR-011, amended 2026-12-22: the gate runs for 14 days after M1's live checks are green, as a **soft**
+gate. M2 edit mode proceeds in parallel; a failed gate pauses **new milestone scope** for a review
+rather than reverting what is already built.
 
 - **Window:** 2026-12-22 to 2027-01-05.
 - **Measure:** `meez usage` — focused minutes per day and shortcut launches.
 - **Pass:** at least 10 minutes of focused board time on at least 4 days per week.
-- **Fail:** below either threshold, and feature work stops to ask why the board is not being used.
+- **Fail:** below either threshold; new milestone scope pauses until a written review says why.
 - **Evidence:** `meez usage` output, kept in this file at the end of the window.
 
 Day 1 baseline, from the live log after the checks (`meez usage`, 2026-12-22):
 `2026-12-22  35m focused, 7 launches`. That already clears the daily floor; the question the gate
 answers is whether it holds for two weeks without the checks themselves propping it up.
 
-The gate is not a formality: no edit mode, no new widgets and no packaging work until it passes.
+Soft does not mean ignored: the log and the written verdict still land on 2027-01-05, and a failure
+still changes what comes after M2.
 
-## Known gaps before the dogfood gate
+## Known gaps entering M2
 
-- No edit mode, so the board is a fixed default layout. That is M2 after the gate.
+- No edit mode, so the board is a fixed default layout. That is M2.
 - No notes, calendar, agenda, weather or command widget.
 - No `doctor`; monitor ambiguity is not detected yet.
 - No config migration; `version` is written but ignored.
