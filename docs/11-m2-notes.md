@@ -67,12 +67,26 @@ deliberately minimal, not a claim that the narrow board is well composed.
 - Offscreen renders at 1920×1080 were inspected for the wide board and for edit mode. A 796×796
   render exercised the 6-column breakpoint and the derived minimum layout.
 
-Live checks left for the Hyprland session:
+## Live walkthrough, 2026-12-23
 
-1. `F2` opens edit mode, `Esc` leaves it, and neither changes the window title (`^Meez$` rule).
-2. Dragging a card does not press anything inside it (todo checkbox, shortcut tile).
-3. A rejected drop animates the ghost back and leaves the layout untouched.
-4. Resize stops at the catalogue minimum.
-5. Move/resize, quit, and restart: the layout is the same.
-6. Narrow the window when unmaximized: the 6×8 layout appears, and widening restores the 12×8 one
+The board owner exercised the editor on the live Hyprland session.
+
+| Check | Result |
+| --- | --- |
+| `F2` toggles edit mode | **pass** |
+| Resize handle changes a card's span | **pass** |
+| Adding a widget from the picker works | **pass** |
+| Removing a card works | **pass** |
+| Layout survives quit and restart | **pass** |
+
+Still unrecorded, so not claimed:
+
+1. `Esc` leaves edit mode; the title stays `Meez` and the `^Meez$` rule keeps matching.
+2. Dragging a card by its body does not press anything inside it (todo checkbox, shortcut tile).
+3. A rejected (colliding) drop animates the ghost back and leaves the layout untouched.
+4. Resize stops at the catalogue minimum (clock 2×1, todo 3×3, shortcuts 3×2) rather than 1×1.
+5. Narrow the window when unmaximized: the 6×8 layout appears, and widening restores the 12×8 one
    with the original arrangement.
+
+Items 1-4 are the risky edges: they cover the parts a quick walkthrough is least likely to hit. Item 5
+is only reachable on a small or portrait window because the board is maximized by default.
