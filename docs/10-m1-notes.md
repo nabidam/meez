@@ -169,3 +169,7 @@ no arguments, no other process data, and nothing leaves the machine. `meez usage
   `packaging/meez.svg` exist and are installed by `cmake --install`.
 - The board appears in task switchers. Hyprland has no skip-taskbar; a `tag` filter is a shell-side
   decision and not in v1.
+- Tray apps, and apps that start without mapping a window, end in the 5 s "no window appeared" toast
+  even though the process started. The live example was AB Download Manager: the launch was logged
+  and the process is running, but it maps no client, so there was nothing to focus. Decide in M2
+  whether to look for an already-running class before launching, or to word that toast differently.
