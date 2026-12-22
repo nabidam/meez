@@ -3,19 +3,20 @@
 ## Decision
 
 **Build `hyprboard` as a standalone Quickshell/QML dashboard.** Do not fork an existing shell. Do not
-embed a web dashboard. Reuse Quickshell's services and borrow patterns from DMS, Noctalia,
-nothingshell, Waylandar, and Lovelace.
+embed a web dashboard. Reuse Quickshell's services and borrow patterns from Noctalia's edit mode,
+Omarchy's plugin contract, nothingshell's layer-shell mechanics, Waylandar's calendar model, and
+Lovelace's instance/config split.
 
 This is a **conditional build**: it is justified because no existing option combines a native
 layer-shell dashboard with a user-managed widget grid. If the goal were simply "a nicer dashboard
-today", the answer would be **adopt DMS or Noctalia** and stop.
+today", the answer would be **adopt Noctalia, Omarchy, or DMS** and stop.
 
 ## Why build
 
 ### 1. The gap is real and narrow
 
 The comparison in [04 - Comparison](04-comparison.md) found no existing project that scores above
-~75 against the brief. Every native shell has a fixed dashboard. Every freeform widget system is
+~78 against the brief. Every native shell has a fixed dashboard. Every freeform widget system is
 either a web app, a desktop-widget layer, or a GTK toolkit. The missing product is specific:
 
 > a layer-shell dashboard with a persistent, user-managed widget grid, a widget gallery and settings
@@ -27,7 +28,7 @@ by accident.
 ### 2. The stack is no longer a gamble
 
 Quickshell is the consensus runtime for new Hyprland shells: nothingshell, Caelestia, end-4, DMS,
-Nisfere, Waylandar, and Marble all use it. It already provides the hard parts:
+Omarchy, Nisfere, Waylandar, and Marble all use it. It already provides the hard parts:
 
 - `PanelWindow` with layer-shell, per-output screens, input regions, keyboard focus;
 - `IpcHandler` for keybind-driven toggle and commands;
@@ -58,9 +59,9 @@ a dashboard, not a second shell.
 
 ### 4. The alternative is a permanent compromise
 
-Adopting DMS or Noctalia gives a polished desktop now, but the dashboard stays fixed. The user would
-be customizing someone else's layout forever, and the Persian/Jalali experience would remain a patch
-on top. Building is the only path to the requested interaction model.
+Adopting Noctalia, Omarchy, or DMS gives a polished desktop now, but the dashboard stays fixed or
+desktop-only. The user would be customizing someone else's layout forever, and the Persian/Jalali
+experience would remain a patch on top. Building is the only path to the requested interaction model.
 
 ## Why not the alternatives
 
@@ -68,8 +69,10 @@ on top. Building is the only path to the requested interaction model.
 | --- | --- |
 | **Fork nothingshell** | Small and clean, but its dashboard is a 720 px, three-tab panel. Extracting a grid means carrying the bar, launcher, lock, greeter, and settings. Borrow the layer-shell code; do not fork the product. |
 | **Fork Caelestia / end-4 / DMS** | Large, opinionated, and (for Caelestia) GPL-3.0. Fast demo, slow product. Upstream churn becomes your churn. |
+| **Build an Omarchy plugin** | Inherits a mature plugin registry and 48.8k-star distribution. But plugins target bar sections/panels, not a dashboard grid, and the host is a distro. Wrong scope. |
+| **Build a Noctalia plugin** | Inherits desktop-widget edit mode and Luau isolation. But the widget surface is the desktop, not a toggled dashboard, and the host is C++/GLES. Useful spike only. |
 | **Build a DMS plugin** | Fastest integration: inherits services, theming, IPC, and multi-monitor. But it couples the dashboard to DMS's API and identity, and it cannot be installed by a non-DMS user. Good spike, wrong product. |
-| **Build on AGS/Astal** | GTK3, weaker animation, and the ecosystem is moving away (HyprPanel -> Wayle, AGS repositioned as a scaffolding CLI). Starting here in 2026 is starting on the older stack. |
+| **Build on AGS/Astal** | GJS + GTK3/GTK4, weaker animation, and an ecosystem moving away (HyprPanel -> Wayle, AGS repositioned as a scaffolding CLI). Starting here in 2026 is starting on the older stack. |
 | **Build on Fabric** | Python/GTK3/AGPL, desktop widgets rather than a dashboard. A different product. |
 | **Embed Glance/Homepage in a WebKit layer shell** | Works, but 150-300 MB, fragile input regions, fractional-scaling issues, and every native action becomes a bridge. Rejected in [02](02-web-dashboards.md#3-desktop-web-wrappers-rejected). |
 | **Adopt Noctalia + Waylandar + a launcher** | The best no-build combination. Gives a polished shell, a calendar, and a launcher, but not a dashboard grid, todo/notes dashboard, or app-shortcut board. Choose this only if the build is not funded. |

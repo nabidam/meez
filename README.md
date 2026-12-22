@@ -13,10 +13,10 @@ added, moved, resized, configured, and grouped into boards/profiles.
 
 ## Why
 
-Existing Hyprland shells ship a *fixed* dashboard: a clock, a media player, a few system stats, and
-maybe a calendar tab. Existing web dashboards (Glance, Homarr, Homepage) have the widget model but
-not the desktop integration. Browser new-tab pages have the look but live inside a browser. Nobody
-combines the three for Wayland.
+Existing Hyprland shells ship a *fixed* dashboard, or place widgets on the desktop rather than on a
+toggled board. Existing web dashboards (Glance, Homarr, Homepage) have the widget model but not the
+desktop integration. Browser new-tab pages have the look but live inside a browser. Nobody combines
+the three for Wayland.
 
 HyprBoard's bet is that the missing piece is a **generic widget grid on a layer-shell surface**,
 with Hyprland-aware actions and a small, documented widget API.

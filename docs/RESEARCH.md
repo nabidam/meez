@@ -471,8 +471,8 @@ theme:  matugen output → single palette singleton
 
 Key correctness rules:
 1. `namespace` unique → blur via one `hl.layer_rule`, `no_anim` if you animate positions yourself.
-2. `keyboardFocus: None` for the dashboard, `OnDemand` only for the search field's transient popup — otherwise the dashboard steals typing from apps.
-3. Input regions: only the cards, not the full-screen transparent container, or clicks die.
+2. `keyboardFocus: None` while closed; `Exclusive` on the active monitor while open, so Esc, arrows, and the search field work. Release focus before hiding.
+3. Input regions: while open, the full-screen surface captures clicks and empty space closes the board. If the user enables click-through mode, mask input to the cards with `Region` so desktop clicks still land.
 4. Never own `org.freedesktop.Notifications` / polkit / idle while DMS runs.
 5. Poll weather ≥10 min, stats 1–2 s, MPRIS event-driven, calendar 5 min + on `.ics` mtime change.
 

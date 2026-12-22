@@ -30,16 +30,17 @@ weather header, a large search field, an app grid, a todo card, and a month cale
 
 | Option | What it gets right | Why it is not the answer |
 | --- | --- | --- |
-| **Noctalia** (12.8k stars, MIT) | Native Wayland/OpenGL shell, desktop widgets with grid snap, bars, launcher, control centre, lock, notifications, active development | Desktop widgets are ambient, not a full-screen dashboard. No freeform dashboard canvas, todo/notes widget set, or app-shortcut dashboard. Written in a custom toolkit, not QML, so extending it means learning its stack. |
+| **Noctalia** (12.8k stars, MIT) | Native C++/OpenGL shell, desktop widgets as Bottom-layer surfaces with a full drag/resize/rotate/lasso edit mode, Luau plugin system, bars, launcher, control centre, lock, notifications | Desktop widgets, not a full-screen dashboard. No search/shortcut/todo/notes dashboard, no per-breakpoint grid. v5 dropped Quickshell and is not a practical base to fork. |
+| **Omarchy** (48.8k stars, MIT) | Quickshell shell where every surface is a plugin: manifest, capability-scoped facades, validation CLI, marketplace | Distro-coupled. Plugins target bar sections/panels, not a user-composed dashboard grid. |
 | **nothingshell** (MIT) | Quickshell, Hyprland-first, polished dashboard with media/clock/system stats/notifications, launcher, overview, lock/greeter | Dashboard is a fixed 720 px 3-tab panel. No widget grid, no todo/notes/calendar widgets. |
 | **waylandar** (92 stars, MIT) | Quickshell calendar widget plus dashboard, multi-account ICS/CalDAV/Google/iCloud, Matugen theming, read-only by design | Calendar only. Not a general dashboard, no app shortcuts, todo, notes, or widget grid. |
-| **Caelestia / end-4 / DMS** (13.8k / 16.9k / 9.4k) | Beautiful, mature Quickshell shells with dashboards, launchers, lock screens, theming | Opinionated full shells. Their dashboards are fixed layouts. Forking means owning a shell, not a dashboard. |
+| **Caelestia / end-4 / DMS** (13.8k / 16.9k / 9.4k) | Beautiful, mature Quickshell shells with dashboards, launchers, lock screens, theming; end-4 already has clock/weather/calendar/todo/notes widgets | Opinionated full shells. Their dashboards are fixed layouts. Forking means owning a shell, not a dashboard. |
 | **Fabric** (1.4k) | Python desktop widget framework, GTK3 layer-shell, free placement, signal-based data model | Desktop widgets only, GTK3, AGPL-3.0, Python/GTK theming, not a dashboard surface and no Hyprland-specific integration. |
 | **Glance / Homepage / Homarr / Dashy** (38.7k / 34.2k / 5.6k / 27.3k) | Excellent widget model, layouts, integrations, active communities | Server/browser apps. No Wayland surface, no compositor control, no local app launching. |
 | **Bonjourr / nightTab** (2.2k / 2.1k) | The exact visual language: search, shortcuts, clock, weather, quotes, notes | Browser new-tab pages. Cannot see the desktop or control Hyprland. |
 
 Scores and weights are in [04 - Comparison](04-comparison.md). The best existing option scores about
-75/100 against the brief; a purpose-built Quickshell dashboard is projected at about 96/100, with the
+78/100 against the brief; a purpose-built Quickshell dashboard is projected at about 96/100, with the
 only real deductions being maturity and maintenance risk.
 
 ## Recommendation

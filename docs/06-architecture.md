@@ -29,7 +29,7 @@ This is the plan if the recommendation is **build** (it is). It assumes:
 | Electron / Tauri / WebKitGTK + layer-shell | 150-400 MB RSS, fragile transparency and input regions on Wayland, no native blur, and `gtk4-layer-shell` + WebKit has known fractional-scaling issues. A dashboard must be lighter than the apps it launches. |
 | GTK4 + `gtk4-layer-shell` (Rust/Python) | Viable and native, but drag/resize, spring animation, and a widget grid are all hand-built. QML gives those for free and has a larger shell ecosystem. |
 | eww | Excellent for a bar; poor fit for a stateful dashboard with a widget registry, per-widget settings, and freeform drag/resize. Yuck is not a plugin format. |
-| AGS / Astal (TypeScript, GTK3) | Strong ecosystem, but GTK3 is legacy, animations are weaker, and AGS is oriented at bars/popups rather than a canvas. QML is the current centre of gravity for new Hyprland shells. |
+| AGS / Astal (GJS/TypeScript, GTK3/GTK4) | Strong ecosystem, but GTK3 is legacy, animations are weaker, and AGS is oriented at bars/popups rather than a canvas. QML is the current centre of gravity for new Hyprland shells. |
 | Fork nothingshell / Caelestia / end-4 | Fastest demo, slowest product. Those are opinionated full shells (bar, lock, greeter, notifications). Extracting a generic grid means carrying the shell and fighting upstream. Borrow patterns, not the repo. |
 
 ## 2. Process model
@@ -54,8 +54,12 @@ Hyprland
 ```
 
 - The dashboard is hidden by default: `visible: false` on the panel, not an off-screen window.
-- Opening sets `visible: true`; keyboard focus is requested only when the search field is active, then
-  released. Closing reverses both.
+- Opening sets `visible: true` and gives the panel on the focused monitor
+  `WlrKeyboardFocus.Exclusive`; the search field takes focus so typing starts a search immediately.
+  Other monitors stay `None`, so there is exactly one keyboard-grabbing surface.
+- Closing sets `None` first, then `visible: false`. A hidden board never holds focus or input.
+- `Esc` clears the search, then leaves edit mode, then closes. `E` toggles edit mode. These keys work
+  because the open board owns the keyboard; they are not global shortcuts.
 - Widget timers are gated on `Board.open`; a closed dashboard does no polling except a 60 s clock.
 - A crash takes only the dashboard down; Hyprland is unaffected.
 - A future `hyprboardd` helper (Rust) is an option for IMAP/CalDAV/Indexing, not a v1 dependency.
@@ -138,12 +142,12 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "hyprboard"
-    // None while closed. OnDemand only while the search field is active; otherwise a full-screen
-    // dashboard would steal typing from the app underneath.
-    WlrLayershell.keyboardFocus: Board.searchActive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // None while closed. On the active monitor only, Exclusive while open so Esc, arrows, edit
+    // mode, and the search field all receive keys. Other monitors stay None.
+    WlrLayershell.keyboardFocus: (Board.open && modelData === Board.activeScreen)
+        ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
     visible: Board.open
-    focusable: Board.searchActive
 }
 ```
 
@@ -181,6 +185,10 @@ The hyprlang equivalents for older versions are `layerrule = blur, hyprboard`,
 `layerrule = ignorealpha 0.2, hyprboard`, and `layerrule = noanim, hyprboard`. The installer detects
 `hyprland.lua` vs `hyprland.conf` and writes the matching snippet, or prints it.
 
+`Quickshell.Hyprland` exposes `usingLua`; dispatcher syntax differs between Lua and hyprlang. Put
+every dispatch behind one `Hypr.qml` adapter and branch on that flag, with a `hyprctl` fallback. Never
+parse `hyprland.conf`.
+
 IPC surface:
 
 | Command | Effect |
@@ -217,6 +225,15 @@ A board is a 12-column grid with square base cells. Widgets store **spans**, not
   breakpoint (`12` and `6`) so a laptop and an ultrawide do not fight.
 - Persistence is debounced 300 ms and written atomically (`config.json.tmp` then rename).
 
+Edit mode follows the model users already know from Noctalia and macOS:
+
+- `E` or `hyprboard edit` toggles it; `Esc` exits.
+- Drag the body to move; drag an edge/corner to resize; a ghost previews the target cell.
+- Drag empty canvas to lasso-select; `Ctrl`+click adds to the selection; `Delete` removes selected.
+- Snap to the grid; hold `Shift` to temporarily ignore snapping.
+- A settings inspector opens on click/right-click, with schema-generated fields.
+- Widgets render non-interactive previews in edit mode, so clicking a button does not launch an app.
+
 ### Default board (reference layout)
 
 The first-run board mirrors the reference screenshot without copying its exact styling:
@@ -244,16 +261,22 @@ Every widget is a directory with a manifest and a QML root:
 widgets/weather/
 ├── manifest.json
 ├── Widget.qml
-└── settings.qml      # optional custom settings page; schema-generated UI otherwise
+└── Settings.qml      # optional custom settings page; schema-generated UI otherwise
 ```
 
 ```json
 {
+  "schemaVersion": 1,
   "id": "weather",
   "name": "Weather",
   "description": "Current conditions and a short forecast",
   "version": "1.0.0",
   "apiVersion": 1,
+  "kinds": ["widget"],
+  "entryPoints": {
+    "widget": "Widget.qml",
+    "settings": "Settings.qml"
+  },
   "minSize": [2, 2],
   "defaultSize": [3, 2],
   "settings": {
@@ -264,20 +287,28 @@ widgets/weather/
 }
 ```
 
+The shape borrows Omarchy's manifest discipline (`schemaVersion`, `kinds`, `entryPoints` validated to
+stay inside the widget directory) and Tabliss's instance model (a widget type plus per-instance
+config). `apiVersion` lets the host support old widgets while the contract evolves.
+
 `Widget.qml` receives:
 
 - `property var settings` - live settings object; writes go through `WidgetHost.set(key, value)`.
 - `property bool editing` - true in edit mode; widgets should disable hover/scroll effects.
 - `property bool active` - false when the board is closed; stop timers.
+- `WidgetHost` - a capability-scoped facade: `set`, `notify`, `openApp`, `openUrl`, `now`,
+  `requestRefresh`. No direct access to host internals.
 - `signal requestRefresh()` is not needed; services are shared singletons.
 
-The host loads widgets with `LazyLoader`/`Loader`, passes properties via `BoundComponent`, and
-catches load errors per widget so one broken plugin does not blank the board. Third-party widgets
-are plain QML and therefore **unsandboxed**; the gallery shows a warning and the source path before
-install. A future v2 can add a signature/allowlist.
+The host scans `~/.local/share/hyprboard/widgets/<id>/manifest.json`, rejects ids with `/` or `..`,
+rejects entry points that escape the widget directory, and catches load errors per widget so one
+broken plugin does not blank the board. Third-party widgets are plain QML and therefore
+**unsandboxed**; the gallery shows a warning, the source path, and the requested capabilities before
+install. A future v2 can add signatures, an allowlist, or out-of-process widgets.
 
 Built-in widgets are compiled into the config and discovered from the same registry, so the plugin
-path is dogfooded from day one.
+path is dogfooded from day one. A `hyprboard widget list|enable|disable|validate` CLI mirrors
+Omarchy's verbs and makes broken widgets diagnosable without opening the UI.
 
 ## 7. Services and data
 

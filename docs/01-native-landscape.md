@@ -4,6 +4,12 @@ This section covers software that can draw on a Wayland desktop without a browse
 widget toolkits, and dashboards. Star counts and last-push dates were captured on 2026-12-22 and are
 approximate. Licences are from the repositories' `LICENSE` files.
 
+One protocol caveat frames everything below: **layer-shell is still
+`wlr-layer-shell-unstable-v1`**, not a `wayland-protocols` staging protocol. It is implemented by
+wlroots, Hyprland/Smithay, KWin, Mir, and COSMIC, but not GNOME/Mutter. A dashboard targeting
+Hyprland can rely on it; a cross-desktop product cannot. See
+[07 - Sources](07-sources.md) for the protocol link.
+
 ## 1. The runtimes
 
 ### Quickshell
@@ -42,14 +48,15 @@ LGPL-3.0 (fine for an MIT shell that links it dynamically, but worth noting in p
 - Astal: <https://github.com/Aylur/astal> (~1.0k stars, last push 2026-11-28)
 - Docs: <https://aylur.github.io/astal/>, <https://aylur.github.io/ags/>
 
-AGS is a scaffolding CLI for Astal + GJS/TypeScript. Astal is a set of GTK3 libraries for Wayland
-shells: layer-shell windows, Hyprland, MPRIS, battery, network, tray, notifications, and widgets.
+AGS is a scaffolding CLI for Astal + GJS/TypeScript. Astal is a set of GTK3 and GTK4 libraries for
+Wayland shells: layer-shell windows, Hyprland, MPRIS, battery, network, tray, notifications, and
+widgets.
 
 Strengths: a large body of existing configs, TypeScript, and a mature service layer. Weaknesses for
-this project: GTK3 is legacy, animation and drag/resize are weaker than QML, and the ecosystem's
-centre of gravity has shifted to Quickshell. AGS itself is now described as a scaffolding CLI, and
-its author's newer work (Marble Shell) is a separate Quickshell project. Building a new dashboard on
-AGS in 2026 means starting on the older stack.
+this project: the GTK3 half is legacy, animation and drag/resize are weaker than QML, and the
+ecosystem's centre of gravity has shifted to Quickshell. AGS itself is now described as a
+scaffolding CLI, and its author's newer work (Marble Shell) is a separate Quickshell project.
+Building a new dashboard on AGS in 2026 means starting on the older stack.
 
 ### eww
 
@@ -101,21 +108,23 @@ often paired with a browser dashboard or a Quickshell overlay; it is not a subst
 ## 2. Full shells with dashboards
 
 These are the projects a user would actually compare against. All of them have a "dashboard" in the
-sense of a panel that appears when you click a bar item or press a key. None of them has a
-user-managed widget grid.
+sense of a panel that appears when you click a bar item or press a key. None pairs that toggled
+dashboard with a user-managed widget grid.
 
 ### Noctalia
 
-- Repo: <https://github.com/noctalia-dev/noctalia-shell>
+- Repo: <https://github.com/noctalia-dev/noctalia> (v5; the older Quickshell line is
+  `noctalia-dev/noctalia-shell`)
 - Docs: <https://docs.noctalia.dev>
 - Licence: MIT
-- ~12.8k stars, last push 2026-12-20.
+- ~12.8k stars, last push 2026-12-20; v5.8.0.
 
-Noctalia is a native Wayland shell built directly on Wayland/OpenGL ES with no Qt or GTK. It covers
-bars, dock, launcher, control centre, notifications, wallpaper, lock screen, clipboard history, OSDs,
-tray, and **desktop widgets**.
+Noctalia v5 is a native C++/OpenGL ES shell with no Qt or GTK. It covers bars, dock, launcher,
+control centre, notifications, wallpaper, lock screen, clipboard history, OSDs, tray, and **desktop
+widgets**. This was a hard break: v5 is a separate package from the Quickshell-based v4 line, and v4
+settings are not migrated.
 
-Its `desktop_widgets` config is the most interesting prior art for this project:
+Its `desktop_widgets` config is the strongest prior art for this project:
 
 ```toml
 [desktop_widgets]
@@ -133,15 +142,22 @@ enabled = false
 # cx = 960.0
 # cy = 540.0
 # scale = 1.5
+# rotation = 0.0
 ```
 
-This is a real widget model: typed widgets, per-output placement, scale, rotation, per-widget
-settings, and grid snapping. But it is **ambient desktop widgets**, not a full-screen dashboard, and
-the widget set is small. There is no todo/notes/app-shortcut dashboard, no widget gallery aimed at a
-dashboard, and extending it means writing in its custom toolkit, not QML.
+Each desktop widget is its own tightly sized layer-shell surface on the **Bottom** layer. Types
+include clock, calendar, weather, media player, volume, sysmon, label, button, sticker, and audio
+visualizers. Edit mode supports drag, resize, rotate, lasso select, Ctrl multi-select, grid snap, and
+center guides; it is driven by `noctalia msg desktop-widgets-edit`.
 
-Verdict: the best existing shell to *adopt* if the user wants a polished desktop now. Not the base
-for a dashboard product.
+It also has a real plugin system: Luau scripts in isolated VMs, `plugin.toml` manifests, official and
+community sources, and plugins can add bar widgets, desktop widgets, panels, launcher providers, and
+headless services.
+
+Verdict: the closest *shipped* product to HyprBoard's widget model. But it is desktop widgets, not a
+full-screen dashboard with search, app shortcuts, todo, and notes; the widget type set is fixed unless
+you write Luau; and the C++/GLES renderer is not a practical base to fork. Copy the edit-mode model,
+not the codebase.
 
 ### Caelestia
 
@@ -161,14 +177,42 @@ The most popular Hyprland dotfiles, with a sidebar/dashboard, launcher, lock, an
 collection. It is a full desktop experience, not a reusable dashboard. Layout is fixed by the
 author's design. Excellent reference for visual polish and Hyprland integration.
 
-### DankMaterialShell (DMS)
+### DankMaterialShell (DMS) / Dux Shell
 
-- Repo: <https://github.com/AvengeMedia/DankMaterialShell> (~9.4k stars, last push 2026-12-22)
-- Quickshell + Go, supports Hyprland, niri, sway, MangoWC, labwc, MiracleWM.
+- Repo: <https://github.com/duxlabs-dev/dux-shell> (~9.4k stars, last push 2026-12-13; v2.2.1)
+- Quickshell QML + Go daemon, running on a Quickshell fork (`dux-qt-runtime`); supports Hyprland,
+  niri, sway, MangoWC, labwc, Scroll, MiracleWM.
+- MIT. Renamed from DankMaterialShell/DMS to Dux Shell in this cycle.
 
-A cross-compositor shell with a dashboard, launcher, control centre, notifications, clipboard, and
-strong theming. Its dashboard is fixed. The Go/QML split is a useful architecture reference for
-system services, but the project is a shell, not a dashboard kit.
+A cross-compositor shell with a dashboard, Spotlight-style launcher, control centre, notifications,
+clipboard, notepad, and strong matugen theming. Its dashboard is fixed. It has a plugin registry at
+<https://plugins.duxlabs.dev> with a `plugins.lock.json` pinning exact git commits, and
+`dms plugins search|lock|restore`. The Go/QML split and the lockfile are useful architecture
+references, but the project is a shell, not a dashboard kit.
+
+### Omarchy
+
+- Repo: <https://github.com/basecamp/omarchy> (~48.8k stars, MIT, last push 2026-12-21; v4.6.1)
+- Shell: `omarchy-shell`, one long-lived Quickshell process.
+- Marketplace: <https://plugins.omarchy.org>
+
+Omarchy is a Hyprland-based distribution, and its shell is the strongest **plugin-platform** precedent
+in the survey. The bar, panels, overlays, menu, lock screen, Polkit dialog, and headless services are
+all plugins inside one Quickshell process.
+
+The plugin model is directly reusable:
+
+- `~/.config/omarchy/plugins/<id>/` with a `manifest.json` (`schemaVersion`, `id`, `name`, `version`,
+  `kinds`, `entryPoints`, optional capabilities);
+- first-party plugins live in the tree; third-party plugins are user-installed;
+- enabled state in one `shell.json`;
+- CLI verbs `plugin list|enable|disable|clone|validate`;
+- QML **facades** (`PluginBarApi`, `PluginRegistryApi`) instead of raw host internals;
+- a marketplace that states plainly that plugins run unsandboxed.
+
+Omarchy itself is distro-coupled and its plugins target bar sections/panels, not a desktop widget
+grid. But its manifest + capability + validation model is the best existing answer to "how should a
+HyprBoard widget be packaged and trusted?"
 
 ### nothingshell
 
@@ -204,17 +248,9 @@ domain-specific, not a generic grid.
 - Repo: <https://github.com/wayle-rs/wayle> (~1.1k stars, last push 2026-11-02)
 - Rust + GTK4, compositor-agnostic.
 
-The successor to HyprPanel, which is in maintenance mode and moving to Wayle. HyprPanel itself
-(~2.2k stars, last push 2026-04-23) is an Astal/GTK3 panel for Hyprland, now explicitly "soon to be
-archived". This is a strong signal about the GTK3/Astal stack's direction. Wayle is early and
-GTK4-based; not a dashboard grid yet.
-
-### Dux Modular Shell
-
-- Repo: <https://github.com/duxlabs-dev/dux-shell> (~9.3k stars, last push 2026-12-11)
-- Quickshell + Go.
-
-Another cross-compositor shell with a dashboard. Same conclusion: fixed dashboard, full-shell scope.
+The successor to HyprPanel. HyprPanel itself (~2.2k stars, last push 2026-04-23) is an Astal/GTK3
+panel for Hyprland, now archived. This is a strong signal about the GTK3/Astal stack's direction.
+Wayle is early and GTK4-based; not a dashboard grid yet.
 
 ## 3. Calendar-specific prior art
 
@@ -239,9 +275,13 @@ shortcuts.
 ## 4. What the native landscape proves
 
 1. **Quickshell is the consensus runtime** for new Hyprland shells: nothingshell, Caelestia, end-4,
-   DMS, Nisfere, Waylandar, and Marble all use it. Choosing it is not a bet; it is the mainstream.
-2. **Every dashboard is fixed.** Across nine shells, the dashboard is a curated layout with tabs or
-   cards. None exposes a widget registry with drag/resize and per-widget settings.
+   DMS, Omarchy, Nisfere, Waylandar, and Marble all use it. Noctalia v5 is the notable exception: it
+   moved to a custom C++/OpenGL ES renderer, which is a reminder that a shell can outgrow its toolkit.
+   Choosing Quickshell is not a bet; it is the mainstream.
+2. **Every dashboard is fixed.** Across the shells surveyed, the dashboard is a curated layout with
+   tabs or cards. Noctalia v5 is the exception in widget *placement* - its desktop widgets have a
+   full edit mode - but it still has no toggled dashboard grid with search, shortcuts, todo, and
+   notes. None exposes a dashboard widget registry with drag/resize and per-widget settings.
 3. **Widget management exists, but not for dashboards.** Noctalia and Fabric prove users want
    placeable widgets, but both target the desktop surface, not a toggled dashboard.
 4. **Hyprland's config transition is live.** 0.57 removes hyprlang `.conf`; nothingshell already

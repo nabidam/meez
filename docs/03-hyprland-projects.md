@@ -67,19 +67,45 @@ the opportunity.
 - Why it matters: proves the demand for a polished, animated Hyprland shell. Its dashboard is fixed
   and GPL-3.0, so it is reference material, not a base.
 
+### Noctalia
+
+- <https://github.com/noctalia-dev/noctalia> - MIT, ~12.8k stars, v5.8.0.
+- Native C++/OpenGL ES shell; v5 is a separate package from the Quickshell-based v4 line and does not
+  migrate v4 settings.
+- Desktop widgets: one tightly sized Bottom-layer surface per widget, per-output `cx/cy`, rotation,
+  scale, grid snap, and a full edit mode (drag, resize, lasso, multi-select). Luau plugin system with
+  official/community sources.
+- Why it matters: the closest shipped product to the requested widget model, and proof that Wayland
+  users accept an explicit "edit widgets" mode. It is still desktop widgets, not a full-screen
+  dashboard with search, shortcuts, todo, and notes.
+
 ### end-4 / dots-hyprland
 
 - <https://github.com/end-4/dots-hyprland> - ~16.9k stars.
 - The most popular Hyprland dotfiles; Quickshell `ii` config with a sidebar/dashboard, launcher,
-  lock, and a large widget collection.
-- Why it matters: the visuals set user expectations. Its layout is authored, not user-managed.
+  lock, and a large widget collection. The tree already contains clock, weather, calendar, **todo**,
+  **notes**, and search widgets, arranged as sidebars/background widgets rather than a grid.
+- Why it matters: the visuals and widget set set user expectations. Its layout is authored, not
+  user-managed.
 
-### DankMaterialShell
+### DankMaterialShell (DMS) / Dux Shell
 
-- <https://github.com/AvengeMedia/DankMaterialShell> - ~9.4k stars.
-- Quickshell + Go, cross-compositor (Hyprland, niri, sway, MangoWC, labwc, MiracleWM).
+- <https://github.com/duxlabs-dev/dux-shell> - MIT, ~9.4k stars, v2.2.1.
+- Quickshell QML + Go daemon, cross-compositor (Hyprland, niri, sway, MangoWC, labwc, MiracleWM).
+- Plugin registry with a lockfile pinning exact git commits; `dms plugins` CLI.
 - Why it matters: the Go/QML split is a good pattern for system services, and it shows the dashboard
   is now table stakes for a shell. Its dashboard is fixed.
+
+### Omarchy
+
+- <https://github.com/basecamp/omarchy> - MIT, ~48.8k stars, v4.6.1.
+- Hyprland distribution whose entire desktop is one long-lived Quickshell process (`omarchy-shell`):
+  bar, panels, overlays, menu, lock, Polkit dialog, and services are plugins.
+- Plugin model: `manifest.json` with `schemaVersion`, `kinds`, `entryPoints`; user plugins in
+  `~/.config/omarchy/plugins/<id>/`; enable state in `shell.json`; CLI validation; capability-scoped
+  QML facades; marketplace at <https://plugins.omarchy.org>.
+- Why it matters: the best existing answer to widget packaging, discovery, and trust. It is
+  distro-coupled and its plugins target bar sections/panels, not a desktop grid.
 
 ### Nisfere
 
@@ -99,7 +125,7 @@ the opportunity.
 ### HyprPanel -> Wayle
 
 - HyprPanel: <https://github.com/Jas-SinghFSU/HyprPanel> - ~2.2k stars, last push 2026-04-23,
-  "soon to be archived", maintenance mode.
+  archived. Its README says it is moving to Wayle.
 - Wayle: <https://github.com/wayle-rs/wayle> - Rust + GTK4, ~1.1k stars.
 - Why it matters: the most popular GTK3/Astal panel is being replaced by a Rust/GTK4 rewrite,
   explicitly because of configurability, installation, dependency, and GJS pain. That is a warning

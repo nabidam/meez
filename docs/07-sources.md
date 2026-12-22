@@ -12,9 +12,10 @@ current guarantees.
 | Hyprland layer rules | <https://wiki.hypr.land/configuring/core/rules/layer-rules/> | `blur`, `ignore_alpha`, `no_anim`, namespace matching |
 | Hyprland Lua utilities | <https://wiki.hypr.land/configuring/core/advanced-configuration/lua-utilities/> | `hl.bind`, `hl.layer_rule`, `hl.on`, `hl.exec_cmd`, `hl.dsp` |
 | Hyprland IPC | <https://wiki.hypr.land/ipc/> | Socket events and commands |
-| wlr-layer-shell protocol | <https://wayland.app/protocols/wlr-layer-shell-unstable-v1> | Layers, anchors, exclusive zone, keyboard interactivity |
+| wlr-layer-shell protocol | <https://wayland.app/protocols/wlr-layer-shell-unstable-v1> | Layers, anchors, exclusive zone, keyboard interactivity; still an unstable wlroots protocol, absent from wayland-protocols staging as of 2026-12-22 |
 | Quickshell | <https://github.com/quickshell-mirror/quickshell> | Runtime, licence, activity |
 | Quickshell docs | <https://quickshell.org/docs/> | `PanelWindow`, `WlrLayershell`, `IpcHandler`, services, IO |
+| Quickshell Hyprland API | <https://quickshell.org/docs/v0.3.2/types/Quickshell/Hyprland/> | `usingLua`, workspaces, toplevels, dispatch |
 | Quickshell 0.3.2 release notes | <https://github.com/quickshell-mirror/quickshell/releases> | Version facts (0.3.2 installed locally) |
 | Qt 6 QML | <https://doc.qt.io/qt-6/qmlapplications.html> | QML, `LayoutMirroring`, animation |
 | Qt `QCalendar` | <https://doc.qt.io/qt-6/qcalendar.html> | Jalali calendar support in Qt (C++ side) |
@@ -40,16 +41,18 @@ current guarantees.
 
 | Project | URL | Licence / note |
 | --- | --- | --- |
-| Noctalia | <https://github.com/noctalia-dev/noctalia-shell> | MIT, ~12.8k stars; desktop widgets, native OpenGL shell |
-| Noctalia docs | <https://docs.noctalia.dev> | Installation, config |
-| Noctalia scope | <https://github.com/noctalia-dev/noctalia-shell/blob/main/SCOPE.md> | In/out of scope, desktop widgets |
+| Noctalia | <https://github.com/noctalia-dev/noctalia> | MIT, ~12.8k stars; v5 native C++/OpenGL ES, desktop widgets, Luau plugins |
+| Noctalia docs | <https://docs.noctalia.dev> | Installation, config, desktop widgets, plugins |
+| Noctalia scope | <https://github.com/noctalia-dev/noctalia/blob/main/SCOPE.md> | In/out of scope, desktop widgets |
 | Caelestia shell | <https://github.com/caelestia-dots/shell> | GPL-3.0, ~13.8k stars |
 | end-4 / dots-hyprland | <https://github.com/end-4/dots-hyprland> | ~16.9k stars |
-| DMS / Dux Shell | <https://github.com/AvengeMedia/DankMaterialShell> | MIT, ~9.4k stars; Quickshell + Go |
-| DMS docs | <https://duxlabs.dev/docs> | Install and IPC |
+| DMS / Dux Shell | <https://github.com/duxlabs-dev/dux-shell> | MIT, ~9.4k stars; Quickshell + Go |
+| DMS docs | <https://duxlabs.dev/docs> | Install, IPC, plugins |
+| Omarchy | <https://github.com/basecamp/omarchy> | MIT, ~48.8k stars; Hyprland distro with a Quickshell plugin shell |
+| Omarchy plugins | <https://plugins.omarchy.org> | Third-party plugin marketplace and trust notice |
 | nothingshell | <https://github.com/Tsunami43/nothingshell> | MIT, ~28 stars; Quickshell + Hyprland 0.57 Lua |
 | Nisfere | <https://github.com/Nisfeight8/Nisfere> | MIT, ~61 stars; Quickshell + Python daemon |
-| HyprPanel | <https://github.com/Jas-SinghFSU/HyprPanel> | Astal/GTK3, maintenance mode, ~2.2k stars |
+| HyprPanel | <https://github.com/Jas-SinghFSU/HyprPanel> | Astal/GTK3, archived, ~2.2k stars |
 | HyprPanel archive notice | <https://github.com/Jas-SinghFSU/HyprPanel/issues/1193> | Move to Wayle |
 | Wayle | <https://github.com/wayle-rs/wayle> | Rust/GTK4, ~1.1k stars |
 | Waylandar | <https://github.com/samjoshuadud/waylandar> | MIT, ~92 stars; Quickshell + Python calendar |

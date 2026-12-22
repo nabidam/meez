@@ -26,11 +26,12 @@ Weights sum to 100. The weighted score is `sum(weight * score) / 5`, so the maxi
 | Option | 1 Native | 2 Grid | 3 Mgmt | 4 Hypr | 5 Breadth | 6 RTL | 7 Theme | 8 Maint | 9 Ext | 10 Res | **Score** |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **HyprBoard (proposed)** | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 3 | 5 | 4 | **96.4** |
-| DMS / Dux Shell | 5 | 2 | 3 | 5 | 5 | 2 | 5 | 4 | 4 | 4 | **75.0** |
-| Noctalia | 5 | 2 | 3 | 4 | 4 | 2 | 5 | 5 | 3 | 5 | **71.6** |
-| end-4 / dots-hyprland | 5 | 1 | 3 | 5 | 5 | 3 | 5 | 3 | 3 | 4 | **70.0** |
+| Noctalia v5 | 5 | 3 | 3 | 4 | 4 | 2 | 5 | 5 | 5 | 5 | **78.0** |
+| Omarchy | 5 | 1 | 4 | 5 | 5 | 2 | 5 | 5 | 5 | 5 | **76.8** |
+| DMS / Dux Shell | 5 | 2 | 3 | 5 | 5 | 2 | 5 | 4 | 5 | 4 | **76.2** |
 | Home Assistant Lovelace | 0 | 5 | 4 | 0 | 5 | 4 | 5 | 5 | 5 | 2 | **66.6** |
-| Caelestia | 5 | 1 | 2 | 5 | 4 | 2 | 5 | 4 | 3 | 4 | **65.4** |
+| end-4 / dots-hyprland | 5 | 1 | 2 | 5 | 5 | 3 | 5 | 3 | 2 | 4 | **66.4** |
+| Caelestia | 5 | 1 | 2 | 5 | 4 | 2 | 5 | 4 | 2 | 4 | **64.2** |
 | Homarr | 0 | 5 | 4 | 0 | 5 | 3 | 4 | 5 | 4 | 2 | **62.6** |
 | Fabric | 3 | 4 | 3 | 2 | 2 | 3 | 3 | 3 | 4 | 3 | **60.8** |
 | nothingshell | 5 | 1 | 2 | 5 | 3 | 1 | 4 | 3 | 3 | 4 | **59.2** |
@@ -46,42 +47,62 @@ score is its current state. A criterion score of 0 means "cannot do this at all"
 
 ## Why the leaders are not answers
 
-### DMS / Dux Shell - 75
+### Noctalia v5 - 78.0
 
-The strongest *existing* option, and it is already installed on this machine (`dux-shell 2.2.1`,
-Quickshell 0.3.2 fork + Go backend). It has a dashboard, a launcher, a control centre, notifications,
-system stats, theming, multi-monitor support, and an IPC surface (`dms ipc call ...`, targets
-including `dash` and `desktopWidget`).
+The closest *shipped* product to the requested widget model, and the highest existing score. Native
+C++/OpenGL ES, MIT, active, v5.8.0. Each desktop widget is a tightly sized Bottom-layer surface with
+per-output position, scale, rotation, grid snap, and a real edit mode (drag, resize, rotate, lasso,
+multi-select). It also has a Luau plugin system with official and community sources.
 
-It still loses 25 points on the brief:
+It still loses 22 points on the brief:
 
-- **Grid 2/5.** It has a curated dashboard and some desktop-widget placement, but not a user-composed
-  dashboard with drag/resize/snap and per-breakpoint layouts.
-- **Management 3/5.** No dashboard widget gallery with per-widget settings and profiles.
-- **RTL 2/5.** No evidence of a first-class Persian/Jalali experience. Qt can shape Persian, but the
-  product does not ship the locale work.
-- **Extensibility 4/5.** Plugin registry exists but is young; coupling to DMS's churn is real (it
-  renamed from DankMaterialShell to Dux in this cycle).
+- **Grid 3/5.** Excellent freeform placement and edit mode, but these are desktop widgets, not a
+  toggled full-screen dashboard with a 12-column grid and per-breakpoint layouts.
+- **Management 3/5.** Edit mode and plugins are strong, but there is no dashboard widget gallery with
+  schema-generated settings and named profiles.
+- **Breadth 4/5.** No search, app-shortcut, todo, or notes *dashboard*; the widget set is fixed unless
+  you write Luau.
+- **RTL 2/5.** Calendar follows the system locale; no Persian-first UI, Jalali, or RTL layout work.
+- **Extensibility 5/5**, but v5 dropped Quickshell and is not a practical codebase to fork.
+
+Verdict: the best existing *widget UX*, not a dashboard product.
+
+### Omarchy - 76.8
+
+The strongest **plugin-platform** precedent: ~48.8k stars, MIT, one Quickshell process where the bar,
+panels, overlays, menu, lock, Polkit dialog, and services are all plugins. Its manifest
+(`schemaVersion`, `kinds`, `entryPoints`), capability-scoped facades, validation CLI, enabled-state
+JSON, and marketplace are exactly the governance model a widget ecosystem needs.
+
+- **Grid 1/5.** Plugins target bar sections, panels, and overlays, not a user-composed dashboard grid.
+- **Management 4/5.** Plugin enable/disable/validate is real, but there is no widget gallery tied to a
+  dashboard canvas.
+- **Hyprland 5/5**, **breadth 5/5**, **maintenance 5/5**, **extensibility 5/5**.
+- **RTL 2/5.** No Persian-first work.
+
+Verdict: copy the plugin contract, not the distro.
+
+### DMS / Dux Shell - 76.2
+
+Already installed on this machine (`dux-shell 2.2.1`, Quickshell fork + Go backend). It has a
+dashboard, Spotlight launcher, control centre, notifications, system stats, theming, multi-monitor
+support, an IPC surface (`dms ipc call ...`), and a plugin registry with a lockfile.
+
+- **Grid 2/5.** Curated dashboard plus some desktop-widget placement, but no user-composed dashboard
+  with drag/resize/snap and per-breakpoint layouts.
+- **Management 3/5.** Plugin registry is strong; no dashboard widget gallery with per-widget settings
+  and profiles.
+- **RTL 2/5.** No first-class Persian/Jalali experience.
+- **Maintenance 4/5.** Renamed from DankMaterialShell to Dux in this cycle; real churn.
 
 It is the right *host* if the user wants a dashboard inside an existing shell, and the wrong *base*
 if the goal is a standalone product with its own identity.
 
-### Noctalia - 71.6
+### end-4 - 66.4
 
-Best-in-class native shell with a real desktop-widget model: typed widgets, per-output placement,
-scale, rotation, grid snapping. MIT. Active.
-
-- **Grid 2/5.** Placement is freeform on the desktop, but this is not a dashboard surface with a
-  12-column grid, collision handling, and edit mode.
-- **Management 3/5.** Config-file widget entries, not a gallery and schema-driven settings UI.
-- **Breadth 4/5.** Excellent shell breadth, but the dashboard-specific widgets (todo, notes, app
-  shortcuts) are missing.
-- **RTL 2/5.** No Persian-first calendar/locale work found.
-
-### end-4 - 70
-
-The most popular Hyprland desktop, Quickshell-based, visually strong, broad widget set. But the
-dashboard is authored, not user-composed, and it is a full desktop, not a dashboard product.
+The most popular Hyprland desktop, Quickshell-based, visually strong, and already contains clock,
+weather, calendar, todo, notes, and search widgets. But they are arranged as sidebars and background
+widgets; the layout is authored, not user-composed, and there is no plugin API.
 
 ### Lovelace / Homarr - 66.6 / 62.6
 
@@ -119,8 +140,8 @@ Would a different weighting change the decision?
   improves. Decision unchanged.
 - **Weight maintenance higher (20%)**: Noctalia and DMS gain a few points, HyprBoard loses on
   maturity. Still no existing option exceeds ~78, and none gains a grid.
-- **Weight native surface higher (30%)**: every web option collapses; DMS/Noctalia/end-4 lead but
-  remain fixed-layout. Decision unchanged.
+- **Weight native surface higher (30%)**: every web option collapses; Noctalia/Omarchy/DMS lead but
+  remain fixed-layout or desktop-only. Decision unchanged.
 - **Weight RTL higher (20%)**: only HyprBoard and Waylandar remain strong; Waylandar is calendar-only.
   Decision unchanged.
 
