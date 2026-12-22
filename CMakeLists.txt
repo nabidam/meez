@@ -33,6 +33,8 @@ add_library(meez_core STATIC
     src/services/ShortcutModel.h
     src/services/TodoModel.cpp
     src/services/TodoModel.h
+    src/services/UsageLog.cpp
+    src/services/UsageLog.h
 )
 
 target_include_directories(meez_core PUBLIC src)

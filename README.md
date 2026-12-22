@@ -50,6 +50,21 @@ Out:
 - CalDAV write, accounts, sync, mobile.
 - Search box: it loses to rofi/fuzzel.
 
+## Build and run
+
+Requires Qt 6.8+ development packages, CMake 3.21+ and a C++20 compiler.
+
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build
+ctest --test-dir build --output-on-failure
+
+./build/meez setup --print   # paste the block into the Hyprland config
+./build/meez                 # start or show the board
+```
+
+Current state and known gaps: [M1 notes](docs/10-m1-notes.md).
+
 ## Documents
 
 | Document | Contents |

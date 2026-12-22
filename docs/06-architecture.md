@@ -599,6 +599,9 @@ heavy widgets, avoid `ShaderEffect` on every card, measure with `ps_mem` and Qt 
 ## 12. Security
 
 - No telemetry, no accounts, no cloud sync in v1.
+- The only local log is `~/.local/state/meez/usage.jsonl` (ADR-011 dogfood gate): timestamps, the
+  event name and the `.desktop` id of a launched app. No window titles, no arguments. `meez usage`
+  is its only reader.
 - Secrets, if any, live in `~/.config/meez/secrets.json`, mode `0600`, never logged.
 - Launching apps uses parsed `.desktop` `Exec` values, expanded and quoted field by field. Never
   build a shell string from the file name, the app title or board data.

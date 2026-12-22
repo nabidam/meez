@@ -35,7 +35,8 @@ rather than editing the rule silently.
 | Shortcuts | `.desktop` scan, `NoDisplay`/`Hidden` filtered, theme icons via a `QQuickImageProvider`, letter fallback |
 | Todo | Markdown file in `~/.local/share/meez/todo.md`; only `- [ ]` / `- [x]` lines are shown, other lines are preserved |
 | Launch | ADR-010 flow: explicit `emptyn silent` workspace at launch, observe clients, focus the new window or the app's existing window, 5 s timeout with a toast |
-| CLI | `meez`, `meez show`, `meez setup --print`, `meez --self-test`, `--version`; `meez doctor` is a stub until M4 |
+| CLI | `meez`, `meez show`, `meez setup --print`, `meez usage`, `meez --self-test`, `--version`; `meez doctor` is a stub until M4 |
+| Dogfood log | `~/.local/state/meez/usage.jsonl`: focus/unfocus and shortcut launches, summarized by `meez usage` |
 | Single instance | `QLocalServer` channel (see the deviation below) |
 
 Deliberate deviations and their reasons:
@@ -62,6 +63,7 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ctest --test-dir build --output-on-failure
 
+./build/meez usage            # last 14 days: focused minutes, launches
 ./build/meez --self-test      # config, model counts, Hyprland availability
 ./build/meez setup --print    # paste the block into the Hyprland config
 ./build/meez                  # start or show the board
@@ -89,11 +91,33 @@ in `--self-test`; shortcut launches degrade to `QProcess::startDetached` with no
 - `tst_shortcuts` — `.desktop` filtering, duplicate ids, class fallback, icon validation, sorting,
   field-code stripping including `%%`.
 
+`tst_usage` covers the dogfood log: one JSON object per line, focus/unfocus pairing, no duplicate
+events, and a trailing focus that is not counted as measured time.
+
 Not covered yet:
 
 - Anything that needs a live compositor: window placement, launch-elsewhere, bind conflicts.
 - A GUI screenshot assertion. M1 was checked by rendering the real QML offscreen at 1920×1080 and
   inspecting the frame by hand; that harness is not committed yet.
+
+## Dogfood log
+
+ADR-011 asks for a visibility log and a launch count. M1 writes both to
+`~/.local/state/meez/usage.jsonl`, one JSON object per line:
+
+```json
+{"at":"2026-12-22T18:00:00Z","event":"focus"}
+{"at":"2026-12-22T18:12:30Z","event":"unfocus"}
+{"at":"2026-12-22T18:13:00Z","event":"launch","detail":"firefox.desktop"}
+```
+
+**Focus, not visibility, is the proxy.** A window on an inactive Hyprland workspace can stay mapped,
+so `QWindow::visible` would count time the board is not on screen. `activeChanged` follows the
+workspace switch. A focus with no matching unfocus is not counted, so a hard kill loses at most the
+current stretch.
+
+The file holds timestamps, the event name and the `.desktop` id of a launched app. No window titles,
+no arguments, no other process data, and nothing leaves the machine. `meez usage` is the only reader.
 
 ## Known gaps before the dogfood gate
 

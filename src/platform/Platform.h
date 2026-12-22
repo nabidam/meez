@@ -23,6 +23,7 @@ public:
     static QString cleanExec(const QString &exec);
 
 signals:
+    void launched(const QString &desktopId);
     void launchFailed(const QString &desktopId, const QString &reason);
 
 private:

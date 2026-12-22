@@ -100,8 +100,11 @@ void Platform::openApp(const QString &desktopId)
     if (!m_hyprland) {
         // Degraded: no workspace placement. Still better than a dead tile.
         const QStringList parts = QProcess::splitCommand(exec);
-        if (parts.isEmpty() || !QProcess::startDetached(parts.constFirst(), parts.mid(1)))
+        if (parts.isEmpty() || !QProcess::startDetached(parts.constFirst(), parts.mid(1))) {
             emit launchFailed(desktopId, tr("Could not start the application."));
+            return;
+        }
+        emit launched(desktopId);
         return;
     }
 
@@ -117,6 +120,7 @@ void Platform::openApp(const QString &desktopId)
         emit launchFailed(desktopId, tr("Hyprland rejected the launch."));
         return;
     }
+    emit launched(desktopId);
 
     QString idBase = desktopId;
     if (idBase.endsWith(QLatin1String(".desktop")))

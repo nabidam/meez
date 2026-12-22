@@ -8,6 +8,7 @@
 #include "services/IconProvider.h"
 #include "services/ShortcutModel.h"
 #include "services/TodoModel.h"
+#include "services/UsageLog.h"
 
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -32,6 +33,7 @@ int usage(bool ok = false)
                  "  meez                 start or show the board\n"
                  "  meez show            show a running board\n"
                  "  meez setup --print   print the Hyprland snippet (does not edit config)\n"
+                 "  meez usage           dogfood log: focused time and launches, last 14 days\n"
                  "  meez --self-test     load config and models, print counts, exit\n"
                  "  meez --version\n");
     return ok ? 0 : 2;
@@ -40,7 +42,7 @@ int usage(bool ok = false)
 bool isSubcommand(const QString &value)
 {
     return value == QLatin1String("show") || value == QLatin1String("setup")
-           || value == QLatin1String("doctor");
+           || value == QLatin1String("usage") || value == QLatin1String("doctor");
 }
 
 } // namespace
@@ -93,6 +95,14 @@ int main(int argc, char *argv[])
         return 0;
     }
 
+    if (command == QLatin1String("usage")) {
+        QCoreApplication cli(argc, argv);
+        QCoreApplication::setApplicationName(QStringLiteral("meez"));
+        const QByteArray summary = UsageLog::report().toUtf8();
+        std::fwrite(summary.constData(), 1, summary.size(), stdout);
+        return 0;
+    }
+
     if (command == QLatin1String("doctor")) {
         std::fprintf(stderr, "meez doctor lands in M4; setup --print is available now.\n");
         return 2;
@@ -125,6 +135,7 @@ int main(int argc, char *argv[])
     TodoModel todo(config.todoPath());
     GridGeometry grid;
     Platform platform(&shortcuts);
+    UsageLog usage;
 
     if (args.contains(QStringLiteral("--self-test"))) {
         std::fprintf(stderr,
@@ -172,6 +183,16 @@ int main(int argc, char *argv[])
 
     // Title before show: the Hyprland rule matches it at map time (Spike A).
     window->setTitle(QStringLiteral("Meez"));
+
+    // ADR-011 instrumentation: focused time and shortcut launches, local only.
+    // Focus, not QWindow::visible: a window on an inactive Hyprland workspace can
+    // stay mapped, so visibility would overcount.
+    QObject::connect(window, &QWindow::activeChanged, &usage,
+                     [window, &usage] { usage.setActive(window->isActive()); });
+    QObject::connect(&platform, &Platform::launched, &usage, &UsageLog::recordLaunch);
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &usage,
+                     [&usage] { usage.setActive(false); });
+    usage.setActive(window->isActive());
 
     QObject::connect(&instance, &SingleInstance::showRequested, window, [window] {
         window->showFullScreen();
