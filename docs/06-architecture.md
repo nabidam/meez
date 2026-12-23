@@ -734,7 +734,7 @@ installed by the distro and listed by `doctor`. No widget index is hosted in v1.
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | **implemented, see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011, soft gate, in progress alongside M2/M3) | 2 weeks |
 | M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | **done, see [M2 notes](11-m2-notes.md)**; live settings walkthrough passes |
-| M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | **done, see [M3 notes](14-m3-notes.md)**; `ctest` (15 binaries) and the offscreen kernel KJ1–KJ8 are green; the live walkthrough passes apart from a live re-drag, which the kernel drag covers |
+| M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | **done, see [M3 notes](14-m3-notes.md)**; `ctest` (15 binaries) and the offscreen kernel KJ1–KJ8 are green; the live walkthrough passes apart from a card re-drag and an event-day selection, both covered by the kernel and `tst_calendar` |
 | M4 | `doctor`, weather, hardened command widget, packaging, accessibility pass | 1-2 weeks |
 | **v1.1** | Tier 2 QML widgets: manifest, loader, `WidgetHost` v0, concrete permissions, local install + consent, built-in migration, placeholders, safe mode. Starts only after v1.0 ships, ADR-011 passes, and 30 days of post-v1.0 use follow | 5-8 weeks, planning number |
 | **v1.2** | Tier 1 declarative widgets, static index with optional signatures, custom settings UI, per-package translations, authenticated HTTP + keyring secrets, opt-in `runCommand`, contract harness | 6-10 weeks, not scheduled |

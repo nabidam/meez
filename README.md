@@ -16,8 +16,9 @@ screen.
 > forms and restart persistence. M3 is done: one Markdown note per Notes card, a read-only `.ics`
 > calendar with a Gregorian/Jalali month card and a 1–14 day agenda, and a complete Persian UI with
 > Persian digits, Jalali dates and RTL. `ctest` (15 binaries) and the offscreen kernel journey KJ1–KJ8
-> are green, and the live Hyprland walkthrough ran on 2026-12-23: every M3 check passed live except a
-> re-drag of a card, which `tst_kernel`'s Persian drag covers — see the [M3 notes](docs/14-m3-notes.md).
+> are green, and the live Hyprland walkthrough ran on 2026-12-23: all M3 checks passed live except a
+> card re-drag and selecting a single event's day in the month card, both pinned by `tst_kernel` and
+> `tst_calendar` — see the [M3 notes](docs/14-m3-notes.md).
 > The 14-day dogfood gate runs as a soft gate (ADR-011).
 > The v1.1 widget platform was reviewed on 2026-12-23: Tier 2 QML widgets first, local install only,
 > concrete permissions, no sandbox claim; Tier 1 and the index are v1.2 (ADR-013). Read the
