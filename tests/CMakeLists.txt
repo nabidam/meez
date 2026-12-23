@@ -49,8 +49,12 @@ add_executable(tst_snippet tst_snippet.cpp)
 target_link_libraries(tst_snippet PRIVATE meez_core Qt6::Test)
 add_test(NAME snippet COMMAND tst_snippet)
 
+# The calendar corpus is committed source: the tests read the .ics files where
+# they live, so a fixture change is reviewable in the diff.
 add_executable(tst_calendar tst_calendar.cpp)
 target_link_libraries(tst_calendar PRIVATE meez_core Qt6::Test)
+target_compile_definitions(tst_calendar PRIVATE
+    MEEZ_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/calendar")
 add_test(NAME calendar COMMAND tst_calendar)
 
 # The offscreen kernel journey loads the real qrc QML, so it needs the Quick

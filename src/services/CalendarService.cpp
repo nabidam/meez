@@ -123,9 +123,15 @@ void CalendarService::rebuildWatches()
         const QFileInfo info(path);
         if (info.isDir()) {
             m_watcher->addPath(path);
-        } else if (info.isFile()) {
-            m_watcher->addPath(path);
-            m_watcher->addPath(info.absolutePath());
+        } else {
+            if (info.isFile())
+                m_watcher->addPath(path);
+            // A configured file is watched through its directory as well, so a
+            // deleted file (or one that does not exist yet) is noticed when it
+            // comes back, not only when it was there at construction.
+            const QFileInfo parent(info.absolutePath());
+            if (parent.isDir())
+                m_watcher->addPath(parent.absoluteFilePath());
         }
     }
 }
