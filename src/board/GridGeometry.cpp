@@ -81,11 +81,31 @@ QRectF GridGeometry::rect(int col, int row, int colSpan, int rowSpan) const
     colSpan = std::clamp(colSpan, 1, m_columns - col);
     rowSpan = std::clamp(rowSpan, 1, m_rows - row);
 
-    if (m_mirrored)
-        col = m_columns - col - colSpan;
+    // The mirror lives in visualColumn(); clamping above already keeps `col` inside
+    // [0, columns - colSpan], so the call cannot move a validated cell.
+    const int visual = visualColumn(col, colSpan);
 
-    return QRectF(m_margin + col * (cellWidth + m_gap),
+    return QRectF(m_margin + visual * (cellWidth + m_gap),
                   m_margin + row * (cellHeight + m_gap),
                   colSpan * cellWidth + (colSpan - 1) * m_gap,
                   rowSpan * cellHeight + (rowSpan - 1) * m_gap);
+}
+
+int GridGeometry::visualColumn(int logical, int span) const
+{
+    span = std::clamp(span, 1, m_columns);
+    logical = std::clamp(logical, 0, m_columns - span);
+    return m_mirrored ? m_columns - logical - span : logical;
+}
+
+int GridGeometry::logicalColumn(int visual, int span) const
+{
+    // Mirroring a span of `span` is its own inverse: the same clamped formula maps
+    // both ways, which is why the pair round trips exactly.
+    return visualColumn(visual, span);
+}
+
+int GridGeometry::logicalStep(int visualStep) const
+{
+    return m_mirrored ? -visualStep : visualStep;
 }

@@ -24,6 +24,13 @@ FocusScope {
 
     focus: true
 
+    // One mirror, here: the form is loaded above the (never mirrored) board root,
+    // so its labels, the inline-start switch and the button row flip once (R5).
+    // Their explicit Text.AlignLeft is the inline start: Qt flips an explicit
+    // alignment inside a mirrored item.
+    LayoutMirroring.enabled: locale.rtl
+    LayoutMirroring.childrenInherit: true
+
     onIndexChanged: reload()
     Component.onCompleted: {
         reload()
@@ -142,6 +149,7 @@ FocusScope {
                 color: theme.text
                 font.pixelSize: 17
                 font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignLeft
                 Accessible.name: text
             }
 
@@ -151,6 +159,7 @@ FocusScope {
                 color: theme.muted
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
             }
 
             Flickable {
@@ -196,6 +205,7 @@ FocusScope {
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
+                                horizontalAlignment: Text.AlignLeft
                             }
 
                             Loader {
@@ -223,6 +233,7 @@ FocusScope {
                                 color: theme.muted
                                 font.pixelSize: 11
                                 wrapMode: Text.WordWrap
+                                horizontalAlignment: Text.AlignLeft
                             }
 
                             Text {
@@ -237,6 +248,7 @@ FocusScope {
                                 color: theme.danger
                                 font.pixelSize: 11
                                 wrapMode: Text.WordWrap
+                                horizontalAlignment: Text.AlignLeft
                             }
                         }
                     }
@@ -250,6 +262,7 @@ FocusScope {
                 color: theme.danger
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
             }
 
             Item {

@@ -31,6 +31,8 @@ FocusScope {
     signal closed()
 
     focus: true
+    // Explicit Text.AlignLeft on the prose below is the inline start: Qt flips an
+    // explicit alignment inside a mirrored item, so it reads from the right in fa.
     LayoutMirroring.enabled: locale.rtl
     LayoutMirroring.childrenInherit: true
 
@@ -181,6 +183,7 @@ FocusScope {
                     font.pixelSize: 17
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignLeft
                 }
 
                 Text {
@@ -200,6 +203,7 @@ FocusScope {
                 color: theme.muted
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
             }
 
             // External-change notice: muted and non-interactive, so it adds no
@@ -212,6 +216,7 @@ FocusScope {
                 color: theme.muted
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
             }
 
             ScrollView {
@@ -258,6 +263,7 @@ FocusScope {
                 color: theme.danger
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
             }
 
             Item {

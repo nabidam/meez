@@ -18,6 +18,13 @@ Item {
     readonly property bool showsGregorian: calendar !== "jalali"
     readonly property bool showsJalali: calendar !== "gregorian"
 
+    // Contents mirror once, here: the board root never mirrors, and the clock's
+    // three lines should start on the right in fa (R5, DESIGN "Direction").
+    // Their explicit Text.AlignLeft is the inline start: Qt flips an explicit
+    // alignment inside a mirrored item.
+    LayoutMirroring.enabled: locale.rtl
+    LayoutMirroring.childrenInherit: true
+
     Column {
         anchors.fill: parent
         anchors.margins: Math.round(Math.min(root.width, root.height) * 0.055) + 10
@@ -34,6 +41,7 @@ Item {
             font.letterSpacing: -1
             elide: Text.ElideRight
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
         }
 
         Text {
@@ -46,6 +54,7 @@ Item {
             font.pixelSize: Math.max(12, Math.min(root.height * 0.1, root.width * 0.042))
             elide: Text.ElideRight
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
         }
 
         Text {
@@ -59,6 +68,7 @@ Item {
             font.pixelSize: Math.max(11, Math.min(root.height * 0.085, root.width * 0.036))
             elide: Text.ElideRight
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
         }
     }
 }

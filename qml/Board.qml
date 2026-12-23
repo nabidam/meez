@@ -80,15 +80,14 @@ Item {
         return (grid.height - 2 * grid.margin - (grid.rows - 1) * grid.gap) / grid.rows
     }
 
-    // Visual x to logical column, honouring the RTL mirror. `span` keeps a card
-    // from being pushed past the mirrored edge.
+    // Visual x to logical column. The mirror arithmetic itself lives in
+    // GridGeometry::logicalColumn(), so a drag can never flip a column twice;
+    // `span` keeps a card from being pushed past the mirrored edge.
     function columnAt(x, span) {
         const step = cellWidth() + grid.gap
         if (step <= 0)
             return 0
-        let visual = Math.round((x - grid.margin) / step)
-        visual = Math.max(0, Math.min(grid.columns - span, visual))
-        return grid.mirrored ? grid.columns - visual - span : visual
+        return grid.logicalColumn(Math.round((x - grid.margin) / step), span)
     }
 
     function rowAt(y) {
@@ -178,8 +177,11 @@ Item {
         let dCol = 0
         let dRow = 0
         switch (event.key) {
-        case Qt.Key_Left: dCol = -1; break
-        case Qt.Key_Right: dCol = 1; break
+        // Left and Right are visual steps: GridGeometry turns one into the logical
+        // delta the model needs, so a mirrored board moves the card the way the
+        // arrow points (R5, KJ7).
+        case Qt.Key_Left: dCol = grid.logicalStep(-1); break
+        case Qt.Key_Right: dCol = grid.logicalStep(1); break
         case Qt.Key_Up: dRow = -1; break
         case Qt.Key_Down: dRow = 1; break
         default:
@@ -231,9 +233,14 @@ Item {
                 return grid.rect(col, row, colSpan, rowSpan)
             }
             readonly property bool isSelected: root.editing && root.selectedIndex === index
-
+            // Board chrome is not inside a mirrored item: the board root is never
+            // mirrored, so the delegate decides its own inline end (right in LTR,
+            // left in RTL) from the locale instead of relying on anchors to flip
+            // (DESIGN "Direction").
+            readonly property bool inlineEndRight: !locale.rtl
             property real moveGhostX: 0
             property real moveGhostY: 0
+            property real sizeGhostX: 0
             property real sizeGhostWidth: 0
             property real sizeGhostHeight: 0
             x: cell.x
@@ -363,11 +370,16 @@ Item {
                 Rectangle {
                     id: resizeHandle
 
+                    objectName: "resizeHandle"
                     width: 22
                     height: 22
                     radius: 11
-                    anchors.right: parent.right
+                    // Inline end: bottom-right in LTR, bottom-left in RTL. The
+                    // anchors are set explicitly because the board root never
+                    // mirrors, so nothing would flip them for us (R5).
                     anchors.bottom: parent.bottom
+                    anchors.left: card.inlineEndRight ? undefined : parent.left
+                    anchors.right: card.inlineEndRight ? parent.right : undefined
                     anchors.margins: 8
                     color: theme.accent
                     border.width: 2
@@ -383,6 +395,7 @@ Item {
                         onActiveChanged: {
                             if (active) {
                                 root.selectCard(card.index)
+                                card.sizeGhostX = card.x
                                 card.sizeGhostWidth = card.width
                                 card.sizeGhostHeight = card.height
                                 resizeGhost.visible = true
@@ -407,9 +420,22 @@ Item {
                                 const stepY = root.cellHeight() + grid.gap
                                 const minWidth = Math.max(stepX, 48)
                                 const minHeight = Math.max(stepY, 48)
+                                // The ghost follows the pointer: with the handle
+                                // on the left the card grows to the left and its
+                                // far (right) edge stays put. Both directions stop
+                                // at the grid edge, so a ghost never leaves the
+                                // board.
+                                const widthDelta = card.inlineEndRight ? translation.x
+                                                                       : -translation.x
+                                const maxWidth = card.inlineEndRight
+                                                 ? root.width - grid.margin - card.x
+                                                 : card.x + card.width - grid.margin
                                 card.sizeGhostWidth = Math.max(minWidth,
-                                                               Math.min(root.width - card.x,
-                                                                        card.width + translation.x))
+                                                               Math.min(maxWidth,
+                                                                        card.width + widthDelta))
+                                card.sizeGhostX = card.inlineEndRight
+                                                  ? card.x
+                                                  : card.x + card.width - card.sizeGhostWidth
                                 card.sizeGhostHeight = Math.max(minHeight,
                                                                 Math.min(root.height - card.y,
                                                                          card.height + translation.y))
@@ -419,13 +445,17 @@ Item {
                 }
 
                 // Remove badge. Deliberately above the drag surface so a click
-                // removes instead of starting a drag.
+                // removes instead of starting a drag. Inline start: top-left in
+                // LTR, top-right in RTL.
                 Rectangle {
+                    id: removeBadge
+
                     width: 26
                     height: 26
                     radius: 13
                     anchors.top: parent.top
-                    anchors.left: parent.left
+                    anchors.left: card.inlineEndRight ? parent.left : undefined
+                    anchors.right: card.inlineEndRight ? undefined : parent.right
                     anchors.margins: 8
                     color: theme.cardAlt
                     border.width: 1
@@ -450,16 +480,20 @@ Item {
                 }
 
                 // Settings badge: the same form Enter opens for the selected
-                // card. Beside the remove badge, not in the top-right corner,
-                // which the floating toolbar covers on the top-left card.
+                // card. Beside the remove badge on the inline-start side, not in
+                // the far corner, which the floating toolbar covers on the
+                // top-left card.
                 Rectangle {
+                    id: settingsBadge
+
                     width: 26
                     height: 26
                     radius: 13
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.topMargin: 8
-                    anchors.leftMargin: 40
+                    anchors.top: removeBadge.top
+                    anchors.left: card.inlineEndRight ? removeBadge.right : undefined
+                    anchors.right: card.inlineEndRight ? undefined : removeBadge.left
+                    anchors.leftMargin: card.inlineEndRight ? 6 : 0
+                    anchors.rightMargin: card.inlineEndRight ? 0 : 6
                     color: card.isSelected ? theme.accent : theme.cardAlt
                     border.width: 1
                     border.color: card.isSelected ? theme.accent : theme.line
@@ -550,7 +584,7 @@ Item {
                 parent: root
                 visible: false
                 z: 150
-                x: card.x
+                x: card.sizeGhostX
                 y: card.y
                 width: card.sizeGhostWidth
                 height: card.sizeGhostHeight
@@ -601,9 +635,17 @@ Item {
         visible: root.editing && !root.noteEditorOpen
         z: 300
 
+        // The toolbar row mirrors once, here: the board root itself never does
+        // (R5). Its buttons stay tab stops and Esc is unchanged. An explicitly
+        // set Text.AlignLeft below is the inline start: Qt flips an explicit
+        // alignment inside a mirrored item, so labels read from the right in fa.
+        LayoutMirroring.enabled: locale.rtl
+        LayoutMirroring.childrenInherit: true
+
         Row {
             id: toolbarRow
 
+            objectName: "toolbarRow"
             anchors.centerIn: parent
             spacing: 18
 
@@ -651,6 +693,13 @@ Item {
         visible: root.editing && root.pickerOpen && !root.noteEditorOpen
         z: 400
 
+        // One mirror for the picker: its rows, their start-aligned labels and the
+        // helper sentence all follow the locale from here (DESIGN "Direction").
+        // Text.AlignLeft is the inline start here; Qt flips an explicit alignment
+        // inside a mirrored item.
+        LayoutMirroring.enabled: locale.rtl
+        LayoutMirroring.childrenInherit: true
+
         Column {
             id: pickerColumn
 
@@ -660,10 +709,12 @@ Item {
             spacing: 10
 
             Text {
+                width: parent.width
                 text: qsTr("Add a widget")
                 color: theme.text
                 font.pixelSize: 16
                 font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignLeft
             }
 
             Repeater {
@@ -709,6 +760,7 @@ Item {
                 color: theme.muted
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
             }
         }
     }

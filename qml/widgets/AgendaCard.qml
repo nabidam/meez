@@ -77,6 +77,8 @@ Item {
         return count
     }
 
+    // The explicit Text.AlignLeft on the prose below is the inline start: Qt flips
+    // an explicit alignment inside a mirrored item.
     LayoutMirroring.enabled: locale.rtl
     LayoutMirroring.childrenInherit: true
 
@@ -103,6 +105,7 @@ Item {
                 font.pixelSize: 16
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
+                horizontalAlignment: Text.AlignLeft
             }
 
             Text {
@@ -127,6 +130,7 @@ Item {
             color: theme.danger
             font.pixelSize: 12
             wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignLeft
         }
 
         // Empty states: no calendar events at all, versus nothing in this window.
@@ -142,6 +146,7 @@ Item {
             color: theme.muted
             font.pixelSize: 14
             wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignLeft
         }
 
         // Read-only rows: no selection, no tab stop. Hover is the only way into
@@ -240,6 +245,7 @@ Item {
                     color: theme.text
                     font.pixelSize: 14
                     elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignLeft
                 }
             }
         }

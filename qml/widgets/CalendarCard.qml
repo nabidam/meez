@@ -191,6 +191,8 @@ Item {
 
     Accessible.role: Accessible.Grouping
     Accessible.name: root.monthLabel
+    // The explicit Text.AlignLeft on the prose below is the inline start: Qt flips
+    // an explicit alignment inside a mirrored item.
     LayoutMirroring.enabled: locale.rtl
     LayoutMirroring.childrenInherit: true
 
@@ -223,11 +225,13 @@ Item {
                 font.pixelSize: 16
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
+                horizontalAlignment: Text.AlignLeft
             }
 
             Row {
                 id: headerRow
 
+                objectName: "calendarNavRow"
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
@@ -267,6 +271,7 @@ Item {
             color: theme.danger
             font.pixelSize: 12
             elide: Text.ElideRight
+            horizontalAlignment: Text.AlignLeft
         }
 
         // Empty states: no calendar at all, no events at all, or none this month.
@@ -280,6 +285,7 @@ Item {
             color: theme.muted
             font.pixelSize: 12
             elide: Text.ElideRight
+            horizontalAlignment: Text.AlignLeft
         }
 
         // Weekday row: seven labels taken from the grid's own first week.
@@ -452,6 +458,7 @@ Item {
                 color: theme.muted
                 font.pixelSize: 12
                 elide: Text.ElideRight
+                horizontalAlignment: Text.AlignLeft
             }
 
             Repeater {
@@ -486,6 +493,7 @@ Item {
                         color: theme.text
                         font.pixelSize: 14
                         elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignLeft
                     }
                 }
             }
@@ -498,6 +506,7 @@ Item {
                 color: theme.muted
                 font.pixelSize: 12
                 elide: Text.ElideRight
+                horizontalAlignment: Text.AlignLeft
             }
         }
     }

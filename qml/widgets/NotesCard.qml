@@ -32,6 +32,8 @@ Item {
 
     Accessible.role: Accessible.Grouping
     Accessible.name: root.heading
+    // The explicit Text.AlignLeft on the prose below is the inline start: Qt flips
+    // an explicit alignment inside a mirrored item.
     LayoutMirroring.enabled: locale.rtl
     LayoutMirroring.childrenInherit: true
 
@@ -94,6 +96,7 @@ Item {
                 font.pixelSize: 16
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
+                horizontalAlignment: Text.AlignLeft
             }
 
             CardButton {
@@ -124,6 +127,7 @@ Item {
                 color: theme.danger
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
             }
 
             CardButton {
@@ -158,6 +162,7 @@ Item {
                     color: theme.muted
                     font.pixelSize: 14
                     wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignLeft
                 }
 
                 CardButton {
@@ -200,6 +205,7 @@ Item {
                         linkColor: theme.accent
                         font.pixelSize: 14
                         wrapMode: Text.Wrap
+                        horizontalAlignment: Text.AlignLeft
                         onLinkActivated: (link) => Qt.openUrlExternally(link)
                     }
                 }

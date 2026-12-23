@@ -22,6 +22,8 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlEngine>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QRegularExpression>
 #include <QQuickWindow>
@@ -62,6 +64,9 @@ private slots:
     void calendarSelectedDayShowsThreeTitles();
     void calendarCardLeavesCalendarFilesUntouched();
     void persianMirrorsAndRendersJalali();
+    void persianMirrorsContentsOnce();
+    void englishContentsSitAtTheInlineStart();
+    void persianDragResizeAndArrowsFollowTheVisualDirection();
     void cleanup();
 
 private:
@@ -96,6 +101,9 @@ private:
 
         QQmlApplicationEngine engine;
         QQuickWindow *window = nullptr;
+        // Every QML warning the engine reports. A unit that touches the QML fails
+        // on a warning instead of only printing it.
+        QStringList qmlWarnings;
     };
 
     QString m_notesId;
@@ -138,9 +146,12 @@ TestKernel::Harness::Harness(const QString &localeCode)
     grid = std::make_unique<GridGeometry>();
     platform = std::make_unique<Platform>(shortcuts.get());
 
-    // English stays LTR even on a Persian system; fa mirrors once in GridGeometry
-    // and in LayoutMirroring, never on the board root (R5).
-    QGuiApplication::setLayoutDirection(locale->rtl() ? Qt::RightToLeft : Qt::LeftToRight);
+    // Direction has one owner per layer: GridGeometry mirrors the logical columns
+    // and each card, panel, toolbar and editor mirrors itself with
+    // LayoutMirroring. The application direction therefore stays LTR in every
+    // language, exactly as main.cpp sets it: an RTL application direction would
+    // also flip the same rows and anchors, cancelling the per-card mirror (R5).
+    QGuiApplication::setLayoutDirection(Qt::LeftToRight);
 }
 
 TestKernel::Harness::~Harness()
@@ -194,9 +205,11 @@ bool TestKernel::Harness::load()
     context->setContextProperty(QStringLiteral("calendar"), calendar.get());
     context->setContextProperty(QStringLiteral("theme"), theme);
 
-    QObject::connect(&engine, &QQmlApplicationEngine::warnings, [](const QList<QQmlError> &errors) {
-        for (const QQmlError &error : errors)
+    QObject::connect(&engine, &QQmlApplicationEngine::warnings, [this](const QList<QQmlError> &errors) {
+        for (const QQmlError &error : errors) {
             qWarning().noquote() << "QML:" << error.toString();
+            qmlWarnings.append(error.toString());
+        }
     });
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
@@ -405,6 +418,89 @@ int inMonthCellCount(const QVariantList &cells)
             ++count;
     }
     return count;
+}
+
+// R12: one digest over every file in a directory, names included, so a note or an
+// .ics that changed byte-for-byte cannot pass a mirror test unnoticed.
+QString treeDigest(const QString &directory)
+{
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    QDir dir(directory);
+    const QStringList names = dir.entryList(QDir::Files | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QString &name : names) {
+        hash.addData(name.toUtf8());
+        QFile file(dir.filePath(name));
+        if (file.open(QIODevice::ReadOnly))
+            hash.addData(file.readAll());
+    }
+    return QString::fromLatin1(hash.result().toHex());
+}
+
+// The scene position of an item's centre, the point a user would grab.
+QPointF centreOf(const QQuickItem *item)
+{
+    return item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0));
+}
+
+// A card's own delegate rectangle, from a loaded card component: card content ->
+// Loader -> the delegate Rectangle that owns the board chrome.
+QQuickItem *delegateOf(QQuickItem *cardContent)
+{
+    return cardContent && cardContent->parentItem() ? cardContent->parentItem()->parentItem()
+                                                    : nullptr;
+}
+
+// The LayoutMirroring attached value an item actually carries. Reading the
+// attached property, rather than inferring direction from a position, is what
+// makes a second mirror owner fail a test instead of only moving a pixel.
+bool layoutMirroringEnabled(QQuickItem *item)
+{
+    if (!item)
+        return false;
+    QQmlContext *context = QQmlEngine::contextForObject(item);
+    if (!context)
+        return false;
+    QQmlExpression expression(context, item, QStringLiteral("LayoutMirroring.enabled"));
+    return expression.evaluate().toBool();
+}
+
+// The alignment a Text really renders with, after Qt has applied the effective
+// layout direction. It is the only value that can catch a double flip: the cards
+// write Text.AlignLeft as their inline start and Qt mirrors it inside a mirrored
+// item, so a second flip (an explicit AlignRight, or an RTL application
+// direction on top of LayoutMirroring) reads back as AlignLeft in fa.
+int effectiveTextAlignment(QQuickItem *item)
+{
+    if (!item)
+        return -1;
+    QQmlContext *context = QQmlEngine::contextForObject(item);
+    if (!context)
+        return -1;
+    QQmlExpression expression(context, item, QStringLiteral("effectiveHorizontalAlignment"));
+    return expression.evaluate().toInt();
+}
+
+QQuickItem *findByObjectName(QQuickItem *root, const char *name)
+{
+    if (!root)
+        return nullptr;
+    if (root->objectName() == QLatin1String(name))
+        return root;
+    for (QQuickItem *kid : root->childItems()) {
+        if (QQuickItem *found = findByObjectName(kid, name))
+            return found;
+    }
+    return nullptr;
+}
+
+// A pointer drag as Qt Quick's handlers see it: press, several moves (a drag
+// handler only tracks once the platform drag distance is passed) and release.
+void dragPointer(QQuickWindow *window, const QPointF &from, const QPointF &to)
+{
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from.toPoint());
+    for (int step = 1; step <= 4; ++step)
+        QTest::mouseMove(window, (from + (to - from) * (step / 4.0)).toPoint());
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to.toPoint());
 }
 
 } // namespace
@@ -1537,6 +1633,280 @@ void TestKernel::persianMirrorsAndRendersJalali()
     QCOMPARE(daysField->title, QStringLiteral("Days"));
 
     QGuiApplication::setLayoutDirection(Qt::LeftToRight);
+}
+
+void TestKernel::persianMirrorsContentsOnce()
+{
+    QVERIFY(m_en->config->setLocale(QStringLiteral("fa")));
+    Harness fa(QStringLiteral("fa"));
+    QVERIFY(fa.load());
+
+    // R5: one mirroring owner. The process direction stays LTR, GridGeometry
+    // mirrors the columns and each surface mirrors itself.
+    QCOMPARE(QGuiApplication::layoutDirection(), Qt::LeftToRight);
+    QVERIFY(fa.grid->mirrored());
+
+    QQuickItem *board = qobject_cast<QQuickItem *>(fa.child("board"));
+    QVERIFY(board != nullptr);
+    // The board root is never mirrored, so a card's contents cannot flip twice
+    // through its parent.
+    QVERIFY(!layoutMirroringEnabled(board));
+
+    // A deterministic board: the two cards whose inline-start controls are
+    // asserted below. Nothing here is written to disk.
+    while (fa.board->rowCount() > 0)
+        QVERIFY(fa.board->removeWidget(0));
+    fa.todo->add(QStringLiteral("mirror check"));
+    QVERIFY(fa.board->addWidget(QStringLiteral("todo")) >= 0);
+    QVERIFY(fa.board->addWidget(QStringLiteral("calendar")) >= 0);
+
+    QObject *todoCard = nullptr;
+    QTRY_VERIFY((todoCard = fa.child("todoCard")) != nullptr);
+    QVERIFY(layoutMirroringEnabled(qobject_cast<QQuickItem *>(todoCard)));
+
+    // The resize handle is inline-end: the bottom-left corner in fa.
+    QQuickItem *todoDelegate = delegateOf(qobject_cast<QQuickItem *>(todoCard));
+    QVERIFY(todoDelegate != nullptr);
+    QQuickItem *todoHandle = findByObjectName(todoDelegate, "resizeHandle");
+    QVERIFY(todoHandle != nullptr);
+    QTRY_VERIFY(qAbs(todoHandle->x() - 8.0) < 1.0);
+    QVERIFY(todoHandle->x() + todoHandle->width() < todoDelegate->width() / 2.0);
+
+    // The todo checkbox is inline-start: the right in fa, moved once and not
+    // flipped back by a second mirror.
+    QObject *check = nullptr;
+    QTRY_VERIFY((check = fa.child("todoCheck")) != nullptr);
+    QQuickItem *checkItem = qobject_cast<QQuickItem *>(check);
+    QVERIFY(checkItem->parentItem() != nullptr);
+    QTRY_VERIFY(qAbs(checkItem->x() + checkItem->width()
+                     - checkItem->parentItem()->width()) < 1.0);
+
+    // The month navigation is inline-end: the left in fa.
+    QObject *navRow = nullptr;
+    QTRY_VERIFY((navRow = fa.child("calendarNavRow")) != nullptr);
+    QQuickItem *navItem = qobject_cast<QQuickItem *>(navRow);
+    QVERIFY(navItem->parentItem() != nullptr);
+    QVERIFY(navItem->width() > 0);
+    QTRY_VERIFY(qAbs(navItem->x()) < 1.0);
+
+    QObject *monthCard = nullptr;
+    QTRY_VERIFY((monthCard = fa.child("calendarCard")) != nullptr);
+    QVERIFY(layoutMirroringEnabled(qobject_cast<QQuickItem *>(monthCard)));
+
+    // A width-bound line of prose renders right-aligned through exactly one flip.
+    // The card sets Text.AlignLeft, Qt mirrors it because the item is mirrored, and
+    // a future second flip would read back as AlignLeft here.
+    QObject *selectedDay = nullptr;
+    QTRY_VERIFY((selectedDay = fa.child("calendarSelectedDay")) != nullptr);
+    QQuickItem *selectedItem = qobject_cast<QQuickItem *>(selectedDay);
+    QTRY_VERIFY(selectedItem->isVisible());
+    QTRY_VERIFY(selectedItem->width() > 0);
+    QTRY_COMPARE(effectiveTextAlignment(selectedItem), int(Qt::AlignRight));
+
+    // The toolbar row mirrors its order: "Edit layout" sits at the right end, and
+    // every button is still a tab stop with a name (a11y covers the latter).
+    board->setProperty("editing", true);
+    QTRY_VERIFY(board->property("editing").toBool());
+    QObject *toolbarRow = nullptr;
+    QTRY_VERIFY((toolbarRow = fa.child("toolbarRow")) != nullptr);
+    QQuickItem *rowItem = qobject_cast<QQuickItem *>(toolbarRow);
+    QTRY_VERIFY(rowItem->childItems().size() >= 2);
+    QTRY_VERIFY(rowItem->childItems().first()->x() > rowItem->childItems().last()->x());
+    board->setProperty("editing", false);
+
+    QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
+    QTest::qWait(50);
+}
+
+void TestKernel::englishContentsSitAtTheInlineStart()
+{
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    // KJ8's direction half: English stays LTR, and the same controls are back on
+    // the left without any per-language branch in the cards.
+    QCOMPARE(QGuiApplication::layoutDirection(), Qt::LeftToRight);
+    QVERIFY(!en.grid->mirrored());
+
+    QQuickItem *board = qobject_cast<QQuickItem *>(en.child("board"));
+    QVERIFY(board != nullptr);
+    QVERIFY(!layoutMirroringEnabled(board));
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    en.todo->add(QStringLiteral("mirror check"));
+    QVERIFY(en.board->addWidget(QStringLiteral("todo")) >= 0);
+    QVERIFY(en.board->addWidget(QStringLiteral("calendar")) >= 0);
+
+    QObject *todoCard = nullptr;
+    QTRY_VERIFY((todoCard = en.child("todoCard")) != nullptr);
+    QVERIFY(!layoutMirroringEnabled(qobject_cast<QQuickItem *>(todoCard)));
+
+    // The resize handle is inline-end: the bottom-right corner in en.
+    QQuickItem *todoDelegate = delegateOf(qobject_cast<QQuickItem *>(todoCard));
+    QVERIFY(todoDelegate != nullptr);
+    QQuickItem *todoHandle = findByObjectName(todoDelegate, "resizeHandle");
+    QVERIFY(todoHandle != nullptr);
+    QTRY_VERIFY(qAbs(todoHandle->x() + todoHandle->width()
+                     - (todoDelegate->width() - 8.0)) < 1.0);
+    QVERIFY(todoHandle->x() > todoDelegate->width() / 2.0);
+
+    QObject *check = nullptr;
+    QTRY_VERIFY((check = en.child("todoCheck")) != nullptr);
+    QQuickItem *checkItem = qobject_cast<QQuickItem *>(check);
+    QVERIFY(checkItem->parentItem() != nullptr);
+    QTRY_VERIFY(qAbs(checkItem->x()) < 1.0);
+
+    QObject *navRow = nullptr;
+    QTRY_VERIFY((navRow = en.child("calendarNavRow")) != nullptr);
+    QQuickItem *navItem = qobject_cast<QQuickItem *>(navRow);
+    QVERIFY(navItem->parentItem() != nullptr);
+    QVERIFY(navItem->width() > 0);
+    QTRY_VERIFY(qAbs(navItem->x() + navItem->width()
+                     - navItem->parentItem()->width()) < 1.0);
+
+    QObject *monthCard = nullptr;
+    QTRY_VERIFY((monthCard = en.child("calendarCard")) != nullptr);
+    QVERIFY(!layoutMirroringEnabled(qobject_cast<QQuickItem *>(monthCard)));
+
+    // The same line of prose stays left-aligned in en: one owner, one flip, and no
+    // per-language branch in the card.
+    QObject *selectedDay = nullptr;
+    QTRY_VERIFY((selectedDay = en.child("calendarSelectedDay")) != nullptr);
+    QQuickItem *selectedItem = qobject_cast<QQuickItem *>(selectedDay);
+    QTRY_VERIFY(selectedItem->isVisible());
+    QTRY_VERIFY(selectedItem->width() > 0);
+    QTRY_COMPARE(effectiveTextAlignment(selectedItem), int(Qt::AlignLeft));
+
+    // The same row in LTR: "Edit layout" is at the left end.
+    board->setProperty("editing", true);
+    QTRY_VERIFY(board->property("editing").toBool());
+    QObject *toolbarRow = nullptr;
+    QTRY_VERIFY((toolbarRow = en.child("toolbarRow")) != nullptr);
+    QQuickItem *rowItem = qobject_cast<QQuickItem *>(toolbarRow);
+    QTRY_VERIFY(rowItem->childItems().size() >= 2);
+    QTRY_VERIFY(rowItem->childItems().first()->x() < rowItem->childItems().last()->x());
+    board->setProperty("editing", false);
+
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+    QTest::qWait(50);
+}
+
+void TestKernel::persianDragResizeAndArrowsFollowTheVisualDirection()
+{
+    QVERIFY(m_en->config->setLocale(QStringLiteral("fa")));
+    Harness fa(QStringLiteral("fa"));
+    QVERIFY(fa.load());
+
+    // R12: the baseline this slot must not change. Only pre-existing notes and
+    // .ics files are hashed; the slot creates no note of its own.
+    const QString notesBefore = treeDigest(fa.notes->directory());
+    const QString calendarBefore = treeDigest(QFileInfo(m_fixturePath).absolutePath());
+
+    // A scratch card on an otherwise empty board, so the only thing that can move
+    // is the card under the pointer. It is removed before the slot ends.
+    while (fa.board->rowCount() > 0)
+        QVERIFY(fa.board->removeWidget(0));
+    QCOMPARE(fa.board->addWidget(QStringLiteral("clock")), 0);
+
+    const int columns = fa.board->columns();
+    QCOMPARE(columns, 12);
+    const int span = fa.board->widgetAt(0).value(QStringLiteral("colSpan")).toInt();
+    QVERIFY(span >= 2);
+
+    // The mirror lives in GridGeometry: logical column 0 is drawn at the visual
+    // right edge, and the two calls are an involution.
+    QCOMPARE(fa.grid->visualColumn(0, span), columns - span);
+    QCOMPARE(fa.grid->logicalColumn(columns - span, span), 0);
+    QCOMPARE(fa.grid->logicalStep(1), -1);
+
+    const qreal cellWidth = (fa.grid->width() - 2 * fa.grid->margin()
+                             - (columns - 1) * fa.grid->gap()) / columns;
+    const qreal stepX = cellWidth + fa.grid->gap();
+
+    QObject *board = fa.child("board");
+    QVERIFY(board != nullptr);
+    QQuickItem *boardItem = qobject_cast<QQuickItem *>(board);
+    board->setProperty("editing", true);
+    QTRY_VERIFY(board->property("editing").toBool());
+
+    QObject *handle = nullptr;
+    QTRY_VERIFY((handle = fa.child("resizeHandle")) != nullptr);
+    QQuickItem *handleItem = qobject_cast<QQuickItem *>(handle);
+    QQuickItem *cardItem = handleItem->parentItem() != nullptr
+                           ? handleItem->parentItem()->parentItem() : nullptr;
+    QVERIFY(cardItem != nullptr);
+    QTRY_VERIFY(qAbs(cardItem->x() - fa.grid->rect(0, 0, span, 1).x()) < 1.0);
+
+    // The resize handle sits at the inline end: the left in fa, and still inside
+    // the card's bottom-left corner.
+    QTRY_VERIFY(qAbs(handleItem->x() - 8.0) < 1.0);
+    QVERIFY(handleItem->x() + handleItem->width() < cardItem->width() / 2.0);
+
+    // Drag from the card's centre two cells to the visual left. The pointer lands
+    // on visual column 7; BoardModel must store the logical column that draws
+    // there (2), not its mirror.
+    const QPointF from = centreOf(cardItem);
+    dragPointer(fa.window, from, from + QPointF(-2 * stepX, 0));
+
+    QTRY_COMPARE(fa.board->widgetAt(0).value(QStringLiteral("col")).toInt(), 2);
+    QCOMPARE(fa.board->widgetAt(0).value(QStringLiteral("col")).toInt(),
+             fa.grid->logicalColumn(columns - span - 2, span));
+    QTRY_VERIFY(qAbs(cardItem->x() - fa.grid->rect(2, 0, span, 1).x()) < 1.0);
+
+    // Arrows are visual steps: Right moves the card right on screen, which is a
+    // logical step left on a mirrored board.
+    QVERIFY(boardItem->hasActiveFocus());
+    const qreal xAfterDrag = cardItem->x();
+    QTest::keyClick(fa.window, Qt::Key_Right);
+    QTRY_COMPARE(fa.board->widgetAt(0).value(QStringLiteral("col")).toInt(), 1);
+    QTRY_VERIFY(qAbs(cardItem->x() - fa.grid->rect(1, 0, span, 1).x()) < 1.0);
+    QVERIFY(cardItem->x() > xAfterDrag);
+
+    QTest::keyClick(fa.window, Qt::Key_Left);
+    QTRY_COMPARE(fa.board->widgetAt(0).value(QStringLiteral("col")).toInt(), 2);
+
+    // Alt+arrow resizes in the same visual direction: Alt+Left widens the card
+    // towards the left, which is a logical column span + 1 at the same column.
+    QTest::keyClick(fa.window, Qt::Key_Left, Qt::AltModifier);
+    QTRY_COMPARE(fa.board->widgetAt(0).value(QStringLiteral("colSpan")).toInt(), span + 1);
+    QCOMPARE(fa.board->widgetAt(0).value(QStringLiteral("col")).toInt(), 2);
+
+    QTest::keyClick(fa.window, Qt::Key_Right, Qt::AltModifier);
+    QTRY_COMPARE(fa.board->widgetAt(0).value(QStringLiteral("colSpan")).toInt(), span);
+    QCOMPARE(fa.board->widgetAt(0).value(QStringLiteral("col")).toInt(), 2);
+
+    // The resize handle drags the card's left edge left: the ghost (and then the
+    // card) grows towards the pointer, and the far edge does not move.
+    QTRY_VERIFY(qAbs(cardItem->x() - fa.grid->rect(2, 0, span, 1).x()) < 1.0);
+    const qreal rightEdge = cardItem->x() + cardItem->width();
+    const QPointF grab = centreOf(handleItem);
+    dragPointer(fa.window, grab, grab + QPointF(-stepX, 0));
+
+    QTRY_COMPARE(fa.board->widgetAt(0).value(QStringLiteral("colSpan")).toInt(), span + 1);
+    QCOMPARE(fa.board->widgetAt(0).value(QStringLiteral("col")).toInt(), 2);
+    QTRY_VERIFY(qAbs(cardItem->x() + cardItem->width() - rightEdge) < 1.0);
+    QTRY_VERIFY(qAbs(cardItem->x() - fa.grid->rect(2, 0, span + 1, 1).x()) < 1.0);
+
+    // Clamped to the grid edge: the ghost cannot leave the board, so the widest
+    // span the mirrored side allows is all that is stored.
+    QObject *wideHandle = nullptr;
+    QTRY_VERIFY((wideHandle = fa.child("resizeHandle")) != nullptr);
+    QQuickItem *wideHandleItem = qobject_cast<QQuickItem *>(wideHandle);
+    const QPointF wideGrab = centreOf(wideHandleItem);
+    dragPointer(fa.window, wideGrab, wideGrab + QPointF(-20 * stepX, 0));
+
+    QTRY_COMPARE(fa.board->widgetAt(0).value(QStringLiteral("colSpan")).toInt(),
+                 columns - 2);
+    QCOMPARE(fa.board->widgetAt(0).value(QStringLiteral("col")).toInt(), 2);
+    QTRY_VERIFY(qAbs(cardItem->x() - fa.grid->margin()) < 1.0);
+
+    // R12: a drag, a resize and a mirror left every note and .ics untouched.
+    QCOMPARE(treeDigest(fa.notes->directory()), notesBefore);
+    QCOMPARE(treeDigest(QFileInfo(m_fixturePath).absolutePath()), calendarBefore);
+
+    QVERIFY(fa.board->removeWidget(0));
+    QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
 }
 
 void TestKernel::cleanup()

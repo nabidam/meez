@@ -168,9 +168,12 @@ int main(int argc, char *argv[])
     MarkdownRenderer markdown;
     CalendarService calendar(config.calendarPaths());
 
-    // English stays LTR even on a Persian system; fa mirrors once, in GridGeometry
-    // and LayoutMirroring, never on the board root (R5).
-    QGuiApplication::setLayoutDirection(locale.rtl() ? Qt::RightToLeft : Qt::LeftToRight);
+    // Direction has exactly one owner per layer: GridGeometry mirrors the logical
+    // columns, and each card, panel, toolbar and editor flips itself with
+    // LayoutMirroring. The application layout direction therefore stays LTR in
+    // every language; setting it to RTL here would flip the same Row and anchor
+    // twice, cancelling the per-card mirror (R5, DESIGN "Direction").
+    QGuiApplication::setLayoutDirection(Qt::LeftToRight);
 
     ClockService clock;
     clock.setLanguage(locale.code());

@@ -14,9 +14,11 @@ Window {
     onVisibleChanged: clock.setActive(visible)
     Component.onCompleted: clock.setActive(visible)
 
-    // RTL mirrors the logical columns once, inside GridGeometry. The board root is
-    // deliberately not mirrored, so drag and arrow math stay in logical columns
-    // (R5, DESIGN Direction).
+    // RTL mirrors the logical columns once, inside GridGeometry; each card, panel,
+    // toolbar and editor then mirrors itself with LayoutMirroring. The board root
+    // is deliberately not mirrored and the application layout direction stays LTR
+    // in every language (main.cpp), so drag and arrow math stay in logical columns
+    // and no surface can flip twice (R5, DESIGN "Direction").
     Binding {
         target: grid
         property: "mirrored"

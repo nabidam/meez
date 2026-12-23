@@ -11,6 +11,7 @@ import Meez 1.0
 Item {
     id: root
 
+    objectName: "todoCard"
     property var cardSettings: ({})
 
     readonly property string heading: {
@@ -19,6 +20,13 @@ Item {
     }
     readonly property bool showCompleted: root.cardSettings.showCompleted !== false
     readonly property int pad: Math.round(Math.min(root.width, root.height) * 0.055) + 10
+
+    // Contents mirror once, here (R5): the checkbox and the drag-free rows start
+    // on the right in fa, and the board root stays LTR. Their explicit
+    // Text.AlignLeft is the inline start: Qt flips an explicit alignment inside a
+    // mirrored item.
+    LayoutMirroring.enabled: locale.rtl
+    LayoutMirroring.childrenInherit: true
 
     TodoFilterModel {
         id: visibleTodos
@@ -46,6 +54,7 @@ Item {
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 width: parent.width - counter.width - 8
+                horizontalAlignment: Text.AlignLeft
             }
 
             Text {
@@ -92,6 +101,8 @@ Item {
 
                 Rectangle {
                     id: box
+
+                    objectName: "todoCheck"
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     width: 18
@@ -122,6 +133,7 @@ Item {
                     font.pixelSize: 14
                     font.strikeout: rowItem.done
                     elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignLeft
                 }
 
                 MouseArea {

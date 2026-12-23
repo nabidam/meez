@@ -37,6 +37,11 @@ private slots:
     void mirroredFlipsTheColumn();
     void mirroredMatchesTheOppositeColumn();
     void mirroringIsAnInvolution();
+    void visualColumnIsTheExactFlip();
+    void columnMappingIsAnInvolution();
+    void columnMappingClampsTheCanonicalDomain();
+    void rectIsDrawnAtTheVisualColumn();
+    void logicalStepFollowsTheDirection();
 };
 
 void TestGrid::fullWidthStartsAtMargin()
@@ -127,6 +132,113 @@ void TestGrid::mirroringIsAnInvolution()
     grid.setMirrored(true);
     grid.setMirrored(false);
     QCOMPARE(grid.rect(4, 2, 3, 2), unmirrored);
+}
+
+void TestGrid::visualColumnIsTheExactFlip()
+{
+    // R5: the mapping is exactly columns - logical - span when mirrored and the
+    // identity when not. A second flip would land on the logical column again.
+    GridGeometry grid;
+    makeStandardGrid(grid);
+    QCOMPARE(grid.visualColumn(0, 1), 0);
+    QCOMPARE(grid.visualColumn(11, 1), 11);
+    QCOMPARE(grid.visualColumn(4, 3), 4);
+
+    grid.setMirrored(true);
+    QCOMPARE(grid.visualColumn(0, 1), 12 - 0 - 1);
+    QCOMPARE(grid.visualColumn(11, 1), 12 - 11 - 1);
+    QCOMPARE(grid.visualColumn(4, 3), 12 - 4 - 3);
+    QCOMPARE(grid.logicalColumn(12 - 4 - 3, 3), 4);
+    // The visual column is never negative and never runs past the right edge.
+    QVERIFY(grid.visualColumn(0, 12) == 0);
+    QVERIFY(grid.visualColumn(10, 2) + 2 <= 12);
+}
+
+void TestGrid::columnMappingIsAnInvolution()
+{
+    // Every canonical cell round trips in both directions and in both layouts, so
+    // drag, resize and the arrow keys cannot disagree about where a card is.
+    GridGeometry grid;
+    makeStandardGrid(grid);
+    for (const bool mirrored : {false, true}) {
+        grid.setMirrored(mirrored);
+        for (int span = 1; span <= 4; ++span) {
+            for (int logical = 0; logical + span <= 12; ++logical) {
+                const int visual = grid.visualColumn(logical, span);
+                QVERIFY2(visual >= 0 && visual + span <= 12, "the visual column left the grid");
+                QCOMPARE(grid.logicalColumn(visual, span), logical);
+                QCOMPARE(grid.visualColumn(visual, span), logical);
+                QCOMPARE(grid.logicalColumn(grid.visualColumn(logical, span), span), logical);
+                QCOMPARE(grid.visualColumn(grid.logicalColumn(visual, span), span), visual);
+            }
+        }
+    }
+}
+
+void TestGrid::columnMappingClampsTheCanonicalDomain()
+{
+    // A column past the end, or a span wider than the grid, is clamped into the
+    // canonical domain BoardModel stores instead of producing a column off the
+    // board. This is the same span rule rect() applies: 1..columns.
+    GridGeometry grid;
+    makeStandardGrid(grid);
+    QCOMPARE(grid.visualColumn(20, 3), 12 - 3);
+    QCOMPARE(grid.visualColumn(-4, 3), 0);
+    QCOMPARE(grid.visualColumn(4, 99), 0);
+
+    grid.setMirrored(true);
+    QCOMPARE(grid.visualColumn(20, 3), 0);
+    QCOMPARE(grid.visualColumn(-4, 3), 12 - 3);
+    QCOMPARE(grid.visualColumn(4, 99), 0);
+    // Clamped inputs still round trip through the pair.
+    QCOMPARE(grid.logicalColumn(grid.visualColumn(-4, 3), 3), 0);
+}
+
+void TestGrid::rectIsDrawnAtTheVisualColumn()
+{
+    // No double application: rect(logical) paints exactly the cell the unmirrored
+    // rect(visual) would paint, and that is the horizontal flip of rect(logical).
+    GridGeometry grid;
+    makeStandardGrid(grid);
+    for (int span = 1; span <= 4; ++span) {
+        for (int logical = 0; logical + span <= 12; ++logical) {
+            grid.setMirrored(false);
+            const QRectF unmirrored = grid.rect(logical, 1, span, 2);
+
+            grid.setMirrored(true);
+            const QRectF mirrored = grid.rect(logical, 1, span, 2);
+            const int visual = grid.visualColumn(logical, span);
+
+            grid.setMirrored(false);
+            const QRectF atVisual = grid.rect(visual, 1, span, 2);
+
+            QVERIFY(qAbs(mirrored.left() - atVisual.left()) < 0.001);
+            QCOMPARE(mirrored.width(), atVisual.width());
+            QCOMPARE(mirrored.top(), unmirrored.top());
+            // The flip itself, measured from the opposite board edge.
+            QVERIFY(qAbs(mirrored.left() - (kWidth - unmirrored.right())) < 0.001);
+        }
+    }
+}
+
+void TestGrid::logicalStepFollowsTheDirection()
+{
+    // Arrow keys and Alt-resize use the same sign change as the column mapping.
+    GridGeometry grid;
+    makeStandardGrid(grid);
+    QCOMPARE(grid.logicalStep(1), 1);
+    QCOMPARE(grid.logicalStep(-1), -1);
+    grid.setMirrored(true);
+    QCOMPARE(grid.logicalStep(1), -1);
+    QCOMPARE(grid.logicalStep(-1), 1);
+    // Step and mapping agree: one visual cell in either direction is one logical
+    // step of the sign logicalStep() returns.
+    const int logical = 4;
+    const int span = 3;
+    const int visual = grid.visualColumn(logical, span);
+    for (const int step : {1, -1}) {
+        QCOMPARE(grid.logicalColumn(visual + step, span), logical + grid.logicalStep(step));
+    }
 }
 
 QTEST_MAIN(TestGrid)

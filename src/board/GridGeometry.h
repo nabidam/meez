@@ -5,6 +5,11 @@
 
 // Pure grid math. Column indices mirror for RTL here, not with LayoutMirroring on
 // the board root (docs/06-architecture.md section 6.3).
+//
+// The logical column is what BoardModel stores; the visual column is what the eye
+// sees. `mirrored` maps one to the other, and that arithmetic lives only in this
+// class: rect(), drag and the arrow keys all go through it, so no caller can flip
+// a column twice (R5).
 class GridGeometry : public QObject
 {
     Q_OBJECT
@@ -36,6 +41,18 @@ public:
     void setMirrored(bool value);
 
     Q_INVOKABLE QRectF rect(int col, int row, int colSpan, int rowSpan) const;
+
+    // Visual column of a card stored at `logical` with `span` columns. In RTL the
+    // card is drawn at columns - logical - span; otherwise at logical. `span` and
+    // the column are clamped exactly as rect() clamps them, so the pair is a
+    // bijection on [0, columns - span] and an involution on its own output.
+    Q_INVOKABLE int visualColumn(int logical, int span) const;
+    // The inverse of visualColumn(): the logical column a visual column maps to.
+    Q_INVOKABLE int logicalColumn(int visual, int span) const;
+
+    // The logical column delta for one visual step (an arrow key, a resize).
+    // Visual left is a logical step right when the board is mirrored.
+    Q_INVOKABLE int logicalStep(int visualStep) const;
 
 signals:
     void geometryChanged();

@@ -10,6 +10,7 @@ import QtQuick.Controls
 Item {
     id: root
 
+    objectName: "shortcutsCard"
     property var cardSettings: ({})
 
     readonly property string heading: {
@@ -24,6 +25,12 @@ Item {
     }
     readonly property int pad: Math.round(Math.min(root.width, root.height) * 0.05) + 8
 
+    // Contents mirror once, here (R5): the heading starts on the right and the
+    // tile grid flows from the right in fa. The heading's explicit Text.AlignLeft
+    // is the inline start: Qt flips an explicit alignment inside a mirrored item.
+    LayoutMirroring.enabled: locale.rtl
+    LayoutMirroring.childrenInherit: true
+
     Column {
         anchors.fill: parent
         anchors.margins: root.pad
@@ -36,6 +43,7 @@ Item {
             font.weight: Font.DemiBold
             elide: Text.ElideRight
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
         }
 
         GridView {
