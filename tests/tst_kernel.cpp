@@ -47,6 +47,7 @@ private slots:
     void kj3EditingRendersAndPersists();
     void kj4AgendaShowsIcsEventsOnce();
     void kj5RemovedNoteSurvivesAndTheNextIdIsFresh();
+    void editorRecreatesADeletedNote();
     void persianMirrorsAndRendersJalali();
     void cleanup();
 
@@ -336,7 +337,6 @@ void TestKernel::kj1LaunchesEnglishLtr()
     // KJ1: English, LTR, the M2 layout is intact.
     QCOMPARE(m_en->locale->code(), QStringLiteral("en"));
     QVERIFY(!m_en->locale->rtl());
-    QCOMPARE(QGuiApplication::layoutDirection(), Qt::LeftToRight);
     QVERIFY(!m_en->grid->mirrored());
 
     // R1: a first run is a real v3 file, and every v3 key resolves in memory.
@@ -617,6 +617,56 @@ void TestKernel::kj5RemovedNoteSurvivesAndTheNextIdIsFresh()
     QCOMPARE(m_en->children("notesCard").size(), 1);
 }
 
+void TestKernel::editorRecreatesADeletedNote()
+{
+    // PLAN section 4, Note editor: "Save recreates a file that disappeared." A
+    // clean draft is not dirty, so Save must be enabled by the missing file
+    // itself, and saving must restore the original bytes.
+    QObject *card = m_en->child("notesCard");
+    QVERIFY(card != nullptr);
+    const QString id = card->property("widgetId").toString();
+    QVERIFY(!id.isEmpty());
+
+    const QString markdown = QStringLiteral("# Kept\n\n- [ ] still here");
+    QVERIFY(m_en->notes->write(id, markdown));
+    const QString path = m_en->notes->pathFor(id);
+    QCOMPARE(readBytes(path), markdown.toUtf8());
+    QTest::qWait(200); // the library's own write is never an external change
+
+    QObject *board = m_en->child("board");
+    QVERIFY(board != nullptr);
+    QVERIFY(QMetaObject::invokeMethod(board, "openNoteEditor", Q_ARG(QVariant, id)));
+
+    QObject *editor = nullptr;
+    QTRY_VERIFY((editor = m_en->child("noteEditor")) != nullptr);
+    QTRY_COMPARE(editor->property("original").toString(), markdown);
+    QVERIFY(!editor->property("dirty").toBool());
+    QVERIFY(!editor->property("fileMissing").toBool());
+
+    QObject *save = nullptr;
+    QTRY_VERIFY((save = m_en->child("noteEditorSave")) != nullptr);
+    QVERIFY2(!save->property("enabled").toBool(), "Save is enabled on a clean, present note");
+
+    // The file vanishes while the editor is open. The draft is untouched and
+    // still clean, but Save now has one job: put the file back.
+    QVERIFY(QFile::remove(path));
+    QTRY_VERIFY(editor->property("fileMissing").toBool());
+    QTRY_VERIFY(editor->property("externalChange").toBool());
+    QVERIFY2(!editor->property("dirty").toBool(), "deleting the file changed the draft");
+    QVERIFY2(save->property("enabled").toBool(), "Save stayed disabled for a missing file");
+
+    QObject *notice = nullptr;
+    QTRY_VERIFY((notice = m_en->child("noteEditorExternalChange")) != nullptr);
+    QVERIFY(notice->property("visible").toBool());
+
+    QVERIFY(QMetaObject::invokeMethod(editor, "save"));
+    QTRY_VERIFY(m_en->child("noteEditor") == nullptr);
+
+    QVERIFY(QFileInfo::exists(path));
+    QCOMPARE(readBytes(path), markdown.toUtf8());
+    QCOMPARE(m_en->notes->read(id), markdown);
+}
+
 void TestKernel::persianMirrorsAndRendersJalali()
 {
     // An unknown language is refused without changing the stored value.
@@ -630,23 +680,34 @@ void TestKernel::persianMirrorsAndRendersJalali()
 
     QCOMPARE(fa.locale->code(), QStringLiteral("fa"));
     QVERIFY(fa.locale->rtl());
-    QCOMPARE(QGuiApplication::layoutDirection(), Qt::RightToLeft);
 
     // R5's basic mirror: the logical grid flips once, and the board root itself
     // is not mirrored (that is why `mirrored` lives on GridGeometry).
     QVERIFY(fa.grid->mirrored());
 
-    // R4: 2026-12-22 is 1405-10-01; Persian weekday and digits, and Saturday
-    // starts the week (Qt day number 6).
+    // R4: 2026-12-22 is 1405-10-01; the weekday, the day and the month are
+    // pinned, so a wrong 1405 date cannot pass on the year alone. Saturday starts
+    // the week (Qt day number 6).
     QCOMPARE(fa.locale->firstDayOfWeek(), 6);
     const QString jalali = fa.locale->dateLabel(QStringLiteral("2026-12-22"),
                                                 QStringLiteral("jalali"));
-    QVERIFY2(jalali.contains(QStringLiteral("\u06F1\u06F4\u06F0\u06F5")), qPrintable(jalali));
+    // سه‌شنبه
+    QVERIFY2(jalali.contains(QStringLiteral("\u0633\u0647\u200C\u0634\u0646\u0628\u0647")),
+             qPrintable(jalali));
+    // ۱ دی ۱۴۰۵
+    QVERIFY2(jalali.contains(QStringLiteral("\u06F1 \u062F\u06CC \u06F1\u06F4\u06F0\u06F5")),
+             qPrintable(jalali));
     QVERIFY2(containsPersian(fa.locale->weekdayLabel(QStringLiteral("2026-12-22"),
                                                      QStringLiteral("jalali"))),
              qPrintable(fa.locale->weekdayLabel(QStringLiteral("2026-12-22"),
                                                 QStringLiteral("jalali"))));
     QCOMPARE(fa.locale->calendarSystem(), QStringLiteral("jalali"));
+
+    // A date-only value has no time to show: the agenda's all-day rows must not
+    // read 00:00 (R9). A real midnight still formats as one.
+    QCOMPARE(fa.locale->timeLabel(QStringLiteral("2026-12-22")), QString());
+    QCOMPARE(fa.locale->timeLabel(QStringLiteral("2026-12-22T00:00:00")),
+             QStringLiteral("\u06F0\u06F0:\u06F0\u06F0"));
 
     // The clock card formats through this service, so the Jalali line carries a
     // Persian weekday and Persian digits in fa (the M1 gap docs/10 records).

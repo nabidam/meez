@@ -23,14 +23,30 @@ Item {
     }
     readonly property int pad: Math.round(Math.min(root.width, root.height) * 0.055) + 10
 
+    // Today's ISO date, as the agenda window's anchor. Locale stays the one date
+    // source; the clock's tick is only a "ask again" nudge, and the property
+    // changes when the date actually rolls over. Keeping clock.revision out of
+    // `rows` means the row model is not rebuilt 1 Hz.
+    property string today: locale.todayIso()
+
+    Connections {
+        target: clock
+        function onTick() {
+            const current = locale.todayIso()
+            if (current !== root.today)
+                root.today = current
+        }
+    }
+
     // Flattened rows: one day label, then its events. `rows` names its
     // dependencies explicitly, so a calendar reload, a language change or a new
     // day all rebuild it.
     readonly property var rows: {
         calendar.revision
-        clock.revision
         locale.code
-        const groups = calendar.agenda(locale.todayIso(), root.days)
+        root.days
+        root.today
+        const groups = calendar.agenda(root.today, root.days)
         const result = []
         for (let g = 0; g < groups.length; ++g) {
             const group = groups[g]

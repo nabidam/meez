@@ -195,6 +195,9 @@ Item {
                         text: root.previewHtml
                         textFormat: Text.RichText
                         color: theme.text
+                        // The renderer leaves links uncoloured so this is the one
+                        // link colour: accent on card, 8.62:1 (R6, DESIGN).
+                        linkColor: theme.accent
                         font.pixelSize: 14
                         wrapMode: Text.Wrap
                         onLinkActivated: (link) => Qt.openUrlExternally(link)

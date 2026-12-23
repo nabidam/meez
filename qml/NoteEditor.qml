@@ -18,6 +18,10 @@ FocusScope {
     // elsewhere is announced, never applied over the draft: the user's text is
     // theirs. Saving then replaces the file, which is what the notice says.
     property bool externalChange: false
+    // The file is gone (deleted while the editor was open, or never created).
+    // A clean draft is not "dirty", but Save must still be able to recreate the
+    // note (PLAN section 4, Note editor).
+    property bool fileMissing: false
 
     readonly property bool dirty: draft !== original
     readonly property string problem: saveFailed
@@ -39,6 +43,7 @@ FocusScope {
         root.draft = root.original
         root.saveFailed = false
         root.externalChange = false
+        root.fileMissing = !notesLibrary.exists(root.widgetId)
     }
 
     onWidgetIdChanged: root.load()
@@ -54,8 +59,14 @@ FocusScope {
     Connections {
         target: notesLibrary
         function onNotesChanged(id) {
-            if (id === root.widgetId)
-                root.externalChange = true
+            if (id !== root.widgetId)
+                return
+            root.externalChange = true
+            // A deletion is announced like any other external change, and it is
+            // also the one case where a clean draft still has work to do: saving
+            // puts the file back (PLAN section 4, Note editor).
+            if (!notesLibrary.exists(root.widgetId))
+                root.fileMissing = true
         }
     }
 
@@ -65,6 +76,7 @@ FocusScope {
             root.saveFailed = false
             root.saveError = ""
             root.externalChange = false
+            root.fileMissing = false
             root.closed()
         } else {
             // Stay open with the error: a failed save never loses the text.
@@ -122,8 +134,10 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        color: "#000000"
-        opacity: 0.55
+        // The same scrim the board uses for its own dim (Board.qml): a DESIGN
+        // token, not raw black, so the palette stays the only colour source.
+        color: theme.bg
+        opacity: 0.45
     }
 
     // Absorb clicks on the dimmed board: the editor is modal.
@@ -268,7 +282,9 @@ FocusScope {
                         objectName: "noteEditorSave"
                         label: qsTr("Save")
                         primary: true
-                        enabled: root.dirty
+                        // A clean draft still saves when the file disappeared:
+                        // Save recreates it (PLAN section 4, Note editor).
+                        enabled: root.dirty || root.fileMissing
                         onTapped: root.save()
                     }
                 }
@@ -291,7 +307,6 @@ FocusScope {
         border.width: 1
         border.color: button.activeFocus || (button.primary && button.enabled)
                       ? theme.accent : theme.line
-        opacity: button.enabled ? 1 : 0.5
 
         activeFocusOnTab: button.enabled
         Accessible.role: Accessible.Button
@@ -305,7 +320,10 @@ FocusScope {
             id: buttonLabel
             anchors.centerIn: parent
             text: button.label
-            color: button.primary && button.enabled ? theme.bg : theme.text
+            // Disabled is a muted label on a line-bordered field, never a faded
+            // one: muted is never rendered at reduced opacity (DESIGN, Tokens).
+            color: !button.enabled ? theme.muted
+                                   : (button.primary ? theme.bg : theme.text)
             font.pixelSize: 13
         }
 

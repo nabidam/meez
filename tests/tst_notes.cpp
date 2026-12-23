@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -38,6 +39,7 @@ private slots:
     void watcherReportsAnUnreadableNote();
     void scanKeepsWatchingExistingNotes();
     void markdownRendersTheDocumentedSubset();
+    void markdownRendersAutolinks();
     void markdownFallsBackToEscapedPlainText();
 };
 
@@ -667,6 +669,45 @@ void TestNotes::markdownRendersTheDocumentedSubset()
     QVERIFY(!html.contains(QStringLiteral("# Today")));
     QVERIFY(!html.contains(QStringLiteral("**strong**")));
     QVERIFY(!html.contains(QStringLiteral("```")));
+
+    // A link is legible on the card: no exporter colour is baked into the HTML,
+    // so Text.linkColor (theme.accent, 8.62:1) is the one that renders. The
+    // anchor and its text survive, so the link stays clickable (R6, DESIGN).
+    QVERIFY2(!html.contains(QStringLiteral("#0000ff")), qPrintable(html));
+    QVERIFY2(html.contains(QStringLiteral(">Meez<")), qPrintable(html));
+    static const QRegularExpression anchor(QStringLiteral("<a\\s[^>]*>.*?</a>"),
+                                           QRegularExpression::DotMatchesEverythingOption);
+    const QRegularExpressionMatch anchorMatch = anchor.match(html);
+    QVERIFY2(anchorMatch.hasMatch(), qPrintable(html));
+    QVERIFY2(!anchorMatch.captured(0).contains(QStringLiteral("color:")),
+             qPrintable(anchorMatch.captured(0)));
+}
+
+void TestNotes::markdownRendersAutolinks()
+{
+    MarkdownRenderer renderer;
+
+    // A GFM autolink is link syntax, not a raw tag: the guard must not escape the
+    // whole document for it (R6: links render).
+    const QString url = renderer.toHtml(QStringLiteral("<https://example.com>"));
+    QVERIFY2(url.contains(QStringLiteral("href=\"https://example.com\"")), qPrintable(url));
+    QVERIFY2(!url.contains(QStringLiteral("&lt;https")), qPrintable(url));
+    QVERIFY2(!url.contains(QStringLiteral("#0000ff")), qPrintable(url));
+
+    const QString mail = renderer.toHtml(QStringLiteral("write to <owner@example.com>"));
+    QVERIFY2(mail.contains(QStringLiteral("href=\"mailto:owner@example.com\"")), qPrintable(mail));
+    QVERIFY2(!mail.contains(QStringLiteral("&lt;owner")), qPrintable(mail));
+
+    const QString explicitMailto = renderer.toHtml(QStringLiteral("<mailto:owner@example.com>"));
+    QVERIFY2(explicitMailto.contains(QStringLiteral("href=\"mailto:owner@example.com\"")),
+             qPrintable(explicitMailto));
+    QVERIFY2(!explicitMailto.contains(QStringLiteral("&lt;mailto")), qPrintable(explicitMailto));
+
+    // Real tags are still refused: an autolink exception is not a hole in the
+    // raw-HTML guard.
+    const QString tagged = renderer.toHtml(QStringLiteral("<div>hi</div>"));
+    QVERIFY2(tagged.contains(QStringLiteral("&lt;div&gt;")), qPrintable(tagged));
+    QVERIFY2(!tagged.contains(QStringLiteral("<div>")), qPrintable(tagged));
 }
 
 void TestNotes::markdownFallsBackToEscapedPlainText()

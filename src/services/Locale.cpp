@@ -29,6 +29,17 @@ QDate parseDate(const QString &isoDate)
     return QDate::fromString(isoDate, Qt::ISODate);
 }
 
+// "2026-12-22" has no time to show, even though QDateTime::fromString accepts it
+// as midnight; only a date followed by a time part ("T09:30" or " 09:30") does.
+bool hasTimeComponent(const QString &isoDateTime)
+{
+    constexpr int isoDateLength = 10; // yyyy-MM-dd
+    if (isoDateTime.length() <= isoDateLength)
+        return false;
+    const QChar separator = isoDateTime.at(isoDateLength);
+    return separator == QLatin1Char('T') || separator == QLatin1Char(' ');
+}
+
 } // namespace
 
 Locale::Locale(const QString &code, QObject *parent)
@@ -138,6 +149,11 @@ QString Locale::dayLabel(const QString &isoDate, const QString &calendar) const
 
 QString Locale::timeLabel(const QString &isoDateTime, bool seconds) const
 {
+    // A date-only value parses as a valid midnight; printing "00:00" for it would
+    // invent a time the event does not have (R9: all-day rows carry no clock).
+    if (!hasTimeComponent(isoDateTime))
+        return {};
+
     QDateTime dateTime = QDateTime::fromString(isoDateTime, Qt::ISODate);
     if (!dateTime.isValid())
         return {};
