@@ -87,6 +87,7 @@ Item {
 
             Text {
                 id: titleText
+                objectName: "notesTitle"
                 anchors.left: parent.left
                 anchors.right: editButton.left
                 anchors.rightMargin: 8
@@ -106,6 +107,11 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 label: qsTr("Edit")
                 accessibleName: qsTr("Edit note")
+                // While the error row is showing, Edit would open an editor on
+                // bytes the app could not read. Retry is the only honest action,
+                // so the button goes quiet instead of suggesting a normal edit
+                // (R7, DESIGN "Notes card").
+                available: root.problem.length === 0
                 onTapped: root.editRequested()
             }
         }
@@ -231,37 +237,51 @@ Item {
         property string label
         property string accessibleName
         property bool primary: false
+        // An unavailable button is not a hidden one: the error row beside it says
+        // why. It just stops looking and behaving like the normal action.
+        property bool available: true
         signal tapped
 
         width: buttonLabel.implicitWidth + 28
         height: 32
         radius: 16
-        color: button.primary ? theme.accent : theme.cardAlt
+        color: !button.available ? theme.card
+                                 : (button.primary ? theme.accent : theme.cardAlt)
         border.width: 1
-        border.color: button.primary ? theme.accent
-                                    : (button.activeFocus ? theme.accent : theme.line)
+        border.color: !button.available ? theme.line
+                                        : (button.primary ? theme.accent
+                                                          : (button.activeFocus ? theme.accent
+                                                                                : theme.line))
 
-        activeFocusOnTab: true
+        activeFocusOnTab: button.available
         Accessible.role: Accessible.Button
         Accessible.name: button.accessibleName
-        Accessible.onPressAction: button.tapped()
+        Accessible.onPressAction: {
+            if (button.available)
+                button.tapped()
+        }
 
         Text {
             id: buttonLabel
             anchors.centerIn: parent
             text: button.label
-            color: button.primary ? theme.bg : theme.text
+            color: !button.available ? theme.muted
+                                     : (button.primary ? theme.bg : theme.text)
             font.pixelSize: 13
         }
 
         TapHandler {
-            onTapped: button.tapped()
+            onTapped: {
+                if (button.available)
+                    button.tapped()
+            }
         }
 
         Keys.onPressed: (event) => {
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
                 || event.key === Qt.Key_Space) {
-                button.tapped()
+                if (button.available)
+                    button.tapped()
                 event.accepted = true
             }
         }

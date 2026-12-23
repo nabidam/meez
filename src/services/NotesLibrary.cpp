@@ -208,17 +208,20 @@ bool NotesLibrary::write(const QString &widgetId, const QString &markdown)
 
     const QByteArray bytes = markdown.toUtf8();
     QSaveFile file(path);
+    // The user-facing sentence names the note, not the absolute path: the card
+    // already shows which note it is.
+    const QString fileName = QFileInfo(path).fileName();
     if (!file.open(QIODevice::WriteOnly)) {
-        setOperationError(widgetId, tr("Could not write %1: %2").arg(path, file.errorString()));
+        setOperationError(widgetId, tr("Could not write %1: %2").arg(fileName, file.errorString()));
         return false;
     }
     if (file.write(bytes) != bytes.size()) {
         file.cancelWriting();
-        setOperationError(widgetId, tr("Could not write %1: %2").arg(path, file.errorString()));
+        setOperationError(widgetId, tr("Could not write %1: %2").arg(fileName, file.errorString()));
         return false;
     }
     if (!file.commit()) {
-        setOperationError(widgetId, tr("Could not write %1: %2").arg(path, file.errorString()));
+        setOperationError(widgetId, tr("Could not write %1: %2").arg(fileName, file.errorString()));
         return false;
     }
 
@@ -311,8 +314,23 @@ void NotesLibrary::noteWritten(const QString &widgetId, const QByteArray &bytes)
 
 void NotesLibrary::rebuildWatches()
 {
-    if (m_directory.isEmpty() || !QDir(m_directory).exists())
+    if (m_directory.isEmpty())
         return;
+
+    if (!QDir(m_directory).exists()) {
+        // The directory is gone, so there is nothing to watch inside it. Watch its
+        // parent instead: recreating the notes directory then becomes a watcher
+        // event and the next scan re-arms m_directory, without a restart (R7). The
+        // stale file watches go with the directory they belonged to.
+        for (const QString &path : m_watcher->files())
+            m_watcher->removePath(path);
+        const QString parent = QFileInfo(m_directory).absolutePath();
+        if (!parent.isEmpty() && parent != m_directory
+            && !m_watcher->directories().contains(parent)) {
+            m_watcher->addPath(parent);
+        }
+        return;
+    }
 
     // Incremental: add what is missing and drop only what is gone. Rebuilding the
     // whole set on every scan made the watcher blind during the tear-down and left
@@ -357,8 +375,12 @@ void NotesLibrary::scanForExternalChanges()
     if (m_directory.isEmpty())
         return;
     const QDir dir(m_directory);
-    if (!dir.exists())
+    if (!dir.exists()) {
+        // Re-arm through the parent watch rather than returning blind: a directory
+        // that is deleted and recreated must become a watcher event again (R7).
+        rebuildWatches();
         return;
+    }
 
     QSet<QString> present;
     const QStringList notes = dir.entryList({QStringLiteral("*.md")}, QDir::Files, QDir::Name);

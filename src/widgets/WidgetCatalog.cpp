@@ -181,8 +181,11 @@ QString languageFingerprint()
 
 QVector<WidgetDescriptor> &catalogue()
 {
-    // A function-local static keeps the addresses find() hands out stable; it is
-    // rebuilt in place when the fingerprint changes.
+    // A function-local static keeps the addresses find() hands out stable between
+    // lookups. The vector is reassigned on a fingerprint change, so a language
+    // switch invalidates those pointers; no caller holds one across a switch (the
+    // app switches only on restart, R2, and the kernel test finishes with a
+    // descriptor before dropping the translator).
     static QVector<WidgetDescriptor> descriptors;
     static QString fingerprint;
     const QString current = languageFingerprint();

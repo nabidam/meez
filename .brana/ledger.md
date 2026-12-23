@@ -18,6 +18,7 @@ commit subject carries `[001-m3/Ux]`.
 | F2 | done | 2026-12-23 | Config read guard, notes error channels, symlink refusal, watcher truth (U1 review) |
 | F3 | done | 2026-12-23 | Link contrast, autolinks, editor recreate, agenda day dependency, locale traps (U1 review) |
 | F4 | done | 2026-12-23 | Calendar range honesty: monthView names its materialized window and flags unseen months (branch review) |
+| F5 | done | 2026-12-23 | Chevron glyphs, unreadable-note editor, notes watch re-arm, R5 card coverage, four nits (branch review) |
 
 ## Measurement
 

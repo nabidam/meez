@@ -96,6 +96,7 @@ Item {
 
             Text {
                 id: titleText
+                objectName: "agendaTitle"
                 anchors.left: parent.left
                 anchors.right: counter.left
                 anchors.rightMargin: 8

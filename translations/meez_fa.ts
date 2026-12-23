@@ -14,7 +14,7 @@
         <translation>رویداد بدون نام</translation>
     </message>
     <message>
-        <location line="+77"/>
+        <location line="+82"/>
         <source>No calendar events yet.</source>
         <translation>هنوز رویدادی در تقویم نیست.</translation>
     </message>
@@ -27,17 +27,17 @@
 <context>
     <name>Board</name>
     <message>
-        <location filename="../qml/Board.qml" line="+173"/>
+        <location filename="../qml/Board.qml" line="+172"/>
         <source>No free space for a copy.</source>
         <translation>جای خالی برای رونوشت نیست.</translation>
     </message>
     <message>
-        <location line="+302"/>
+        <location line="+337"/>
         <source>Widget settings</source>
         <translation>تنظیمات ویجت</translation>
     </message>
     <message>
-        <location line="+137"/>
+        <location line="+145"/>
         <source>Edit layout</source>
         <translation>ویرایش چیدمان</translation>
     </message>
@@ -67,12 +67,12 @@
         <translation>تمام</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+36"/>
         <source>Add a widget</source>
         <translation>افزودن ویجت</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+37"/>
         <source>No free space for this widget.</source>
         <translation>جای خالی برای این ویجت نیست.</translation>
     </message>
@@ -82,7 +82,7 @@
         <translation>کلیدهای جهت جابه‌جا می‌کنند · Alt+جهت اندازه را تغییر می‌دهد · Delete حذف می‌کند · Esc خارج می‌شود</translation>
     </message>
     <message>
-        <location line="+125"/>
+        <location line="+126"/>
         <source>Unknown widget</source>
         <translation>ویجت ناشناس</translation>
     </message>
@@ -93,6 +93,11 @@
         <location filename="../qml/widgets/CalendarCard.qml" line="+86"/>
         <source>No calendar configured.</source>
         <translation>تقویمی تنظیم نشده است.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>This month is outside the loaded calendar range.</source>
+        <translation>این ماه بیرون از بازهٔ تقویم بارگذاری‌شده است.</translation>
     </message>
     <message>
         <location line="+2"/>
@@ -122,7 +127,7 @@
         </translation>
     </message>
     <message>
-        <location line="+112"/>
+        <location line="+119"/>
         <source>Previous month</source>
         <translation>ماه پیش</translation>
     </message>
@@ -142,14 +147,9 @@
         <translation>ماه بعد</translation>
     </message>
     <message>
-        <location line="+245"/>
+        <location line="+249"/>
         <source>+%1 more</source>
         <translation>%1 مورد دیگر</translation>
-    </message>
-    <message>
-        <location line="+4"/>
-        <source>This month is outside the loaded calendar range.</source>
-        <translation>این ماه بیرون از بازهٔ تقویم بارگذاری‌شده است.</translation>
     </message>
 </context>
 <context>
@@ -178,7 +178,7 @@
 <context>
     <name>ClockCard</name>
     <message>
-        <location filename="../qml/widgets/ClockCard.qml" line="+55"/>
+        <location filename="../qml/widgets/ClockCard.qml" line="+64"/>
         <source>Jalali</source>
         <translation>شمسی</translation>
     </message>
@@ -194,17 +194,17 @@
 <context>
     <name>NoteEditor</name>
     <message>
-        <location filename="../qml/NoteEditor.qml" line="+28"/>
+        <location filename="../qml/NoteEditor.qml" line="+32"/>
         <source>Could not save this note. %1</source>
         <translation>این یادداشت ذخیره نشد. %1</translation>
     </message>
     <message>
-        <location line="+151"/>
+        <location line="+164"/>
         <source>Note</source>
         <translation>یادداشت</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+13"/>
         <source>Unsaved changes</source>
         <translation>تغییرات ذخیره‌نشده</translation>
     </message>
@@ -214,18 +214,18 @@
         <translation>Markdown، به‌صورت متن ساده UTF-8 ذخیره می‌شود.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+13"/>
         <source>This file changed on disk. Saving replaces it.</source>
         <translation>این فایل روی دیسک تغییر کرده است. ذخیره جایگزین آن می‌شود.</translation>
     </message>
     <message>
-        <location line="+16"/>
-        <location line="+19"/>
+        <location line="+17"/>
+        <location line="+23"/>
         <source>Note Markdown</source>
         <translation>Markdown یادداشت</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+31"/>
         <source>Cancel</source>
         <translation>انصراف</translation>
     </message>
@@ -243,7 +243,7 @@
         <translation>یادداشت</translation>
     </message>
     <message>
-        <location line="+82"/>
+        <location line="+86"/>
         <source>Edit</source>
         <translation>ویرایش</translation>
     </message>
@@ -253,7 +253,7 @@
         <translation>ویرایش یادداشت</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+35"/>
         <source>Retry</source>
         <translation>تلاش دوباره</translation>
     </message>
@@ -268,7 +268,7 @@
         <translation>این یادداشت خالی است.</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <source>Write</source>
         <translation>نوشتن</translation>
     </message>
@@ -299,25 +299,25 @@
     </message>
     <message>
         <location line="+81"/>
-        <location line="+234"/>
+        <location line="+256"/>
         <source>Refusing to read %1: it is a symbolic link.</source>
         <translation>خواندن %1 ممکن نیست: پیوند نمادین است.</translation>
     </message>
     <message>
-        <location line="-216"/>
+        <location line="-238"/>
         <location line="+44"/>
-        <location line="+181"/>
+        <location line="+203"/>
         <source>Could not read %1: %2</source>
         <translation>%1 خوانده نشد: %2</translation>
     </message>
     <message>
-        <location line="-210"/>
-        <location line="+58"/>
+        <location line="-232"/>
+        <location line="+61"/>
         <source>Invalid note id: %1</source>
         <translation>شناسه یادداشت نامعتبر است: %1</translation>
     </message>
     <message>
-        <location line="-44"/>
+        <location line="-47"/>
         <source>Refusing to write %1: it is a symbolic link.</source>
         <translation>نوشتن %1 ممکن نیست: پیوند نمادین است.</translation>
     </message>
@@ -327,7 +327,7 @@
         <translation>بازنویسی %1 انجام نشد: فایل خوانده نشد.</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+18"/>
         <location line="+5"/>
         <location line="+4"/>
         <source>Could not write %1: %2</source>
@@ -386,22 +386,22 @@
 <context>
     <name>SettingsPanel</name>
     <message>
-        <location filename="../qml/SettingsPanel.qml" line="+141"/>
+        <location filename="../qml/SettingsPanel.qml" line="+148"/>
         <source>Settings</source>
         <translation>تنظیمات</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+10"/>
         <source>Saved in config.json as plain text.</source>
         <translation>به‌صورت متن ساده در config.json ذخیره می‌شود.</translation>
     </message>
     <message>
-        <location line="+99"/>
+        <location line="+103"/>
         <source>Could not save these settings.</source>
         <translation>این تنظیمات ذخیره نشد.</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location line="+18"/>
         <source>Cancel</source>
         <translation>انصراف</translation>
     </message>
@@ -552,7 +552,7 @@
 <context>
     <name>ShortcutsCard</name>
     <message>
-        <location filename="../qml/widgets/ShortcutsCard.qml" line="+17"/>
+        <location filename="../qml/widgets/ShortcutsCard.qml" line="+18"/>
         <source>Apps</source>
         <translation>برنامه‌ها</translation>
     </message>
@@ -560,17 +560,17 @@
 <context>
     <name>TodoCard</name>
     <message>
-        <location filename="../qml/widgets/TodoCard.qml" line="+18"/>
+        <location filename="../qml/widgets/TodoCard.qml" line="+19"/>
         <source>Todo</source>
         <translation>کارها</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+45"/>
         <source>empty</source>
         <translation>خالی</translation>
     </message>
     <message>
-        <location line="+85"/>
+        <location line="+88"/>
         <source>Add a task and press Enter</source>
         <translation>یک کار بنویسید و Enter بزنید</translation>
     </message>

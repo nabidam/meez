@@ -241,7 +241,10 @@ bool TestKernel::Harness::load()
     // a narrow breakpoint.
     window->resize(1600, 900);
     window->show();
-    QTest::qWait(50);
+    // The window is offscreen, so exposure is the deterministic readiness signal;
+    // a fixed wait could hand a test an unexposed scene on a slow machine.
+    if (!QTest::qWaitFor([this] { return window->isExposed(); }, 5000))
+        return false;
     return true;
 }
 
@@ -1684,13 +1687,23 @@ void TestKernel::persianMirrorsContentsOnce()
     // through its parent.
     QVERIFY(!layoutMirroringEnabled(board));
 
-    // A deterministic board: the two cards whose inline-start controls are
-    // asserted below. Nothing here is written to disk.
+    // A deterministic board: the four cards whose inline-start controls are
+    // asserted below. Adding Notes creates its file through Board.qml and the
+    // card is removed with that file before the slot ends, so the R12 note tree
+    // KJ8 compares is left exactly as it was. The agenda is read-only.
     while (fa.board->rowCount() > 0)
         QVERIFY(fa.board->removeWidget(0));
     fa.todo->add(QStringLiteral("mirror check"));
     QVERIFY(fa.board->addWidget(QStringLiteral("todo")) >= 0);
     QVERIFY(fa.board->addWidget(QStringLiteral("calendar")) >= 0);
+    const int mirrorNotesIndex = fa.board->addWidget(QStringLiteral("notes"));
+    QVERIFY(mirrorNotesIndex >= 0);
+    const QString mirrorNoteId =
+        fa.board->widgetAt(mirrorNotesIndex).value(QStringLiteral("id")).toString();
+    QVERIFY(!mirrorNoteId.isEmpty());
+    const QString mirrorNotePath = fa.notes->pathFor(mirrorNoteId);
+    QTRY_VERIFY(QFileInfo::exists(mirrorNotePath));
+    QVERIFY(fa.board->addWidget(QStringLiteral("agenda")) >= 0);
 
     QObject *todoCard = nullptr;
     QTRY_VERIFY((todoCard = fa.child("todoCard")) != nullptr);
@@ -1735,6 +1748,42 @@ void TestKernel::persianMirrorsContentsOnce()
     QTRY_VERIFY(selectedItem->width() > 0);
     QTRY_COMPARE(effectiveTextAlignment(selectedItem), int(Qt::AlignRight));
 
+    // The Notes card mirrors too: Edit is inline-end beside the title, so in fa
+    // it moves to the card's left edge (inside the card's own padding), moved
+    // once and not flipped back by a second mirror. The title keeps the inline
+    // start, so its alignment reads back as AlignRight.
+    QObject *notesCard = nullptr;
+    QTRY_VERIFY((notesCard = fa.child("notesCard")) != nullptr);
+    QVERIFY(layoutMirroringEnabled(qobject_cast<QQuickItem *>(notesCard)));
+    QObject *editButton = nullptr;
+    QTRY_VERIFY((editButton = fa.child("notesEditButton")) != nullptr);
+    QQuickItem *editItem = qobject_cast<QQuickItem *>(editButton);
+    QVERIFY(editItem->parentItem() != nullptr);
+    QTRY_VERIFY(editItem->width() > 0);
+    QTRY_VERIFY(qAbs(editItem->x()) < 1.0);
+    QVERIFY(editItem->x() + editItem->width() < editItem->parentItem()->width() / 2.0);
+
+    // And the title is the inline-start text: exactly one flip puts an explicit
+    // AlignLeft at the right edge in fa, which a second mirror would cancel.
+    QObject *notesTitle = nullptr;
+    QTRY_VERIFY((notesTitle = fa.child("notesTitle")) != nullptr);
+    QQuickItem *notesTitleItem = qobject_cast<QQuickItem *>(notesTitle);
+    QTRY_VERIFY(notesTitleItem->width() > 0);
+    QTRY_COMPARE(effectiveTextAlignment(notesTitleItem), int(Qt::AlignRight));
+
+    // The Agenda card's header is anchored at the inline start: in fa the title
+    // begins at the right edge of its header, with the count on the left.
+    QObject *agendaCard = nullptr;
+    QTRY_VERIFY((agendaCard = fa.child("agendaCard")) != nullptr);
+    QVERIFY(layoutMirroringEnabled(qobject_cast<QQuickItem *>(agendaCard)));
+    QObject *agendaTitle = nullptr;
+    QTRY_VERIFY((agendaTitle = fa.child("agendaTitle")) != nullptr);
+    QQuickItem *agendaTitleItem = qobject_cast<QQuickItem *>(agendaTitle);
+    QVERIFY(agendaTitleItem->parentItem() != nullptr);
+    QTRY_VERIFY(agendaTitleItem->width() > 0);
+    QTRY_VERIFY(qAbs(agendaTitleItem->x() + agendaTitleItem->width()
+                     - agendaTitleItem->parentItem()->width()) < 1.0);
+
     // The toolbar row mirrors its order: "Edit layout" sits at the right end, and
     // every button is still a tab stop with a name (a11y covers the latter).
     board->setProperty("editing", true);
@@ -1745,6 +1794,13 @@ void TestKernel::persianMirrorsContentsOnce()
     QTRY_VERIFY(rowItem->childItems().size() >= 2);
     QTRY_VERIFY(rowItem->childItems().first()->x() > rowItem->childItems().last()->x());
     board->setProperty("editing", false);
+
+    // R12: the scratch Notes card created one file. Remove the card and that file
+    // so the note tree KJ8 digests is exactly the one this slot started with.
+    const int scratchNotesIndex = indexOfWidgetType(fa.board.get(), QStringLiteral("notes"));
+    QVERIFY(scratchNotesIndex >= 0);
+    QVERIFY(fa.board->removeWidget(scratchNotesIndex));
+    QVERIFY(QFile::remove(mirrorNotePath));
 
     QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
     QTest::qWait(50);

@@ -77,5 +77,7 @@ private:
     static QString resolvePath(const QString &configured);
 
     QJsonObject m_root;
-    bool m_loaded = true;
+    // Fail closed: a Config that has not read the file must never save over it.
+    // Only load() sets this true (on a first run, after seeding the defaults).
+    bool m_loaded = false;
 };

@@ -240,9 +240,12 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
 
+                // The row is inside the mirrored card, so the arrow glyphs are
+                // bound to the locale direction: "previous" always points at the
+                // reading start, and the accessible name stays the same (R5).
                 NavButton {
                     objectName: "calendarPrevButton"
-                    label: "\u2039"
+                    label: locale.rtl ? "\u203A" : "\u2039"
                     accessibleName: qsTr("Previous month")
                     onTapped: root.goPrevious()
                 }
@@ -256,7 +259,7 @@ Item {
 
                 NavButton {
                     objectName: "calendarNextButton"
-                    label: "\u203A"
+                    label: locale.rtl ? "\u2039" : "\u203A"
                     accessibleName: qsTr("Next month")
                     onTapped: root.goNext()
                 }

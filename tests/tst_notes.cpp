@@ -38,6 +38,7 @@ private slots:
     void externalDeleteIsReported();
     void watcherReportsAnUnreadableNote();
     void scanKeepsWatchingExistingNotes();
+    void recreatedDirectoryIsWatchedAgain();
     void markdownRendersTheDocumentedSubset();
     void markdownRendersAutolinks();
     void markdownFallsBackToEscapedPlainText();
@@ -631,6 +632,42 @@ void TestNotes::scanKeepsWatchingExistingNotes()
     QTRY_COMPARE_WITH_TIMEOUT(external.count(), 1, 5000);
     QCOMPARE(external.at(0).at(0).toString(), id);
     QCOMPARE(notes.read(id), QStringLiteral("# two"));
+}
+
+void TestNotes::recreatedDirectoryIsWatchedAgain()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString directory = temp.filePath(QStringLiteral("notes"));
+    NotesLibrary notes(directory);
+
+    QVERIFY(notes.write(QStringLiteral("w_notes_before"), QStringLiteral("# before")));
+    QTest::qWait(150); // let the watcher absorb the library's own write
+    const int revisionBefore = notes.revision();
+
+    // Delete the directory behind the library's back and give the watcher one
+    // event-loop turn to notice. The missing-directory scan must arm the parent
+    // watch now: recreating the directory is only an event through that watch.
+    QVERIFY(QDir(directory).removeRecursively());
+    QTest::qWait(200);
+    QVERIFY(QDir().mkpath(directory));
+    // The first scan of the recreated (empty) directory reports the old note as
+    // gone. Waiting for that revision makes the spies below about the new note
+    // only, instead of racing the deletion event.
+    QTRY_COMPARE_WITH_TIMEOUT(notes.revision(), revisionBefore + 1, 5000);
+
+    QSignalSpy changed(&notes, &NotesLibrary::changed);
+    QSignalSpy external(&notes, &NotesLibrary::notesChanged);
+
+    QFile file(directory + QStringLiteral("/w_notes_after.md"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QVERIFY(file.write("# after") > 0);
+    file.close();
+
+    QTRY_COMPARE_WITH_TIMEOUT(external.count(), 1, 5000);
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(external.at(0).at(0).toString(), QStringLiteral("w_notes_after"));
+    QCOMPARE(notes.read(QStringLiteral("w_notes_after")), QStringLiteral("# after"));
 }
 
 void TestNotes::markdownRendersTheDocumentedSubset()

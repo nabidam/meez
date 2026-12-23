@@ -14,6 +14,10 @@ FocusScope {
     property string original: ""
     property bool saveFailed: false
     property string saveError: ""
+    // A read failure is not a save failure, but it is shown in the same place:
+    // opening the editor on a file that could not be read must not present a
+    // blank, editable draft that looks like the note's content (R7).
+    property string readError: ""
     // R7: an open editor owns the file until Save or Cancel. A change made
     // elsewhere is announced, never applied over the draft: the user's text is
     // theirs. Saving then replaces the file, which is what the notice says.
@@ -26,7 +30,7 @@ FocusScope {
     readonly property bool dirty: draft !== original
     readonly property string problem: saveFailed
                                       ? qsTr("Could not save this note. %1").arg(root.saveError)
-                                      : ""
+                                      : root.readError
 
     signal closed()
 
@@ -41,8 +45,13 @@ FocusScope {
     function load() {
         if (root.widgetId.length === 0)
             return
+        // A read that failed returns empty, exactly like an empty note. Consult
+        // the library's per-card error before adopting that empty string: a
+        // failed read must never look like an empty file the user can type over
+        // (R7).
         root.original = notesLibrary.read(root.widgetId)
-        root.draft = root.original
+        root.readError = notesLibrary.lastErrorFor(root.widgetId)
+        root.draft = root.readError.length > 0 ? "" : root.original
         root.saveFailed = false
         root.externalChange = false
         root.fileMissing = !notesLibrary.exists(root.widgetId)
@@ -73,10 +82,16 @@ FocusScope {
     }
 
     function save() {
+        // Save stays disabled, and this guard keeps Ctrl+Enter honest, while the
+        // file that could not be read is still on disk: writing would replace
+        // bytes the user never saw (R7).
+        if (root.readError.length > 0)
+            return
         if (notesLibrary.write(root.widgetId, root.draft)) {
             root.original = root.draft
             root.saveFailed = false
             root.saveError = ""
+            root.readError = ""
             root.externalChange = false
             root.fileMissing = false
             root.closed()
@@ -235,6 +250,10 @@ FocusScope {
                     id: area
                     objectName: "noteEditorText"
                     textFormat: TextEdit.PlainText
+                    // A draft that opened on a read failure is a notice, not an
+                    // editable copy: the text area refuses input so no one types
+                    // over a file the app could not show (R7).
+                    readOnly: root.readError.length > 0
                     wrapMode: TextEdit.Wrap
                     selectByMouse: true
                     color: theme.text
@@ -289,8 +308,10 @@ FocusScope {
                         label: qsTr("Save")
                         primary: true
                         // A clean draft still saves when the file disappeared:
-                        // Save recreates it (PLAN section 4, Note editor).
-                        enabled: root.dirty || root.fileMissing
+                        // Save recreates it (PLAN section 4, Note editor). An
+                        // unreadable file is the one case that stays closed.
+                        enabled: (root.dirty || root.fileMissing)
+                                 && root.readError.length === 0
                         onTapped: root.save()
                     }
                 }
