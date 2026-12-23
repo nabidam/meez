@@ -213,6 +213,13 @@ The board owns no file it did not create: removing a Notes, Calendar or Agenda c
 and config migration and locale switches leave every pre-existing note and `.ics` byte-identical
 (R12). Notes and calendar are files the user can read, edit and diff without Meez.
 
+Recurrences are expanded once, when the calendar files are read, across
+`today − 365 … today + 730`. The query methods read no clock of their own: `monthView()` reports that
+span (`rangeStartIso`/`rangeEndIso`) and flags a month outside it (`outsideRange`), and the card shows
+"This month is outside the loaded calendar range." instead of an empty grid, so a month the cache
+cannot see is never presented as one with no events. Widening or removing that horizon is a change to
+`CalendarService`, not to the card.
+
 ---
 
 ## 5. Window and Hyprland integration

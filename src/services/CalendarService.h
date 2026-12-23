@@ -16,9 +16,13 @@ class QTimer;
 // parsing, recurrence expansion and time-zone handling; this class owns the merge,
 // the cached occurrences and the day/agenda/month queries (R8, R9, R10).
 //
-// There is no second clock: the caller supplies "today" to monthView(), and the
-// agenda starts from the date it is given. The five-minute timer only reloads the
-// files, and stops while the window is inactive.
+// There is no second clock in the queries: the caller supplies "today" to
+// monthView(), and the agenda starts from the date it is given. Recurrences are
+// materialized once, in load(), across today-365 … today+730; monthView() reports
+// that window as rangeStartIso/rangeEndIso and sets outsideRange for an anchor it
+// cannot answer, so a month beyond it is never shown as an honestly empty one.
+// The five-minute timer only reloads the files, and stops while the window is
+// inactive.
 class CalendarService : public QObject
 {
     Q_OBJECT
@@ -79,6 +83,11 @@ private:
 
     QStringList m_paths;
     QVector<Occurrence> m_events;
+    // The span load() materialized. monthView() answers only inside it and says so
+    // for an anchor outside, so the card never implies "no events" for a month the
+    // service cannot see.
+    QDate m_windowFrom;
+    QDate m_windowTo;
     QString m_lastError;
     int m_revision = 0;
     bool m_active = true;

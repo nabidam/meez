@@ -223,8 +223,10 @@ void CalendarService::load()
     }
 
     const QDate today = QDate::currentDate();
-    const QDateTime from(today.addDays(-kPastDays), QTime(0, 0));
-    const QDateTime to(today.addDays(kFutureDays), QTime(23, 59, 59));
+    m_windowFrom = today.addDays(-kPastDays);
+    m_windowTo = today.addDays(kFutureDays);
+    const QDateTime from(m_windowFrom, QTime(0, 0));
+    const QDateTime to(m_windowTo, QTime(23, 59, 59));
 
     if (!merged->events().isEmpty()) {
         KCalendarCore::OccurrenceIterator it(*merged, from, to);
@@ -378,6 +380,12 @@ QVariantMap CalendarService::monthView(const QString &anchorIso, const QString &
 
     const int monthLength = calendar.daysInMonth(month, year);
     const QDate next = monthLength > 0 ? first.addDays(monthLength) : first.addMonths(1);
+    const QDate lastInMonth = next.addDays(-1);
+
+    // The card must not present a month the cache cannot see as an empty month.
+    // The window comes from load(), never from a clock read here.
+    const bool outsideRange = !m_windowFrom.isValid() || !m_windowTo.isValid()
+                              || lastInMonth < m_windowFrom || first > m_windowTo;
 
     return {
         {QStringLiteral("system"), resolvedSystem},
@@ -386,6 +394,11 @@ QVariantMap CalendarService::monthView(const QString &anchorIso, const QString &
         {QStringLiteral("anchorIso"), anchor.toString(Qt::ISODate)},
         {QStringLiteral("prevAnchorIso"), first.addDays(-1).toString(Qt::ISODate)},
         {QStringLiteral("nextAnchorIso"), next.toString(Qt::ISODate)},
+        {QStringLiteral("rangeStartIso"),
+         m_windowFrom.isValid() ? m_windowFrom.toString(Qt::ISODate) : QString()},
+        {QStringLiteral("rangeEndIso"),
+         m_windowTo.isValid() ? m_windowTo.toString(Qt::ISODate) : QString()},
+        {QStringLiteral("outsideRange"), outsideRange},
         {QStringLiteral("cells"), cells},
     };
 }

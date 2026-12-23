@@ -17,6 +17,7 @@ commit subject carries `[001-m3/Ux]`.
 | F1 | done | 2026-12-23 | Calendar merge dedupe, local time zones, no second clock (U1 review) |
 | F2 | done | 2026-12-23 | Config read guard, notes error channels, symlink refusal, watcher truth (U1 review) |
 | F3 | done | 2026-12-23 | Link contrast, autolinks, editor recreate, agenda day dependency, locale traps (U1 review) |
+| F4 | done | 2026-12-23 | Calendar range honesty: monthView names its materialized window and flags unseen months (branch review) |
 
 ## Measurement
 

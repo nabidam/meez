@@ -44,6 +44,7 @@ private slots:
     void monthViewPinsJalaliEsfand();
     void monthNavigationChainsAcrossYearBoundaries();
     void monthViewCountsEventsPerLocalDay();
+    void monthViewReportsItsWindow();
     void exdateIsExcluded();
     void recurrenceIdReplacesOneOccurrence();
     void malformedFileIsIsolated();
@@ -775,6 +776,51 @@ void TestCalendar::monthNavigationChainsAcrossYearBoundaries()
     QCOMPARE(esfandAgain.value(QStringLiteral("year")).toInt(), 1404);
     QCOMPARE(esfandAgain.value(QStringLiteral("month")).toInt(), 12);
     QCOMPARE(inMonthCount(esfandAgain), 29);
+}
+
+void TestCalendar::monthViewReportsItsWindow()
+{
+    // R10: the card must not dress an unseen month up as an empty one. load()
+    // materializes today-365 … today+730 and monthView() reports that span; an
+    // anchor outside it is flagged instead of answered with 0 events per cell.
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    CalendarService service({temp.path()});
+    const QDate today = QDate::currentDate();
+
+    const QVariantMap current =
+        service.monthView(today.toString(Qt::ISODate), QStringLiteral("gregorian"),
+                          today.dayOfWeek(), today.toString(Qt::ISODate));
+    QVERIFY(!current.isEmpty());
+    QCOMPARE(current.value(QStringLiteral("outsideRange")).toBool(), false);
+    QCOMPARE(current.value(QStringLiteral("rangeStartIso")).toString(),
+             today.addDays(-365).toString(Qt::ISODate));
+    QCOMPARE(current.value(QStringLiteral("rangeEndIso")).toString(),
+             today.addDays(730).toString(Qt::ISODate));
+
+    // Inside the far edge, still answered normally.
+    const QDate inside = today.addDays(700);
+    const QVariantMap near =
+        service.monthView(inside.toString(Qt::ISODate), QStringLiteral("gregorian"),
+                          today.dayOfWeek(), today.toString(Qt::ISODate));
+    QCOMPARE(near.value(QStringLiteral("outsideRange")).toBool(), false);
+
+    // Beyond the horizon: flagged, and the grid is still a real 42-cell month.
+    const QDate beyond = today.addMonths(30);
+    const QVariantMap far =
+        service.monthView(beyond.toString(Qt::ISODate), QStringLiteral("gregorian"),
+                          today.dayOfWeek(), today.toString(Qt::ISODate));
+    QCOMPARE(far.value(QStringLiteral("outsideRange")).toBool(), true);
+    QCOMPARE(cellsOf(far).size(), 42);
+    QCOMPARE(far.value(QStringLiteral("year")).toInt(), beyond.year());
+
+    // The same flag protects the past edge; the window is symmetric in intent.
+    const QVariantMap old =
+        service.monthView(today.addMonths(-18).toString(Qt::ISODate),
+                          QStringLiteral("gregorian"), today.dayOfWeek(),
+                          today.toString(Qt::ISODate));
+    QCOMPARE(old.value(QStringLiteral("outsideRange")).toBool(), true);
 }
 
 void TestCalendar::monthViewCountsEventsPerLocalDay()

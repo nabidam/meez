@@ -146,6 +146,11 @@
         <source>+%1 more</source>
         <translation>%1 مورد دیگر</translation>
     </message>
+    <message>
+        <location line="+4"/>
+        <source>This month is outside the loaded calendar range.</source>
+        <translation>این ماه بیرون از بازهٔ تقویم بارگذاری‌شده است.</translation>
+    </message>
 </context>
 <context>
     <name>CalendarService</name>
