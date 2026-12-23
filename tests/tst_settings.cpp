@@ -24,6 +24,7 @@ private slots:
     void boardResolvesBuiltInDefaults();
     void builtInSchemasAreValid();
     void builtInDefaultsReproduceTodaysOutput();
+    void notesAndAgendaSchemasMatchThePlan();
 };
 
 namespace {
@@ -349,6 +350,69 @@ void TestSettings::builtInDefaultsReproduceTodaysOutput()
     QCOMPARE(shortcuts->defaults().value(QStringLiteral("title")).toString(),
              QStringLiteral("Apps"));
     QVERIFY(!shortcuts->defaults().contains(QStringLiteral("columns")));
+}
+
+void TestSettings::notesAndAgendaSchemasMatchThePlan()
+{
+    // U4/R9 and PLAN §4: the Agenda card's only settings are a title and a 1–14
+    // day window that defaults to a week. Pinned exactly, so an extra field or a
+    // changed default is a deliberate spec change and never a quiet one.
+    const SettingsSchema *agenda = WidgetCatalog::schemaFor(QStringLiteral("agenda"));
+    QVERIFY(agenda);
+    QCOMPARE(agenda->fields().size(), 2);
+
+    QStringList keys;
+    for (const SettingsField &field : agenda->fields())
+        keys.append(field.key);
+    keys.sort();
+    QCOMPARE(keys, (QStringList{QStringLiteral("days"), QStringLiteral("title")}));
+
+    const SettingsField *title = agenda->field(QStringLiteral("title"));
+    QVERIFY(title);
+    QCOMPARE(title->type, SettingsField::String);
+    QCOMPARE(title->title, QStringLiteral("Title"));
+    QCOMPARE(title->defaultValue.toString(), QStringLiteral("Agenda"));
+    QCOMPARE(title->maxLength, 40);
+    QVERIFY(!title->required);
+
+    const SettingsField *days = agenda->field(QStringLiteral("days"));
+    QVERIFY(days);
+    QCOMPARE(days->type, SettingsField::Integer);
+    QCOMPARE(days->title, QStringLiteral("Days"));
+    QVERIFY(days->hasMinimum);
+    QCOMPARE(days->minimum, 1.0);
+    QVERIFY(days->hasMaximum);
+    QCOMPARE(days->maximum, 14.0);
+    QCOMPARE(days->defaultValue.toInt(), 7);
+
+    // The bounds are enforced, not decorative: the edge values pass, one past
+    // either edge is refused with a message the generated form can show.
+    QVERIFY(agenda->errorFor(QStringLiteral("days"), 1).isEmpty());
+    QVERIFY(agenda->errorFor(QStringLiteral("days"), 14).isEmpty());
+    QVERIFY(!agenda->errorFor(QStringLiteral("days"), 0).isEmpty());
+    QVERIFY(!agenda->errorFor(QStringLiteral("days"), 15).isEmpty());
+    QVERIFY(!agenda->errorFor(QStringLiteral("days"), 7.5).isEmpty());
+    QVERIFY(!agenda->errorFor(QStringLiteral("title"),
+                              QString(41, QLatin1Char('x'))).isEmpty());
+    QVERIFY(agenda->errorFor(QStringLiteral("title"),
+                             QString(40, QLatin1Char('x'))).isEmpty());
+
+    // What a fresh card resolves to without writing anything to config.json.
+    const QJsonObject agendaDefaults = agenda->defaults();
+    QCOMPARE(agendaDefaults.value(QStringLiteral("days")).toInt(), 7);
+    QCOMPARE(agendaDefaults.value(QStringLiteral("title")).toString(),
+             QStringLiteral("Agenda"));
+
+    // The Notes card keeps one field, its title, defaulting to Notes.
+    const SettingsSchema *notes = WidgetCatalog::schemaFor(QStringLiteral("notes"));
+    QVERIFY(notes);
+    QCOMPARE(notes->fields().size(), 1);
+    const SettingsField *notesTitle = notes->field(QStringLiteral("title"));
+    QVERIFY(notesTitle);
+    QCOMPARE(notesTitle->type, SettingsField::String);
+    QCOMPARE(notesTitle->defaultValue.toString(), QStringLiteral("Notes"));
+    QCOMPARE(notes->defaults().value(QStringLiteral("title")).toString(),
+             QStringLiteral("Notes"));
 }
 
 QTEST_MAIN(TestSettings)

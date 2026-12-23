@@ -81,6 +81,8 @@ Item {
     LayoutMirroring.childrenInherit: true
 
     Column {
+        id: content
+
         anchors.fill: parent
         anchors.margins: root.pad
         spacing: Math.round(root.pad * 0.4)
@@ -113,9 +115,12 @@ Item {
             }
         }
 
-        // Error: the calendar path could not be read. Not an empty agenda.
+        // Error: the calendar path could not be read. Not an empty agenda, and
+        // never shown together with one of the empty sentences below.
         Text {
             id: errorText
+
+            objectName: "agendaError"
             width: parent.width
             visible: calendar.lastError.length > 0
             text: calendar.lastError
@@ -127,6 +132,8 @@ Item {
         // Empty states: no calendar events at all, versus nothing in this window.
         Text {
             id: emptyText
+
+            objectName: "agendaEmpty"
             width: parent.width
             visible: calendar.lastError.length === 0 && root.rows.length === 0
             text: calendar.eventCount === 0
@@ -137,17 +144,54 @@ Item {
             wrapMode: Text.WordWrap
         }
 
+        // Read-only rows: no selection, no tab stop. Hover is the only way into
+        // the list; while the pointer is over it the arrows scroll, and the wheel
+        // goes through Flickable. Column skips the hidden texts, so only a visible
+        // sentence takes height away from the list.
         ListView {
             id: list
 
+            objectName: "agendaList"
             width: parent.width
-            height: Math.max(0, root.height - root.pad * 2 - header.height
-                             - errorText.height - emptyText.height
-                             - parent.spacing * 2)
+            height: Math.max(0, content.height - header.height
+                             - (errorText.visible ? errorText.height : 0)
+                             - (emptyText.visible ? emptyText.height : 0)
+                             - content.spacing * (1 + (errorText.visible ? 1 : 0)
+                                                  + (emptyText.visible ? 1 : 0)))
             visible: root.rows.length > 0
             clip: true
             model: root.rows
             boundsBehavior: Flickable.StopAtBounds
+
+            // R9: rows are not tab stops and nothing is selectable. Hover is the
+            // only way into the list's focus, so the board's edit-mode arrows keep
+            // the keyboard while the card is being moved or resized.
+            activeFocusOnTab: false
+            keyNavigationEnabled: false
+
+            Keys.onUpPressed: function(event) {
+                list.contentY = Math.max(list.originY, list.contentY - list.height * 0.25)
+                event.accepted = true
+            }
+            Keys.onDownPressed: function(event) {
+                const limit = Math.max(list.originY, list.contentHeight - list.height)
+                list.contentY = Math.min(limit, list.contentY + list.height * 0.25)
+                event.accepted = true
+            }
+
+            HoverHandler {
+                id: hover
+
+                // Hover is the only way in and out of the list's keyboard focus.
+                // `forceActiveFocus` is deliberate: the board root may hold the
+                // active focus, and a plain `focus: true` would not win the scope.
+                onHoveredChanged: {
+                    if (hovered)
+                        list.forceActiveFocus()
+                    else
+                        list.focus = false
+                }
+            }
 
             ScrollBar.vertical: ScrollBar {
                 policy: list.contentHeight > list.height ? ScrollBar.AsNeeded

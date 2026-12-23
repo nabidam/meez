@@ -38,6 +38,7 @@ private slots:
     void timedEventCrossesLocalMidnight();
     void allDayMultiDayIsInclusiveAndDateOnly();
     void agendaRejectsInvalidFromAndOrders();
+    void agendaWindowIsClampedToDays();
     void monthViewHas42CellsAndMarksLocalDay();
     void exdateIsExcluded();
     void recurrenceIdReplacesOneOccurrence();
@@ -398,6 +399,81 @@ void TestCalendar::agendaRejectsInvalidFromAndOrders()
     QCOMPARE(titles(groups.at(0).toMap().value(QStringLiteral("events")).toList()),
              (QStringList{QStringLiteral("All day"), QStringLiteral("Early"),
                           QStringLiteral("Late")}));
+}
+
+void TestCalendar::agendaWindowIsClampedToDays()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    const QDate base = baseDay();
+    const QDate lastIn14 = base.addDays(13);
+    const QDate firstOutside14 = base.addDays(14);
+
+    // Insertion order is deliberately not display order: the service sorts.
+    QString events;
+    events += eventBlock(QStringLiteral("window-far"),
+                         QStringLiteral("DTSTART:%1\r\n").arg(stampUtc(lastIn14, QTime(9, 0))),
+                         QStringLiteral("DTEND:%1\r\n").arg(stampUtc(lastIn14, QTime(10, 0))),
+                         QStringLiteral("Far"));
+    events += eventBlock(QStringLiteral("window-late"),
+                         QStringLiteral("DTSTART:%1\r\n").arg(stampUtc(base, QTime(15, 0))),
+                         QStringLiteral("DTEND:%1\r\n").arg(stampUtc(base, QTime(16, 0))),
+                         QStringLiteral("Late"));
+    events += eventBlock(QStringLiteral("window-allday"),
+                         QStringLiteral("DTSTART;VALUE=DATE:%1\r\n").arg(stampDate(base)),
+                         QStringLiteral("DTEND;VALUE=DATE:%1\r\n").arg(stampDate(base.addDays(1))),
+                         QStringLiteral("All day"));
+    events += eventBlock(QStringLiteral("window-early"),
+                         QStringLiteral("DTSTART:%1\r\n").arg(stampUtc(base, QTime(8, 0))),
+                         QStringLiteral("DTEND:%1\r\n").arg(stampUtc(base, QTime(9, 0))),
+                         QStringLiteral("Early"));
+    events += eventBlock(QStringLiteral("window-too-far"),
+                         QStringLiteral("DTSTART:%1\r\n")
+                             .arg(stampUtc(firstOutside14, QTime(9, 0))),
+                         QStringLiteral("DTEND:%1\r\n")
+                             .arg(stampUtc(firstOutside14, QTime(10, 0))),
+                         QStringLiteral("Too far"));
+    QVERIFY(!writeCalendar(temp.path(), QStringLiteral("window.ics"), events).isEmpty());
+
+    CalendarService service({temp.path()});
+
+    // One day: the anchor only. All-day first, then timed by start, whatever
+    // order the file listed them in.
+    const QVariantList one = service.agenda(base.toString(Qt::ISODate), 1);
+    QCOMPARE(one.size(), 1);
+    QCOMPARE(one.at(0).toMap().value(QStringLiteral("dayIso")).toString(),
+             base.toString(Qt::ISODate));
+    QCOMPARE(titles(one.at(0).toMap().value(QStringLiteral("events")).toList()),
+             (QStringList{QStringLiteral("All day"), QStringLiteral("Early"),
+                          QStringLiteral("Late")}));
+
+    // Fourteen days: the anchor to anchor+13. The +14 event is outside the
+    // window, the eleven empty days between are omitted, and the two groups stay
+    // in ascending day order.
+    const QVariantList fourteen = service.agenda(base.toString(Qt::ISODate), 14);
+    QCOMPARE(fourteen.size(), 2);
+    QCOMPARE(fourteen.at(0).toMap().value(QStringLiteral("dayIso")).toString(),
+             base.toString(Qt::ISODate));
+    QCOMPARE(fourteen.at(1).toMap().value(QStringLiteral("dayIso")).toString(),
+             lastIn14.toString(Qt::ISODate));
+    QCOMPARE(titles(fourteen.at(1).toMap().value(QStringLiteral("events")).toList()),
+             QStringList{QStringLiteral("Far")});
+
+    QStringList allTitles;
+    for (const QVariant &group : fourteen)
+        allTitles += titles(group.toMap().value(QStringLiteral("events")).toList());
+    QVERIFY(!allTitles.contains(QStringLiteral("Too far")));
+
+    // The window is clamped to 1…14, not trusted from the setting: 0 behaves as
+    // one day, 99 as fourteen. Both are the same answer as the pinned edges.
+    QCOMPARE(service.agenda(base.toString(Qt::ISODate), 0), one);
+    QCOMPARE(service.agenda(base.toString(Qt::ISODate), 99), fourteen);
+    QCOMPARE(service.agenda(base.toString(Qt::ISODate), -7), one);
+
+    // A window with no events at all is empty: the card owns the sentence for
+    // "nothing coming up", the service never invents a group.
+    QVERIFY(service.agenda(base.addDays(1).toString(Qt::ISODate), 7).isEmpty());
 }
 
 void TestCalendar::monthViewHas42CellsAndMarksLocalDay()

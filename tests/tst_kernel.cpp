@@ -23,10 +23,12 @@
 #include <QQuickItem>
 #include <QRegularExpression>
 #include <QQuickWindow>
+#include <QSaveFile>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QVariantMap>
+#include <QWheelEvent>
 #include <QtTest>
 
 #include <functional>
@@ -46,8 +48,12 @@ private slots:
     void kj2AddingNotesCreatesAFile();
     void kj3EditingRendersAndPersists();
     void kj4AgendaShowsIcsEventsOnce();
+    void kj4AgendaDaysSettingDrivesTheWindow();
+    void kj4AgendaFollowsIcsChanges();
+    void agendaRowsAreReadOnlyAndScrollWhileHovered();
     void kj5RemovedNoteSurvivesAndTheNextIdIsFresh();
     void editorRecreatesADeletedNote();
+    void agendaEmptyStatesAreDistinct();
     void persianMirrorsAndRendersJalali();
     void cleanup();
 
@@ -79,6 +85,7 @@ private:
     QString m_notesId;
     QString m_notesMarkdown;
     QString m_timedTitle;
+    QString m_fixturePath;
     std::unique_ptr<Harness> m_en;
 };
 
@@ -284,6 +291,20 @@ QByteArray readBytes(const QString &path)
     return file.readAll();
 }
 
+// A whole-file rewrite, the way the app writes: the watcher must see one finished
+// file, never a half-written one that would register as a broken calendar.
+bool writeBytes(const QString &path, const QByteArray &bytes)
+{
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return false;
+    if (file.write(bytes) != bytes.size()) {
+        file.cancelWriting();
+        return false;
+    }
+    return file.commit();
+}
+
 QStringList eventTitles(const QVariantList &events)
 {
     QStringList titles;
@@ -326,7 +347,8 @@ void TestKernel::initTestCase()
     config.load();
     const QString directory = config.calendarPaths().value(0);
     m_timedTitle = QStringLiteral("Kernel review");
-    QVERIFY(!fixtureCalendar(directory, QDate::currentDate(), m_timedTitle).isEmpty());
+    m_fixturePath = fixtureCalendar(directory, QDate::currentDate(), m_timedTitle);
+    QVERIFY(!m_fixturePath.isEmpty());
 
     m_en = std::make_unique<Harness>(QStringLiteral("en"));
     QVERIFY(m_en->load());
@@ -567,6 +589,206 @@ void TestKernel::kj4AgendaShowsIcsEventsOnce()
     QVERIFY(sawTimed);
 }
 
+void TestKernel::kj4AgendaDaysSettingDrivesTheWindow()
+{
+    // R9: the next `days` local days are the card's window, and the setting takes
+    // effect on the live card through BoardModel: no reload, no new delegate.
+    QObject *card = m_en->child("agendaCard");
+    QVERIFY(card != nullptr);
+
+    int index = -1;
+    for (int i = 0; i < m_en->board->rowCount(); ++i) {
+        if (m_en->board->widgetAt(i).value(QStringLiteral("type")).toString()
+            == QLatin1String("agenda")) {
+            index = i;
+            break;
+        }
+    }
+    QVERIFY(index >= 0);
+
+    const auto labels = [&card]() {
+        return rowLabels(card->property("rows").toList());
+    };
+
+    QCOMPARE(card->property("days").toInt(), 7);
+    QTRY_VERIFY(labels().contains(m_timedTitle)); // tomorrow, day two of seven
+
+    // One day: today only, so tomorrow's timed event leaves the card and today's
+    // all-day and weekly occurrence stay.
+    QVERIFY(m_en->board->setWidgetSettings(index, QVariantMap{{QStringLiteral("days"), 1}}));
+    QTRY_COMPARE(card->property("days").toInt(), 1);
+    QTRY_VERIFY(!labels().contains(m_timedTitle));
+    QVERIFY(labels().contains(QStringLiteral("Release day")));
+    QVERIFY(labels().contains(QStringLiteral("Standup")));
+
+    // Fourteen days: the same card sees the event again. Nothing but the setting
+    // changed, and no second card was created.
+    QVERIFY(m_en->board->setWidgetSettings(index, QVariantMap{{QStringLiteral("days"), 14}}));
+    QTRY_COMPARE(card->property("days").toInt(), 14);
+    QTRY_VERIFY(labels().contains(m_timedTitle));
+    QCOMPARE(m_en->children("agendaCard").size(), 1);
+
+    // Back to the documented default, so the rest of the journey sees KJ4's board.
+    QVERIFY(m_en->board->setWidgetSettings(index, QVariantMap{{QStringLiteral("days"), 7}}));
+    QTRY_COMPARE(card->property("days").toInt(), 7);
+    QCOMPARE(card->property("eventCount").toInt(), 3); // today's two, tomorrow's one
+}
+
+void TestKernel::kj4AgendaFollowsIcsChanges()
+{
+    // R9/R8: a change to the configured .ics reaches the card through the watcher,
+    // with the same harness, the same service and the same card.
+    QObject *card = m_en->child("agendaCard");
+    QVERIFY(card != nullptr);
+    QVERIFY(!m_fixturePath.isEmpty());
+
+    const auto labels = [&card]() {
+        return rowLabels(card->property("rows").toList());
+    };
+    const QString title = QStringLiteral("Live agenda event");
+    QVERIFY(!labels().contains(title));
+
+    const QByteArray original = readBytes(m_fixturePath);
+    QVERIFY(!original.isEmpty());
+    const int baselineCount = m_en->calendar->eventCount();
+    QVERIFY(m_en->calendar->lastError().isEmpty());
+
+    // Append one timed event, tomorrow at 11:00, inside the seven-day window.
+    const QDate tomorrow = QDate::currentDate().addDays(1);
+    const QString block =
+        QStringLiteral("BEGIN:VEVENT\r\n"
+                       "UID:kernel-live\r\n"
+                       "DTSTAMP:20260101T000000Z\r\n"
+                       "DTSTART:%1\r\n"
+                       "DTEND:%2\r\n"
+                       "SUMMARY:%3\r\n"
+                       "END:VEVENT\r\n")
+            .arg(icsDateTime(tomorrow, QTime(11, 0)),
+                 icsDateTime(tomorrow, QTime(12, 0)), title);
+    QByteArray updated = original;
+    QVERIFY(updated.contains("END:VCALENDAR"));
+    updated.replace("END:VCALENDAR", block.toUtf8() + "END:VCALENDAR");
+
+    const int before = m_en->calendar->revision();
+    QVERIFY(writeBytes(m_fixturePath, updated));
+
+    QTRY_VERIFY_WITH_TIMEOUT(m_en->calendar->revision() != before, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(m_en->calendar->eventCount(), baselineCount + 1, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(labels().contains(title), 5000);
+    QCOMPARE(labels().count(title), 1); // one occurrence, not one per reload
+    QVERIFY(m_en->calendar->lastError().isEmpty());
+
+    // The card is not one of the empty states any more: a visible list, no
+    // sentence competing with it.
+    QObject *list = m_en->child("agendaList");
+    QObject *empty = m_en->child("agendaEmpty");
+    QObject *error = m_en->child("agendaError");
+    QVERIFY(list != nullptr);
+    QVERIFY(empty != nullptr);
+    QVERIFY(error != nullptr);
+    QVERIFY(list->property("visible").toBool());
+    QVERIFY(!empty->property("visible").toBool());
+    QVERIFY(!error->property("visible").toBool());
+
+    // Remove the event: the row disappears and later slots see KJ4's fixture.
+    QVERIFY(writeBytes(m_fixturePath, original));
+    QTRY_VERIFY_WITH_TIMEOUT(!labels().contains(title), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(m_en->calendar->eventCount(), baselineCount, 5000);
+    QVERIFY(labels().contains(m_timedTitle));
+    QCOMPARE(labels().count(QStringLiteral("Release day")), 1);
+    QVERIFY(m_en->calendar->lastError().isEmpty());
+    QCOMPARE(readBytes(m_fixturePath), original);
+}
+
+void TestKernel::agendaRowsAreReadOnlyAndScrollWhileHovered()
+{
+    // PLAN §4, Agenda card: rows are read-only and not tab stops. The list is the
+    // one scrollable part of the card; it enters focus on hover only, so Tab never
+    // reaches it and nothing in the card is a control.
+    QObject *card = m_en->child("agendaCard");
+    QVERIFY(card != nullptr);
+    QObject *list = m_en->child("agendaList");
+    QVERIFY(list != nullptr);
+
+    QVERIFY2(!list->property("activeFocusOnTab").toBool(),
+             "the agenda list is a tab stop");
+    QVERIFY2(!list->property("keyNavigationEnabled").toBool(),
+             "the agenda list selects rows with the keyboard");
+
+    // No descendant of the card is a tab stop either: no buttons, no a11y entries.
+    bool anyTabStop = false;
+    std::function<void(QQuickItem *)> walk = [&](QQuickItem *item) {
+        for (QQuickItem *kid : item->childItems()) {
+            if (kid->property("activeFocusOnTab").toBool())
+                anyTabStop = true;
+            walk(kid);
+        }
+    };
+    walk(qobject_cast<QQuickItem *>(card));
+    QVERIFY2(!anyTabStop, "the agenda card contains a tab stop");
+
+    QQuickItem *listItem = qobject_cast<QQuickItem *>(list);
+    QVERIFY(listItem);
+    QVERIFY(!listItem->hasActiveFocus());
+
+    // A temporary second calendar file makes the list taller than the card, so the
+    // arrow keys have somewhere to scroll. It is removed before the slot ends, so
+    // the later steps still see KJ4's fixture.
+    const QString burstPath =
+        QFileInfo(m_fixturePath).absolutePath() + QStringLiteral("/kernel-burst.ics");
+    const QDate tomorrow = QDate::currentDate().addDays(1);
+    QByteArray burst("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+                     "PRODID:-//Meez//Kernel burst//EN\r\n");
+    for (int index = 0; index < 40; ++index) {
+        burst += "BEGIN:VEVENT\r\nUID:kernel-burst-" + QByteArray::number(index) + "\r\n"
+                 "DTSTAMP:20260101T000000Z\r\n";
+        burst += "DTSTART:" + icsDateTime(tomorrow, QTime(12, 0).addSecs(index * 60)).toUtf8()
+                 + "\r\n";
+        burst += "DTEND:" + icsDateTime(tomorrow, QTime(12, 15).addSecs(index * 60)).toUtf8()
+                 + "\r\n";
+        burst += "SUMMARY:Burst " + QByteArray::number(index) + "\r\nEND:VEVENT\r\n";
+    }
+    burst += "END:VCALENDAR\r\n";
+    QVERIFY(writeBytes(burstPath, burst));
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("rows").toList().size() > 20, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(listItem->property("contentHeight").toReal()
+                                 > listItem->height(), 5000);
+
+    // Hover is the only way in: the pointer over the list focuses it and the
+    // arrows scroll it. Nothing becomes selected or tab-reachable.
+    const QPointF centre =
+        listItem->mapToScene(QPointF(listItem->width() / 2.0, listItem->height() / 2.0));
+    QTest::mouseMove(m_en->window, centre.toPoint());
+    QTRY_VERIFY_WITH_TIMEOUT(listItem->hasActiveFocus(), 2000);
+    QCOMPARE(listItem->property("contentY").toReal(), qreal(0));
+    QTest::keyClick(m_en->window, Qt::Key_Down);
+    QTRY_VERIFY(listItem->property("contentY").toReal() > 0.0);
+    QTest::keyClick(m_en->window, Qt::Key_Up);
+    QTRY_COMPARE(listItem->property("contentY").toReal(), qreal(0));
+
+    // Leaving the list gives the keyboard back: the arrows do nothing again.
+    QTest::mouseMove(m_en->window, QPoint(1, 1));
+    QTRY_VERIFY_WITH_TIMEOUT(!listItem->hasActiveFocus(), 2000);
+    QTest::keyClick(m_en->window, Qt::Key_Down);
+    QCOMPARE(listItem->property("contentY").toReal(), qreal(0));
+
+    // Back over the list: the wheel scrolls the same list, still with no tab stop
+    // and nothing selected. The flick is animated, so only its direction is
+    // asserted here.
+    QTest::mouseMove(m_en->window, centre.toPoint());
+    QTRY_VERIFY_WITH_TIMEOUT(listItem->hasActiveFocus(), 2000);
+    QWheelEvent wheel(centre, m_en->window->mapToGlobal(centre.toPoint()), QPoint(),
+                      QPoint(0, -120), Qt::NoButton, Qt::NoModifier,
+                      Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(m_en->window, &wheel);
+    QTRY_VERIFY(listItem->property("contentY").toReal() > 0.0);
+
+    QVERIFY(QFile::remove(burstPath));
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("rows").toList().size() < 20, 5000);
+    QVERIFY(m_en->calendar->lastError().isEmpty());
+    QVERIFY(rowLabels(card->property("rows").toList()).contains(m_timedTitle));
+}
+
 void TestKernel::kj5RemovedNoteSurvivesAndTheNextIdIsFresh()
 {
     const QString oldId = m_notesId;
@@ -665,6 +887,90 @@ void TestKernel::editorRecreatesADeletedNote()
     QVERIFY(QFileInfo::exists(path));
     QCOMPARE(readBytes(path), markdown.toUtf8());
     QCOMPARE(m_en->notes->read(id), markdown);
+}
+
+void TestKernel::agendaEmptyStatesAreDistinct()
+{
+    // R9: "nothing in the calendar" and "nothing in this window" are different
+    // sentences, and an unreadable path is an error, not an empty agenda. This
+    // needs an empty calendar, so it builds its own harness while KJ4's fixture is
+    // out of the way and puts the fixture back before the slot ends.
+    const QString directory = QFileInfo(m_fixturePath).absolutePath();
+    const QByteArray fixture = readBytes(m_fixturePath);
+    QVERIFY(!fixture.isEmpty());
+    QVERIFY(QFile::remove(m_fixturePath));
+
+    {
+        Harness empty(QStringLiteral("en"));
+        QVERIFY(empty.load());
+
+        QObject *card = nullptr;
+        QTRY_VERIFY((card = empty.child("agendaCard")) != nullptr);
+        QObject *emptyText = empty.child("agendaEmpty");
+        QObject *errorText = empty.child("agendaError");
+        QObject *list = empty.child("agendaList");
+        QVERIFY(emptyText != nullptr);
+        QVERIFY(errorText != nullptr);
+        QVERIFY(list != nullptr);
+
+        // 1. No calendar events at all.
+        QCOMPARE(empty.calendar->eventCount(), 0);
+        QTRY_VERIFY(emptyText->property("visible").toBool());
+        QCOMPARE(emptyText->property("text").toString(),
+                 QStringLiteral("No calendar events yet."));
+        QVERIFY(!errorText->property("visible").toBool());
+        QVERIFY(!list->property("visible").toBool());
+        QVERIFY(card->property("rows").toList().isEmpty());
+        QCOMPARE(card->property("eventCount").toInt(), 0);
+
+        // 2. An unreadable file is an error and never the empty sentence at the
+        // same time; the count and the labels agree with the zero rows.
+        const QString brokenPath = directory + QStringLiteral("/kernel-broken.ics");
+        QVERIFY(writeBytes(brokenPath,
+                           QByteArray("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n"
+                                      "UID:broken-uid\r\nSUMMARY:Unterminated\r\n")));
+        QTRY_VERIFY_WITH_TIMEOUT(!empty.calendar->lastError().isEmpty(), 5000);
+        QTRY_VERIFY(errorText->property("visible").toBool());
+        QVERIFY(errorText->property("text").toString().contains(
+            QStringLiteral("kernel-broken.ics")));
+        QVERIFY2(!emptyText->property("visible").toBool(),
+                 "an error and an empty sentence are shown at once");
+        QVERIFY(!list->property("visible").toBool());
+        QCOMPARE(card->property("eventCount").toInt(), 0);
+        QCOMPARE(empty.calendar->eventCount(), 0);
+
+        QVERIFY(QFile::remove(brokenPath));
+        QTRY_VERIFY_WITH_TIMEOUT(empty.calendar->lastError().isEmpty(), 5000);
+        QTRY_VERIFY(!errorText->property("visible").toBool());
+        QTRY_VERIFY(emptyText->property("visible").toBool());
+
+        // 3. A calendar with events, none inside the seven-day window: the other
+        // sentence, still not an error.
+        const QDate far = QDate::currentDate().addDays(20);
+        const QString late =
+            QStringLiteral("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+                           "PRODID:-//Meez//Kernel late//EN\r\n"
+                           "BEGIN:VEVENT\r\nUID:kernel-late\r\n"
+                           "DTSTAMP:20260101T000000Z\r\n"
+                           "DTSTART:%1\r\nDTEND:%2\r\nSUMMARY:Later on\r\n"
+                           "END:VEVENT\r\nEND:VCALENDAR\r\n")
+                .arg(icsDateTime(far, QTime(9, 0)), icsDateTime(far, QTime(10, 0)));
+        const QString latePath = directory + QStringLiteral("/kernel-late.ics");
+        QVERIFY(writeBytes(latePath, late.toUtf8()));
+        QTRY_COMPARE_WITH_TIMEOUT(empty.calendar->eventCount(), 1, 5000);
+        QTRY_COMPARE(emptyText->property("text").toString(),
+                     QStringLiteral("Nothing coming up in the next days."));
+        QVERIFY(emptyText->property("visible").toBool());
+        QVERIFY(!errorText->property("visible").toBool());
+        QVERIFY(card->property("rows").toList().isEmpty());
+        QCOMPARE(card->property("eventCount").toInt(), 0);
+        QVERIFY(QFile::remove(latePath));
+    }
+
+    // KJ4's fixture returns before the journey continues.
+    QVERIFY(writeBytes(m_fixturePath, fixture));
+    QTRY_COMPARE_WITH_TIMEOUT(m_en->calendar->eventCount(), 4, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(m_en->calendar->lastError().isEmpty(), 5000);
 }
 
 void TestKernel::persianMirrorsAndRendersJalali()
