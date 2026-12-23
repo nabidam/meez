@@ -123,7 +123,7 @@ lines of config. Any app must beat that, not beat nothing.
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`; race-safe launch-elsewhere | **implemented; live checks pass 2026-12-22; dogfood gate running; see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use, visibility log, written verdict (ADR-011, soft, in progress) | 2 weeks |
 | M2 | Edit mode, drag/resize/snap/collision, widget picker, settings, breakpoints | **done: gestures, picker, persistence, breakpoints and schema-generated settings forms; the live walkthroughs passed on 2026-12-23, see [M2 notes](11-m2-notes.md)** |
-| M3 | Notes, calendar + agenda (`.ics`), Jalali and RTL pass | **built 2026-12-23: notes, read-only `.ics` calendar, month and agenda cards, complete Persian/Jalali/RTL pass; `ctest` (15 binaries) and the offscreen kernel journey KJ1–KJ8 green; the live walkthrough is run separately** |
+| M3 | Notes, calendar + agenda (`.ics`), Jalali and RTL pass | **done 2026-12-23: notes, read-only `.ics` calendar, month and agenda cards, complete Persian/Jalali/RTL pass; `ctest` (15 binaries) and the offscreen kernel journey KJ1–KJ8 green; the live walkthrough passed except a live re-drag, see [M3 notes](14-m3-notes.md)** |
 | M4 | `doctor`, weather, hardened command widget, AUR/tarball, accessibility pass | 1-2 weeks |
 | **v1.1** | Tier 2 QML widgets: manifest, loader, `WidgetHost` v0, permissions, local install, safe mode. After v1.0 + gate + 30 days | 5-8 weeks, planning number |
 | **v1.2** | Tier 1 declarative widgets, index, custom settings UI, translations, authenticated HTTP, contract harness | not scheduled |

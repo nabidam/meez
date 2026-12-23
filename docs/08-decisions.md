@@ -588,7 +588,10 @@ time.
 - `tst_calendar`, `tst_locale`, `tst_notes`, `tst_settings` and `tst_clock` cover R3–R11 as the plan
   specifies, including the R11 parse budget and the Jalali month edges.
 
-What this amendment does **not** claim: the live Hyprland walkthrough of PLAN §8 and its four
-screenshots are run separately by the board owner; no live M3 result and no visual claim is recorded
-here. ADR-011 is unchanged: its verdict is still due **2027-01-05**, the gate is still soft, and a
-built M3 does not substitute for it. A failed gate still pauses M4 and new scope.
+Walkthrough record, added 2026-12-23: the live Hyprland walkthrough of PLAN §8 ran and is recorded
+in [the M3 notes](14-m3-notes.md), with screenshots. Steps 1–7 and 9–14 passed live; in step 8 the
+arrow-key move and the inline-end resize handle passed live, and the drag itself was not re-run that
+session because the test session's synthetic pointer could not deliver the press. The drag is covered
+by `tst_kernel`'s Persian drag and by M2's live gesture pass. ADR-011 is unchanged: its verdict is
+still due **2027-01-05**, the gate is still soft, and M3's walkthrough does not substitute for it. A
+failed gate still pauses M4 and new scope.

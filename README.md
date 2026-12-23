@@ -13,11 +13,12 @@ screen.
 > passed its live checks on Hyprland 0.57.2: config, 12×8 grid, clock/date, `.desktop` shortcuts,
 > Markdown todo, `setup --print` and the launch-elsewhere flow. M2 edit mode is verified live end to
 > end: `F2`/`Esc`, move/resize with rejection, add/remove, both breakpoints, schema-generated settings
-> forms and restart persistence. M3 is built: one Markdown note per Notes card, a read-only `.ics`
+> forms and restart persistence. M3 is done: one Markdown note per Notes card, a read-only `.ics`
 > calendar with a Gregorian/Jalali month card and a 1–14 day agenda, and a complete Persian UI with
 > Persian digits, Jalali dates and RTL. `ctest` (15 binaries) and the offscreen kernel journey KJ1–KJ8
-> are green; the live Hyprland walkthrough and its screenshots are run separately and are not claimed
-> here. The 14-day dogfood gate runs as a soft gate (ADR-011).
+> are green, and the live Hyprland walkthrough ran on 2026-12-23: every M3 check passed live except a
+> re-drag of a card, which `tst_kernel`'s Persian drag covers — see the [M3 notes](docs/14-m3-notes.md).
+> The 14-day dogfood gate runs as a soft gate (ADR-011).
 > The v1.1 widget platform was reviewed on 2026-12-23: Tier 2 QML widgets first, local install only,
 > concrete permissions, no sandbox claim; Tier 1 and the index are v1.2 (ADR-013). Read the
 > [executive summary](docs/00-executive-summary.md), then the
