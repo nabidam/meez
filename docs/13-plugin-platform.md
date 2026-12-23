@@ -261,11 +261,12 @@ v1.1 reuses the same subset in package manifests.
 
 ## 9. Persistence
 
-Config becomes version 3:
+Config becomes version 4 in the plugin cycle. Version 3 is M3's locale, notes and calendar shape
+(see `specs/001-m3/PLAN.md`), so the plugin keys arrive in v4 and must not reuse the v3 number:
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "layouts": {
     "12x8": [
       { "id": "w_7f3a", "type": "com.example.weather", "col": 0, "row": 0,
