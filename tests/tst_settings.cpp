@@ -1,0 +1,355 @@
+#include "board/BoardModel.h"
+#include "widgets/SettingsSchema.h"
+#include "widgets/WidgetCatalog.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSignalSpy>
+#include <QtTest>
+
+// The schema-lite from docs/13-plugin-platform.md section 7: parsing, defaults,
+// required values, invalid enum/colour/number input, and the guarantee that an
+// unknown key already in config.json survives a save.
+class TestSettings : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void parsesEverySupportedType();
+    void rejectsUnsupportedTypesAndBadDefaults();
+    void resolvesDefaultsWithoutMutatingStoredValues();
+    void requiredValuesMustBePresent();
+    void invalidValuesAreReported();
+    void unknownKeysSurviveABoardSave();
+    void boardResolvesBuiltInDefaults();
+    void builtInSchemasAreValid();
+    void builtInDefaultsReproduceTodaysOutput();
+};
+
+namespace {
+
+QJsonObject typedSchema()
+{
+    return QJsonObject{
+        {QStringLiteral("name"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), QStringLiteral("Name")},
+                     {QStringLiteral("default"), QStringLiteral("hello")},
+                     {QStringLiteral("maxLength"), 12}}},
+        {QStringLiteral("ratio"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("number")},
+                     {QStringLiteral("minimum"), 0.5},
+                     {QStringLiteral("maximum"), 2.0}}},
+        {QStringLiteral("columns"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")},
+                     {QStringLiteral("minimum"), 1},
+                     {QStringLiteral("maximum"), 6},
+                     {QStringLiteral("default"), 3}}},
+        {QStringLiteral("enabled"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},
+                     {QStringLiteral("default"), false}}},
+        {QStringLiteral("units"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("enum")},
+                     {QStringLiteral("values"),
+                      QJsonArray{QStringLiteral("metric"), QStringLiteral("imperial")}},
+                     {QStringLiteral("default"), QStringLiteral("metric")}}},
+        {QStringLiteral("accent"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("color")},
+                     {QStringLiteral("default"), QStringLiteral("#8ab4ff")}}},
+    };
+}
+
+} // namespace
+
+void TestSettings::parsesEverySupportedType()
+{
+    const SettingsSchema schema = SettingsSchema::parse(typedSchema());
+    QVERIFY2(schema.isValid(), qPrintable(schema.errors().join(QStringLiteral("; "))));
+    QCOMPARE(schema.fields().size(), 6);
+
+    const SettingsField *name = schema.field(QStringLiteral("name"));
+    QVERIFY(name);
+    QCOMPARE(name->type, SettingsField::String);
+    QCOMPARE(name->maxLength, 12);
+    QCOMPARE(name->defaultValue.toString(), QStringLiteral("hello"));
+
+    const SettingsField *ratio = schema.field(QStringLiteral("ratio"));
+    QVERIFY(ratio);
+    QCOMPARE(ratio->type, SettingsField::Number);
+    QVERIFY(ratio->hasMinimum);
+    QVERIFY(ratio->hasMaximum);
+    QVERIFY(ratio->defaultValue.isUndefined());
+
+    const SettingsField *columns = schema.field(QStringLiteral("columns"));
+    QVERIFY(columns);
+    QCOMPARE(columns->type, SettingsField::Integer);
+    QCOMPARE(columns->defaultValue.toInt(), 3);
+
+    const SettingsField *units = schema.field(QStringLiteral("units"));
+    QVERIFY(units);
+    QCOMPARE(units->type, SettingsField::Enum);
+    QCOMPARE(units->values,
+             QStringList({QStringLiteral("metric"), QStringLiteral("imperial")}));
+
+    const SettingsField *accent = schema.field(QStringLiteral("accent"));
+    QVERIFY(accent);
+    QCOMPARE(accent->type, SettingsField::Color);
+
+    // The form shape only carries what the field uses.
+    const QVariantList form = schema.toVariantList();
+    QCOMPARE(form.size(), 6);
+    QVariantMap nameField;
+    for (const QVariant &entry : form) {
+        if (entry.toMap().value(QStringLiteral("key")).toString() == QLatin1String("name"))
+            nameField = entry.toMap();
+    }
+    QVERIFY(!nameField.isEmpty());
+    QCOMPARE(nameField.value(QStringLiteral("title")).toString(), QStringLiteral("Name"));
+    QCOMPARE(nameField.value(QStringLiteral("maxLength")).toInt(), 12);
+    QVERIFY(!nameField.contains(QStringLiteral("minimum")));
+}
+
+void TestSettings::rejectsUnsupportedTypesAndBadDefaults()
+{
+    // An "object" type is outside the subset: refuse rather than guess.
+    const SettingsSchema unsupported = SettingsSchema::parse(QJsonObject{
+        {QStringLiteral("thing"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("object")}}}});
+    QVERIFY(!unsupported.isValid());
+    QCOMPARE(unsupported.fields().size(), 0);
+
+    // An enum with no values cannot be edited.
+    const SettingsSchema emptyEnum = SettingsSchema::parse(QJsonObject{
+        {QStringLiteral("mode"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("enum")},
+                     {QStringLiteral("values"), QJsonArray{}}}}});
+    QVERIFY(!emptyEnum.isValid());
+
+    // A default that the field itself would reject is a schema bug.
+    const SettingsSchema badDefault = SettingsSchema::parse(QJsonObject{
+        {QStringLiteral("units"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("enum")},
+                     {QStringLiteral("values"), QJsonArray{QStringLiteral("metric")}},
+                     {QStringLiteral("default"), QStringLiteral("parsecs")}}}});
+    QVERIFY(!badDefault.isValid());
+
+    const SettingsSchema badColour = SettingsSchema::parse(QJsonObject{
+        {QStringLiteral("accent"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("color")},
+                     {QStringLiteral("default"), QStringLiteral("blue")}}}});
+    QVERIFY(!badColour.isValid());
+
+    const SettingsSchema invertedRange = SettingsSchema::parse(QJsonObject{
+        {QStringLiteral("columns"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")},
+                     {QStringLiteral("minimum"), 6},
+                     {QStringLiteral("maximum"), 2}}}});
+    QVERIFY(!invertedRange.isValid());
+}
+
+void TestSettings::resolvesDefaultsWithoutMutatingStoredValues()
+{
+    const SettingsSchema schema = SettingsSchema::parse(typedSchema());
+    QVERIFY(schema.isValid());
+
+    const QJsonObject stored{{QStringLiteral("units"), QStringLiteral("imperial")},
+                             {QStringLiteral("legacy"), 7}};
+    const QJsonObject original = stored;
+
+    const QJsonObject resolved = schema.resolved(stored);
+
+    // Defaults fill the gaps; a stored value wins; an unknown key is untouched.
+    QCOMPARE(resolved.value(QStringLiteral("name")).toString(), QStringLiteral("hello"));
+    QCOMPARE(resolved.value(QStringLiteral("columns")).toInt(), 3);
+    QCOMPARE(resolved.value(QStringLiteral("units")).toString(), QStringLiteral("imperial"));
+    QCOMPARE(resolved.value(QStringLiteral("legacy")).toInt(), 7);
+    QVERIFY(!resolved.contains(QStringLiteral("ratio"))); // no default, not stored
+
+    // Resolution is a read: the input object does not grow defaults.
+    QCOMPARE(stored, original);
+
+    // An invalid stored value falls back to the default instead of surfacing.
+    const QJsonObject invalid{{QStringLiteral("units"), QStringLiteral("parsecs")}};
+    QCOMPARE(schema.resolved(invalid).value(QStringLiteral("units")).toString(),
+             QStringLiteral("metric"));
+
+    // The defaults object never contains a field that has none.
+    const QJsonObject defaults = schema.defaults();
+    QVERIFY(!defaults.contains(QStringLiteral("ratio")));
+    QCOMPARE(defaults.value(QStringLiteral("accent")).toString(), QStringLiteral("#8ab4ff"));
+}
+
+void TestSettings::requiredValuesMustBePresent()
+{
+    const SettingsSchema schema = SettingsSchema::parse(QJsonObject{
+        {QStringLiteral("location"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("required"), true}}}});
+    QVERIFY(schema.isValid());
+
+    const QVariantMap missing = schema.errorsFor(QVariantMap{});
+    QVERIFY(missing.contains(QStringLiteral("location")));
+
+    const QVariantMap blank = schema.errorsFor(
+        QVariantMap{{QStringLiteral("location"), QString()}});
+    QVERIFY(blank.contains(QStringLiteral("location")));
+
+    const QVariantMap filled = schema.errorsFor(
+        QVariantMap{{QStringLiteral("location"), QStringLiteral("Tehran")}});
+    QVERIFY(filled.isEmpty());
+
+    // A required field with a default is satisfied by the default.
+    const SettingsSchema withDefault = SettingsSchema::parse(QJsonObject{
+        {QStringLiteral("title"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("required"), true},
+                     {QStringLiteral("default"), QStringLiteral("Todo")}}}});
+    QVERIFY(withDefault.isValid());
+    QVERIFY(withDefault.errorsFor(QVariantMap{}).isEmpty());
+}
+
+void TestSettings::invalidValuesAreReported()
+{
+    const SettingsSchema schema = SettingsSchema::parse(typedSchema());
+    QVERIFY(schema.isValid());
+
+    QVERIFY(!schema.errorFor(QStringLiteral("units"),
+                             QStringLiteral("parsecs")).isEmpty());
+    QVERIFY(!schema.errorFor(QStringLiteral("accent"),
+                             QStringLiteral("#12345")).isEmpty());
+    QVERIFY(!schema.errorFor(QStringLiteral("accent"),
+                             QStringLiteral("8ab4ff")).isEmpty());
+    QVERIFY(schema.errorFor(QStringLiteral("accent"),
+                            QStringLiteral("#8AB4FF")).isEmpty());
+    QVERIFY(!schema.errorFor(QStringLiteral("ratio"), 0.25).isEmpty());
+    QVERIFY(!schema.errorFor(QStringLiteral("ratio"), 2.5).isEmpty());
+    QVERIFY(schema.errorFor(QStringLiteral("ratio"), 1.5).isEmpty());
+    QVERIFY(!schema.errorFor(QStringLiteral("columns"), 2.5).isEmpty());
+    QVERIFY(!schema.errorFor(QStringLiteral("columns"), 7).isEmpty());
+    QVERIFY(schema.errorFor(QStringLiteral("columns"), 4).isEmpty());
+    QVERIFY(!schema.errorFor(QStringLiteral("name"),
+                             QString(20, QLatin1Char('x'))).isEmpty());
+    QVERIFY(!schema.errorFor(QStringLiteral("enabled"), QStringLiteral("yes")).isEmpty());
+    QVERIFY(!schema.errorFor(QStringLiteral("nope"), 1).isEmpty());
+
+    // A save with any invalid value changes nothing and yields no object.
+    bool ok = true;
+    QVERIFY(schema.sanitize(QJsonObject{{QStringLiteral("columns"), 9}}, {}, &ok).isEmpty());
+    QVERIFY(!ok);
+}
+
+void TestSettings::unknownKeysSurviveABoardSave()
+{
+    BoardModel board;
+    board.setLayout({QJsonObject{
+        {QStringLiteral("id"), QStringLiteral("w_clock")},
+        {QStringLiteral("type"), QStringLiteral("clock")},
+        {QStringLiteral("col"), 0},
+        {QStringLiteral("row"), 0},
+        {QStringLiteral("colSpan"), 4},
+        {QStringLiteral("rowSpan"), 2},
+        {QStringLiteral("settings"),
+         QJsonObject{{QStringLiteral("seconds"), false},
+                     {QStringLiteral("legacy_tz"), QStringLiteral("UTC-3")}}}}});
+
+    QVERIFY(board.setWidgetSettings(
+        0, QVariantMap{{QStringLiteral("format"), QStringLiteral("12h")},
+                       {QStringLiteral("seconds"), true},
+                       {QStringLiteral("calendar"), QStringLiteral("jalali")}}));
+
+    const QJsonObject saved =
+        board.widgetAt(0).value(QStringLiteral("settings")).toJsonObject();
+    QCOMPARE(saved.value(QStringLiteral("format")).toString(), QStringLiteral("12h"));
+    QCOMPARE(saved.value(QStringLiteral("seconds")).toBool(), true);
+    QCOMPARE(saved.value(QStringLiteral("calendar")).toString(), QStringLiteral("jalali"));
+    // Keys the form never showed are kept, not dropped by whole-object replace.
+    QCOMPARE(saved.value(QStringLiteral("legacy_tz")).toString(), QStringLiteral("UTC-3"));
+}
+
+void TestSettings::boardResolvesBuiltInDefaults()
+{
+    BoardModel board;
+    board.setLayout({QJsonObject{
+        {QStringLiteral("id"), QStringLiteral("w_clock")},
+        {QStringLiteral("type"), QStringLiteral("clock")},
+        {QStringLiteral("col"), 0},
+        {QStringLiteral("row"), 0},
+        {QStringLiteral("colSpan"), 4},
+        {QStringLiteral("rowSpan"), 2},
+        {QStringLiteral("settings"), QJsonObject{}}}});
+
+    // The role resolves the clock's defaults without writing them.
+    const QVariantMap resolved =
+        board.data(board.index(0, 0), BoardModel::SettingsRole).toMap();
+    QCOMPARE(resolved.value(QStringLiteral("format")).toString(), QStringLiteral("24h"));
+    QCOMPARE(resolved.value(QStringLiteral("seconds")).toBool(), true);
+    QCOMPARE(resolved.value(QStringLiteral("calendar")).toString(), QStringLiteral("both"));
+    QVERIFY(board.widgetAt(0).value(QStringLiteral("settings")).toJsonObject().isEmpty());
+
+    const QVariantList fields = board.settingsFields(0);
+    QCOMPARE(fields.size(), 3);
+    const QVariantMap values = board.settingsValues(0);
+    QCOMPARE(values.value(QStringLiteral("format")).toString(), QStringLiteral("24h"));
+
+    // A card whose type the catalog does not know has no form and no schema.
+    BoardModel unknown;
+    unknown.setLayout({QJsonObject{{QStringLiteral("id"), QStringLiteral("w_x")},
+                                   {QStringLiteral("type"), QStringLiteral("mystery")},
+                                   {QStringLiteral("col"), 0},
+                                   {QStringLiteral("row"), 0},
+                                   {QStringLiteral("colSpan"), 2},
+                                   {QStringLiteral("rowSpan"), 1},
+                                   {QStringLiteral("settings"), QJsonObject{}}}});
+    QVERIFY(unknown.settingsFields(0).isEmpty());
+    QVERIFY(unknown.settingsErrors(0, QVariantMap{}).isEmpty());
+}
+
+void TestSettings::builtInSchemasAreValid()
+{
+    for (const WidgetDescriptor &descriptor : WidgetCatalog::all()) {
+        const SettingsSchema *schema = WidgetCatalog::schemaFor(descriptor.type);
+        QVERIFY2(schema, qPrintable(descriptor.type));
+        QVERIFY2(schema->isValid(), qPrintable(schema->errors().join(QStringLiteral("; "))));
+        QVERIFY(!schema->fields().isEmpty());
+    }
+
+    const SettingsSchema *shortcuts = WidgetCatalog::schemaFor(QStringLiteral("shortcuts"));
+    QVERIFY(shortcuts);
+    const SettingsField *columns = shortcuts->field(QStringLiteral("columns"));
+    QVERIFY(columns);
+    QCOMPARE(columns->type, SettingsField::Integer);
+    QCOMPARE(columns->minimum, 2.0);
+    QCOMPARE(columns->maximum, 6.0);
+    // No default: an unset column count keeps the automatic grid.
+    QVERIFY(columns->defaultValue.isUndefined());
+
+    QVERIFY(!WidgetCatalog::schemaFor(QStringLiteral("not-a-widget")));
+}
+
+void TestSettings::builtInDefaultsReproduceTodaysOutput()
+{
+    // The M1 board was a 24-hour clock with seconds and both calendars. Saying it
+    // here means a default change has to be a deliberate doc change too.
+    const SettingsSchema *clock = WidgetCatalog::schemaFor(QStringLiteral("clock"));
+    QVERIFY(clock);
+    QCOMPARE(clock->defaults().value(QStringLiteral("format")).toString(),
+             QStringLiteral("24h"));
+    QCOMPARE(clock->defaults().value(QStringLiteral("seconds")).toBool(), true);
+    QCOMPARE(clock->defaults().value(QStringLiteral("calendar")).toString(),
+             QStringLiteral("both"));
+
+    const SettingsSchema *todo = WidgetCatalog::schemaFor(QStringLiteral("todo"));
+    QVERIFY(todo);
+    QCOMPARE(todo->defaults().value(QStringLiteral("title")).toString(),
+             QStringLiteral("Todo"));
+    QCOMPARE(todo->defaults().value(QStringLiteral("showCompleted")).toBool(), true);
+
+    const SettingsSchema *shortcuts = WidgetCatalog::schemaFor(QStringLiteral("shortcuts"));
+    QVERIFY(shortcuts);
+    QCOMPARE(shortcuts->defaults().value(QStringLiteral("title")).toString(),
+             QStringLiteral("Apps"));
+    QVERIFY(!shortcuts->defaults().contains(QStringLiteral("columns")));
+}
+
+QTEST_MAIN(TestSettings)
+#include "tst_settings.moc"

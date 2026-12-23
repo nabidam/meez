@@ -1,6 +1,78 @@
 #include "widgets/WidgetCatalog.h"
 
 #include <QCoreApplication>
+#include <QJsonArray>
+#include <QMap>
+
+namespace {
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("WidgetCatalog", text);
+}
+
+// The schemas are the only place a built-in's defaults exist. Cards read the
+// resolved values from BoardModel, and the generated form edits the same set
+// (docs/13-plugin-platform.md section 7).
+QJsonObject clockSchema()
+{
+    return QJsonObject{
+        {QStringLiteral("format"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("enum")},
+                     {QStringLiteral("title"), tr("Time format")},
+                     {QStringLiteral("values"), QJsonArray{QStringLiteral("24h"),
+                                                           QStringLiteral("12h")}},
+                     {QStringLiteral("default"), QStringLiteral("24h")}}},
+        {QStringLiteral("seconds"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},
+                     {QStringLiteral("title"), tr("Show seconds")},
+                     {QStringLiteral("default"), true}}},
+        {QStringLiteral("calendar"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("enum")},
+                     {QStringLiteral("title"), tr("Calendar")},
+                     {QStringLiteral("values"), QJsonArray{QStringLiteral("both"),
+                                                           QStringLiteral("gregorian"),
+                                                           QStringLiteral("jalali")}},
+                     {QStringLiteral("default"), QStringLiteral("both")}}},
+    };
+}
+
+QJsonObject todoSchema()
+{
+    return QJsonObject{
+        {QStringLiteral("title"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), tr("Title")},
+                     {QStringLiteral("default"), tr("Todo")},
+                     {QStringLiteral("maxLength"), 40}}},
+        {QStringLiteral("showCompleted"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},
+                     {QStringLiteral("title"), tr("Show completed tasks")},
+                     {QStringLiteral("default"), true}}},
+    };
+}
+
+QJsonObject shortcutsSchema()
+{
+    return QJsonObject{
+        {QStringLiteral("title"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), tr("Title")},
+                     {QStringLiteral("default"), tr("Apps")},
+                     {QStringLiteral("maxLength"), 40}}},
+        // No default on purpose: an unset column count keeps the automatic
+        // width-based layout a card has today.
+        {QStringLiteral("columns"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")},
+                     {QStringLiteral("title"), tr("Columns")},
+                     {QStringLiteral("description"),
+                      tr("Leave empty to size the grid from the card width.")},
+                     {QStringLiteral("minimum"), 2},
+                     {QStringLiteral("maximum"), 6}}},
+    };
+}
+
+} // namespace
 
 namespace WidgetCatalog {
 
@@ -10,12 +82,9 @@ QVector<WidgetDescriptor> all()
     // below; the default size is what a new card starts at. Keep these aligned
     // with the QML delegates in qml/widgets/.
     return {
-        {QStringLiteral("clock"), QCoreApplication::translate("WidgetCatalog", "Clock"),
-         2, 1, 3, 2},
-        {QStringLiteral("todo"), QCoreApplication::translate("WidgetCatalog", "Todo"),
-         3, 3, 3, 6},
-        {QStringLiteral("shortcuts"),
-         QCoreApplication::translate("WidgetCatalog", "Shortcuts"), 3, 2, 3, 8},
+        {QStringLiteral("clock"), tr("Clock"), 2, 1, 3, 2, clockSchema()},
+        {QStringLiteral("todo"), tr("Todo"), 3, 3, 3, 6, todoSchema()},
+        {QStringLiteral("shortcuts"), tr("Shortcuts"), 3, 2, 3, 8, shortcutsSchema()},
     };
 }
 
@@ -29,6 +98,21 @@ const WidgetDescriptor *find(const QString &type)
             return &descriptor;
     }
     return nullptr;
+}
+
+const SettingsSchema *schemaFor(const QString &type)
+{
+    // QMap is node-based, so a pointer handed out earlier stays valid when
+    // another type is parsed later.
+    static QMap<QString, SettingsSchema> parsed;
+    const WidgetDescriptor *descriptor = find(type);
+    if (!descriptor)
+        return nullptr;
+
+    auto it = parsed.find(type);
+    if (it == parsed.end())
+        it = parsed.insert(type, SettingsSchema::parse(descriptor->settingsSchema));
+    return it->isValid() ? &it.value() : nullptr;
 }
 
 } // namespace WidgetCatalog

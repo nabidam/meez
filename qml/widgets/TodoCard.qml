@@ -1,12 +1,30 @@
 import QtQuick
 import QtQuick.Controls
+import Meez 1.0
 
 // Markdown todo list: the file is the source of truth and is hand-editable.
 // Only `- [ ]` / `- [x]` lines are shown; everything else is preserved (M1).
+//
+// `title` and `showCompleted` come from the card's settings. Filtering is a real
+// proxy over the shared model: ticking a visible row still writes the right todo,
+// and adding keeps working (docs/13-plugin-platform.md section 7).
 Item {
     id: root
 
+    property var cardSettings: ({})
+
+    readonly property string heading: {
+        const title = root.cardSettings.title
+        return (typeof title === "string" && title.trim().length > 0) ? title : qsTr("Todo")
+    }
+    readonly property bool showCompleted: root.cardSettings.showCompleted !== false
     readonly property int pad: Math.round(Math.min(root.width, root.height) * 0.055) + 10
+
+    TodoFilterModel {
+        id: visibleTodos
+        sourceModel: todoModel
+        showCompleted: root.showCompleted
+    }
 
     Column {
         anchors.fill: parent
@@ -22,16 +40,19 @@ Item {
                 id: title
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Todo")
+                text: root.heading
                 color: theme.text
                 font.pixelSize: 16
                 font.weight: Font.DemiBold
+                elide: Text.ElideRight
+                width: parent.width - counter.width - 8
             }
 
             Text {
+                id: counter
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: todoModel.count === 0 ? qsTr("empty") : todoModel.count
+                text: list.count === 0 ? qsTr("empty") : String(list.count)
                 color: theme.muted
                 font.pixelSize: 13
             }
@@ -43,7 +64,7 @@ Item {
             height: Math.max(0, root.height - root.pad * 2 - header.height
                                 - input.implicitHeight - parent.spacing * 2)
             clip: true
-            model: todoModel
+            model: visibleTodos
             spacing: 2
             boundsBehavior: Flickable.StopAtBounds
 
@@ -108,7 +129,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: todoModel.toggle(rowItem.index)
+                    onClicked: visibleTodos.toggle(rowItem.index)
                 }
             }
         }

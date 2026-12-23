@@ -36,6 +36,7 @@ public:
         RowRole,
         ColSpanRole,
         RowSpanRole,
+        SettingsRole,
     };
 
     explicit BoardModel(QObject *parent = nullptr);
@@ -78,6 +79,17 @@ public:
     // Keyboard editing: one widget as {id,type,col,row,colSpan,rowSpan,settings}.
     Q_INVOKABLE QVariantMap widgetAt(int index) const;
     Q_INVOKABLE bool stepWidget(int index, int dCol, int dRow, bool resize);
+
+    // Settings forms. `settingsFields` is the generated form's field list,
+    // `settingsValues` resolves defaults without writing them, and
+    // `settingsErrors` validates a submitted object per key. Save replaces the
+    // whole settings object: unknown keys already stored survive, the card's id,
+    // type and rect are untouched, and the row change reaches the same 300 ms
+    // debounce as a drag (docs/13-plugin-platform.md section 7).
+    Q_INVOKABLE QVariantList settingsFields(int index) const;
+    Q_INVOKABLE QVariantMap settingsValues(int index) const;
+    Q_INVOKABLE QVariantMap settingsErrors(int index, const QVariantMap &values) const;
+    Q_INVOKABLE bool setWidgetSettings(int index, const QVariantMap &settings);
 
     // Exposed for QML previews and tests: would this rectangle fit?
     Q_INVOKABLE bool fits(int index, int col, int row, int colSpan, int rowSpan) const;

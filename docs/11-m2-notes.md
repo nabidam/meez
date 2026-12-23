@@ -45,11 +45,6 @@ deliberately minimal, not a claim that the narrow board is well composed.
 
 ## What is not in M2 yet
 
-- **Settings forms.** The schema described in 06 §7 is not implemented, so `settings` is preserved
-  and duplicated but not editable. **Unblocked 2026-12-23:** implement the JSON-Schema-lite subset in
-  [13 §7](13-plugin-platform.md#7-settings-schema-lite) — `string`, `number`, `integer`, `boolean`,
-  `enum`, `color`, defaults, required, min/max, title/description — with one generated form for the
-  three built-ins. No registry, package loading or custom settings QML in this unit.
 - **Widget descriptors as a model.** `WidgetCatalog` is a static list; the picker reads
   `BoardModel::catalog()`. It is enough for three built-ins and has no extension point. That stays
   for v1.0; the v1.1 registry replaces it behind the same picker interface (ADR-013).
@@ -65,9 +60,17 @@ deliberately minimal, not a claim that the narrow board is well composed.
 
 ## Testing
 
-- `ctest` now runs eight binaries; `tst_board` covers collision rejection, clamping, minimum spans,
-  duplication, insertion, removal, breakpoint switching and the layouts object.
-- `tst_config` covers the legacy `layout` migration and a two-key layouts round trip.
+- `ctest` now runs ten binaries; `tst_board` covers collision rejection, clamping, minimum spans,
+  duplication, insertion, removal, breakpoint switching, settings replacement and the layouts object.
+- `tst_settings` covers the schema subset: parsing every type, rejected types and bad defaults,
+  non-mutating defaults, required values, invalid enum/colour/number input, unknown-key preservation
+  through `BoardModel::setWidgetSettings`, and that each built-in schema is valid and still defaults
+  to the M1 output.
+- `tst_clock` pins the default 24h-with-seconds, 12h, Gregorian and Jalali strings, and that one tick
+  advances the single shared timer. `tst_todo` adds the per-card filter: hidden rows, no file write,
+  and that a tick or an add still maps to the right source row.
+- `tst_config` covers the legacy `layout` migration and a two-key layouts round trip, now with a
+  settings object that keeps an unknown key.
 - Offscreen renders at 1920×1080 were inspected for the wide board and for edit mode. A 796×796
   render exercised the 6-column breakpoint and the derived minimum layout.
 
@@ -89,8 +92,55 @@ first pass did not cover.
 | Narrow window: the 6×8 layout appears and widening restores the 12×8 arrangement | **pass** |
 | Layout survives quit and restart | **pass** |
 
-All M2 gesture and persistence checks are now observed, not assumed. The last M2 unit is settings
-forms, which was stopped to settle the widget-platform question.
+All M2 gesture and persistence checks are now observed, not assumed.
+
+## Settings forms, 2026-12-23
+
+Built. `WidgetDescriptor` carries a `settingsSchema` (06 §7) and `WidgetCatalog::schemaFor(type)`
+parses it once into a `SettingsSchema` (`src/widgets/SettingsSchema.*`), holding only the
+[13 §7](13-plugin-platform.md#7-settings-schema-lite) subset: `type`, `title`, `description`,
+`default`, `required`, `minimum`, `maximum`, `maxLength`, `values`. One parser and one validator serve
+both the model and the form; a bad schema is refused, not guessed at.
+
+- **Defaults are read-only.** `BoardModel::settingsValues()` and the new `settings` role return the
+  schema defaults merged over the stored object. Nothing is written by opening the form or loading
+  the board. Keys the schema does not know stay on the instance and survive a save.
+- **One write path.** `BoardModel::setWidgetSettings(index, values)` replaces the whole settings
+  object, validates through the same schema, rejects a bad index or value without changing anything,
+  keeps `id`/`type`/rect and every other card, and emits `dataChanged` for that row plus
+  `layoutEdited`, so the existing 300 ms debounce still owns the file write. Duplication and
+  breakpoint switching copy settings exactly as before.
+- **One generated form.** `qml/SettingsPanel.qml` renders `settingsFields(index)`: text/number field,
+  boolean toggle, enum pills, and a hex field with a preview swatch for `color`. Errors come from
+  `settingsErrors(index, values)` per key and show inline. It is created only while open, sits above
+  the overlay (10), toolbar (300) and picker (400) at z 500, keeps Tab inside its `FocusScope`, scrolls
+  when tall, and `Esc`/`Cancel` discard the working copy. `Esc` order is settings → picker → edit mode.
+  `Enter` on the selected card and the gear badge both open it; every control carries
+  `Accessible.name`.
+- **Per-card behaviour.** Clock: `format` (24h/12h), `seconds`, `calendar` (both/gregorian/jalali),
+  formatted per card while one host timer still ticks every clock (`clock.revision` plus
+  `clock.timeText()`/`dateText()`). Todo: `title` and `showCompleted`, filtered through a per-card
+  `TodoFilterModel` proxy so ticking and adding still write the right todo line. Shortcuts: `title`
+  and `columns` 2–6, which affects only that card's tile grid; leaving `columns` unset keeps the
+  width-based automatic count.
+- **Defaults reproduce M1**: 24h with seconds, both calendars, `Todo`, `Apps`, automatic columns.
+  `tst_clock` and `tst_settings` pin that.
+
+Trimmed on purpose: no colour-dialog dependency (hex + swatch), text fields trim surrounding
+whitespace, and clearing an optional non-string field means "unset", so its default applies again.
+Field order follows `QJsonObject`'s key order, so a form lists fields alphabetically ("Calendar"
+before "Time format"); a per-field `order` key is not in the subset.
+The form labels are the schema titles; `SettingsPanel.qml` has no widget-specific code, so a fourth
+built-in with a schema needs no QML here. Still true: no registry, no `QQmlComponent` package
+loading, no custom settings QML, config stays version 2 and settings stay inside layout entries.
+
+Observed offscreen (software backend, 1280×800): the panel for a clock (enum pills + toggle), for
+shortcuts (empty integer = automatic, description shown) and for todo; a bogus enum value shows the
+inline message and Save refuses to write; `Save` then updates the card live (the clock gained
+seconds without reopening); `title` and `showCompleted` retitled the todo card and hid its completed
+row; `columns: 6` redrew only the shortcuts grid. What still needs the live session: real keyboard
+focus order, Tab wrap inside the panel, Esc through all three layers, and the gear being reachable by
+mouse on every card.
 
 ## Plugin-platform decision, 2026-12-23
 
@@ -101,7 +151,7 @@ Tier 2 only in v1.1, `apiVersion: 0`, concrete permissions, local install, no in
 `runCommand`, and a shared `QQmlEngine`. v1.1 does not start until v1.0 ships and the ADR-011 gate
 passes plus 30 days of use.
 
-The settings unit is unblocked and is the next implementation step. It must implement the
+The settings unit was the next implementation step after the platform decision. It implements the
 schema-lite in [13 §7](13-plugin-platform.md#7-settings-schema-lite) and generated forms for clock,
-todo and shortcuts, without touching the registry or loader. That keeps M2 independent of v1.1 while
-leaving one schema format for both built-ins and future manifests.
+todo and shortcuts, without touching the registry or loader — see **Settings forms** above. That keeps
+M2 independent of v1.1 while leaving one schema format for both built-ins and future manifests.

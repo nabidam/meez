@@ -33,8 +33,12 @@ add_library(meez_core STATIC
     src/services/ShortcutModel.h
     src/services/TodoModel.cpp
     src/services/TodoModel.h
+    src/services/TodoFilterModel.cpp
+    src/services/TodoFilterModel.h
     src/services/UsageLog.cpp
     src/services/UsageLog.h
+    src/widgets/SettingsSchema.cpp
+    src/widgets/SettingsSchema.h
     src/widgets/WidgetCatalog.cpp
     src/widgets/WidgetCatalog.h
 )
@@ -62,6 +66,7 @@ qt_add_resources(meez "qml"
     FILES
         qml/Main.qml
         qml/Board.qml
+        qml/SettingsPanel.qml
         qml/Toast.qml
         qml/widgets/ClockCard.qml
         qml/widgets/ShortcutsCard.qml

@@ -2,7 +2,19 @@
 
 #include <QCalendar>
 #include <QLocale>
+#include <QTime>
 #include <QTimer>
+
+namespace {
+
+// English default UI; the locale becomes a setting in M3. Month and day names are
+// Gregorian English, and Jalali dates keep the same names, as before.
+QLocale uiLocale()
+{
+    return QLocale(QLocale::English, QLocale::UnitedStates);
+}
+
+} // namespace
 
 ClockService::ClockService(QObject *parent)
     : QObject(parent)
@@ -15,23 +27,34 @@ ClockService::ClockService(QObject *parent)
     m_timer->start();
 }
 
-QString ClockService::time() const
+QString ClockService::formatTime(const QDateTime &now, const QString &format, bool withSeconds)
 {
-    // English default UI; locale becomes a setting in M3.
-    static const QLocale locale(QLocale::English, QLocale::UnitedStates);
-    return locale.toString(m_now.time(), QStringLiteral("HH:mm:ss"));
+    const bool twelveHour = format == QLatin1String("12h");
+    QString pattern;
+    if (twelveHour)
+        pattern = withSeconds ? QStringLiteral("hh:mm:ss AP") : QStringLiteral("hh:mm AP");
+    else
+        pattern = withSeconds ? QStringLiteral("HH:mm:ss") : QStringLiteral("HH:mm");
+    return uiLocale().toString(now.time(), pattern);
 }
 
-QString ClockService::date() const
+QString ClockService::formatDate(const QDate &date, const QString &calendar)
 {
-    static const QLocale locale(QLocale::English, QLocale::UnitedStates);
-    return locale.toString(m_now.date(), QStringLiteral("dddd, d MMMM yyyy"));
+    if (calendar == QLatin1String("jalali")) {
+        static const QCalendar jalali(QCalendar::System::Jalali);
+        return date.toString(QStringLiteral("d MMMM yyyy"), jalali);
+    }
+    return uiLocale().toString(date, QStringLiteral("dddd, d MMMM yyyy"));
 }
 
-QString ClockService::jalaliDate() const
+QString ClockService::timeText(const QString &format, bool withSeconds) const
 {
-    static const QCalendar calendar(QCalendar::System::Jalali);
-    return m_now.date().toString(QStringLiteral("d MMMM yyyy"), calendar);
+    return formatTime(m_now, format, withSeconds);
+}
+
+QString ClockService::dateText(const QString &calendar) const
+{
+    return formatDate(m_now.date(), calendar);
 }
 
 void ClockService::refresh()
@@ -52,5 +75,6 @@ void ClockService::setActive(bool active)
 void ClockService::update()
 {
     m_now = QDateTime::currentDateTime();
+    ++m_revision;
     emit tick();
 }

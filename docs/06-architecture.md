@@ -489,6 +489,12 @@ Widget QML receives:
 `WidgetHost` is the only bridge to the app: `set`, `openApp`, `openUrl`, `now`, `refresh`,
 `notify`. No widget touches services directly.
 
+**What M2 wires today** is narrower than the table above, and only for the three built-ins: cards
+receive the schema-resolved `cardSettings` object from the model, the theme arrives through the
+`theme` context property, and writes go through `BoardModel::setWidgetSettings` rather than a
+`WidgetHost`. `settingsSchema` is live on `WidgetDescriptor` and `WidgetCatalog::schemaFor()` serves
+the parsed form. The rest of the table stays the v1.1 target.
+
 ### 7.1 The command widget is the escape hatch
 
 In v1.0, instead of a plugin API, ship one widget that runs a command on an interval and renders
@@ -703,7 +709,7 @@ installed by the distro and listed by `doctor`. No widget index is hosted in v1.
 | **Spike A** | Bare Qt window on `name:home`: exact-title rule, `silent`, fullscreen, restart focus, one monitor, launch-elsewhere against a running app | **done, 2026-12-22** |
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | **implemented, see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011, soft gate, in progress alongside M2) | 2 weeks |
-| M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | **in progress: gestures, picker, persistence and breakpoints built; settings forms unblocked 2026-12-23 with the schema-lite in [13 §7](13-plugin-platform.md#7-settings-schema-lite)** |
+| M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | **done, see [M2 notes](11-m2-notes.md)**; live checks for the settings form still open |
 | M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | 2-3 weeks |
 | M4 | `doctor`, weather, hardened command widget, packaging, accessibility pass | 1-2 weeks |
 | **v1.1** | Tier 2 QML widgets: manifest, loader, `WidgetHost` v0, concrete permissions, local install + consent, built-in migration, placeholders, safe mode. Starts only after v1.0 ships, ADR-011 passes, and 30 days of post-v1.0 use follow | 5-8 weeks, planning number |

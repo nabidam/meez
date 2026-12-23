@@ -8,6 +8,7 @@
 #include "services/IconProvider.h"
 #include "services/ShortcutModel.h"
 #include "services/TodoModel.h"
+#include "services/TodoFilterModel.h"
 #include "services/UsageLog.h"
 
 #include <QGuiApplication>
@@ -16,6 +17,7 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QVariantMap>
+#include <qqml.h>
 
 #include <cstdio>
 
@@ -195,6 +197,11 @@ int main(int argc, char *argv[])
     };
 
     QQmlApplicationEngine engine;
+
+    // One C++ type reaches QML: the per-card todo view. It is a view, not a
+    // widget registry; the catalogue stays the static built-in list (ADR-005).
+    qmlRegisterType<TodoFilterModel>("Meez", 1, 0, "TodoFilterModel");
+
     engine.addImageProvider(QStringLiteral("theme"), new IconProvider);
     engine.rootContext()->setContextProperty(QStringLiteral("boardModel"), &board);
     engine.rootContext()->setContextProperty(QStringLiteral("clock"), &clock);

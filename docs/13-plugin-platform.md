@@ -222,8 +222,10 @@ settings are stored in plain text in `config.json`, and v1.1 widgets must not be
 Authenticated requests, keyring-backed secret fields and any encryption at rest are v1.2. This is a
 documented limitation, not a guarantee.
 
-M2 implements this schema and its renderer now, for the three built-ins, with no registry or loading
-code. That is the one M2 unit left and it must not wait for v1.1.
+M2 implements this schema and its renderer for the three built-ins, with no registry or loading
+code: the schema lives on `WidgetDescriptor`, `WidgetCatalog::schemaFor()` parses it once, and one
+generated form renders clock, todo and shortcuts ([M2 notes](11-m2-notes.md#settings-forms-2026-12-23)).
+v1.1 reuses the same subset in package manifests.
 
 ---
 

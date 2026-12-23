@@ -16,6 +16,10 @@ private slots:
     void removeEmitsCountAndLayout();
     void duplicateCopiesSettingsIntoFreeSpace();
     void switchColumnsKeepsBothLayouts();
+    void switchColumnsKeepsSettings();
+    void settingsReplacementKeepsTheCard();
+    void invalidSettingsIndexChangesNothing();
+    void settingsRejectInvalidValues();
     void latestChangesAreSavedOnExit();
     void aSingleNarrowKeySetsTheColumns();
 };
@@ -158,6 +162,147 @@ void TestBoard::switchColumnsKeepsBothLayouts()
 
     board.switchColumns(12);
     QCOMPARE(board.widgetAt(0).value(QStringLiteral("colSpan")).toInt(), 6);
+}
+
+void TestBoard::switchColumnsKeepsSettings()
+{
+    BoardModel board;
+    QJsonObject clock = clockAt(0, 0, 6, 2);
+    clock.insert(QStringLiteral("settings"),
+                 QJsonObject{{QStringLiteral("format"), QStringLiteral("12h")},
+                             {QStringLiteral("seconds"), false},
+                             {QStringLiteral("calendar"), QStringLiteral("jalali")}});
+    QJsonObject todo = todoAt(6, 0);
+    todo.insert(QStringLiteral("settings"),
+                QJsonObject{{QStringLiteral("title"), QStringLiteral("Today")},
+                            {QStringLiteral("showCompleted"), false}});
+
+    QJsonObject layouts;
+    layouts.insert(QStringLiteral("12x8"), QJsonArray{clock, todo});
+    board.setLayouts(layouts);
+
+    board.switchColumns(6);
+    QCOMPARE(board.count(), 2);
+    for (const QJsonValue &value : board.layout()) {
+        const QJsonObject widget = value.toObject();
+        const QString type = widget.value(QStringLiteral("type")).toString();
+        if (type == QLatin1String("clock")) {
+            QCOMPARE(widget.value(QStringLiteral("settings")).toObject()
+                         .value(QStringLiteral("format")).toString(),
+                     QStringLiteral("12h"));
+        } else {
+            QCOMPARE(widget.value(QStringLiteral("settings")).toObject()
+                         .value(QStringLiteral("showCompleted")).toBool(),
+                     false);
+        }
+    }
+
+    // Back on the wide board the original settings are still there.
+    board.switchColumns(12);
+    QCOMPARE(board.widgetAt(0).value(QStringLiteral("settings")).toJsonObject()
+                 .value(QStringLiteral("calendar")).toString(),
+             QStringLiteral("jalali"));
+    QCOMPARE(board.widgetAt(1).value(QStringLiteral("settings")).toJsonObject()
+                 .value(QStringLiteral("title")).toString(),
+             QStringLiteral("Today"));
+}
+
+void TestBoard::settingsReplacementKeepsTheCard()
+{
+    BoardModel board;
+    QJsonObject clock = clockAt(0, 0, 4, 2);
+    clock.insert(QStringLiteral("settings"),
+                 QJsonObject{{QStringLiteral("format"), QStringLiteral("24h")}});
+    board.setLayout({clock, todoAt(4, 0)});
+
+    QSignalSpy edited(&board, &BoardModel::layoutEdited);
+    QSignalSpy changed(&board, &BoardModel::dataChanged);
+
+    QVERIFY(board.setWidgetSettings(
+        0, QVariantMap{{QStringLiteral("format"), QStringLiteral("12h")},
+                       {QStringLiteral("seconds"), false},
+                       {QStringLiteral("calendar"), QStringLiteral("both")}}));
+
+    // One row changed and the existing debounce is triggered by layoutEdited.
+    QCOMPARE(edited.count(), 1);
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(changed.at(0).at(0).toModelIndex().row(), 0);
+
+    // Identity, type and rect are untouched; the other card is untouched too.
+    const QVariantMap card = board.widgetAt(0);
+    QCOMPARE(card.value(QStringLiteral("id")).toString(), QStringLiteral("w_clock"));
+    QCOMPARE(card.value(QStringLiteral("type")).toString(), QStringLiteral("clock"));
+    QCOMPARE(card.value(QStringLiteral("col")).toInt(), 0);
+    QCOMPARE(card.value(QStringLiteral("row")).toInt(), 0);
+    QCOMPARE(card.value(QStringLiteral("colSpan")).toInt(), 4);
+    QCOMPARE(card.value(QStringLiteral("rowSpan")).toInt(), 2);
+    QCOMPARE(board.count(), 2);
+    QVERIFY(board.widgetAt(1).value(QStringLiteral("settings")).toJsonObject().isEmpty());
+
+    // The next save writes it: layouts() folds the live widgets into the key.
+    const QJsonArray stored = board.layouts().value(QStringLiteral("12x8")).toArray();
+    QCOMPARE(stored.at(0).toObject().value(QStringLiteral("settings")).toObject()
+                 .value(QStringLiteral("format")).toString(),
+             QStringLiteral("12h"));
+}
+
+void TestBoard::invalidSettingsIndexChangesNothing()
+{
+    BoardModel board;
+    board.setLayout({clockAt(0, 0)});
+    const QJsonArray before = board.layout();
+
+    QSignalSpy edited(&board, &BoardModel::layoutEdited);
+    QSignalSpy changed(&board, &BoardModel::dataChanged);
+
+    QVERIFY(!board.setWidgetSettings(
+        -1, QVariantMap{{QStringLiteral("format"), QStringLiteral("12h")}}));
+    QVERIFY(!board.setWidgetSettings(
+        9, QVariantMap{{QStringLiteral("format"), QStringLiteral("12h")}}));
+
+    QCOMPARE(edited.count(), 0);
+    QCOMPARE(changed.count(), 0);
+    QCOMPARE(board.layout(), before);
+    QVERIFY(board.settingsFields(-1).isEmpty());
+    QVERIFY(board.settingsValues(9).isEmpty());
+    QVERIFY(board.settingsErrors(9, QVariantMap{}).isEmpty());
+}
+
+void TestBoard::settingsRejectInvalidValues()
+{
+    BoardModel board;
+    QJsonObject clock = clockAt(0, 0);
+    clock.insert(QStringLiteral("settings"),
+                 QJsonObject{{QStringLiteral("format"), QStringLiteral("24h")}});
+    board.setLayout({clock});
+
+    QSignalSpy edited(&board, &BoardModel::layoutEdited);
+    QVERIFY(!board.setWidgetSettings(
+        0, QVariantMap{{QStringLiteral("format"), QStringLiteral("13h")}}));
+    QVERIFY(!board.setWidgetSettings(
+        0, QVariantMap{{QStringLiteral("format"), QStringLiteral("24h")},
+                       {QStringLiteral("seconds"), QStringLiteral("maybe")}}));
+
+    QCOMPARE(edited.count(), 0);
+    QCOMPARE(board.widgetAt(0).value(QStringLiteral("settings")).toJsonObject()
+                 .value(QStringLiteral("format")).toString(),
+             QStringLiteral("24h"));
+
+    // The generated form gets a per-key message for the same input.
+    const QVariantMap errors = board.settingsErrors(
+        0, QVariantMap{{QStringLiteral("format"), QStringLiteral("13h")}});
+    QVERIFY(errors.contains(QStringLiteral("format")));
+
+    // Filling the remaining defaults is one real save; saving the same resolved
+    // values again is a no-op with no write and no signals.
+    QSignalSpy changed(&board, &BoardModel::dataChanged);
+    QVERIFY(board.setWidgetSettings(0, board.settingsValues(0)));
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(edited.count(), 1);
+
+    QVERIFY(board.setWidgetSettings(0, board.settingsValues(0)));
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(edited.count(), 1);
 }
 
 void TestBoard::latestChangesAreSavedOnExit()

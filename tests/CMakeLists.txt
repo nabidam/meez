@@ -32,6 +32,14 @@ add_executable(tst_board tst_board.cpp)
 target_link_libraries(tst_board PRIVATE meez_core Qt6::Test)
 add_test(NAME board COMMAND tst_board)
 
+add_executable(tst_settings tst_settings.cpp)
+target_link_libraries(tst_settings PRIVATE meez_core Qt6::Test)
+add_test(NAME settings COMMAND tst_settings)
+
+add_executable(tst_clock tst_clock.cpp)
+target_link_libraries(tst_clock PRIVATE meez_core Qt6::Test)
+add_test(NAME clock COMMAND tst_clock)
+
 add_executable(tst_snippet tst_snippet.cpp)
 target_link_libraries(tst_snippet PRIVATE meez_core Qt6::Test)
 add_test(NAME snippet COMMAND tst_snippet)
@@ -39,4 +47,5 @@ add_test(NAME snippet COMMAND tst_snippet)
 # meez_core links QtGui, so QTEST_MAIN constructs a QGuiApplication. The tests are
 # headless: never require a Wayland session to run them.
 set_tests_properties(grid config board todo shortcuts usage platform snippet
+    settings clock
     PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

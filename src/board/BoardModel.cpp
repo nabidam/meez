@@ -115,6 +115,12 @@ QVariant BoardModel::data(const QModelIndex &index, int role) const
         return widget.colSpan;
     case RowSpanRole:
         return widget.rowSpan;
+    case SettingsRole:
+        // Defaults are resolved on read, never written: opening the board or the
+        // settings form cannot rewrite config.json.
+        if (const SettingsSchema *schema = WidgetCatalog::schemaFor(widget.type))
+            return schema->resolved(widget.settings).toVariantMap();
+        return widget.settings.toVariantMap();
     default:
         return {};
     }
@@ -131,6 +137,7 @@ QHash<int, QByteArray> BoardModel::roleNames() const
         {RowRole, "row"},
         {ColSpanRole, "colSpan"},
         {RowSpanRole, "rowSpan"},
+        {SettingsRole, "settings"},
     };
 }
 
@@ -467,4 +474,59 @@ QVariantList BoardModel::catalog() const
         });
     }
     return entries;
+}
+
+QVariantList BoardModel::settingsFields(int index) const
+{
+    if (index < 0 || index >= m_widgets.size())
+        return {};
+    const SettingsSchema *schema = WidgetCatalog::schemaFor(m_widgets.at(index).type);
+    return schema ? schema->toVariantList() : QVariantList{};
+}
+
+QVariantMap BoardModel::settingsValues(int index) const
+{
+    if (index < 0 || index >= m_widgets.size())
+        return {};
+    const WidgetInstance &widget = m_widgets.at(index);
+    if (const SettingsSchema *schema = WidgetCatalog::schemaFor(widget.type))
+        return schema->resolved(widget.settings).toVariantMap();
+    return widget.settings.toVariantMap();
+}
+
+QVariantMap BoardModel::settingsErrors(int index, const QVariantMap &values) const
+{
+    if (index < 0 || index >= m_widgets.size())
+        return {};
+    const SettingsSchema *schema = WidgetCatalog::schemaFor(m_widgets.at(index).type);
+    return schema ? schema->errorsFor(values) : QVariantMap{};
+}
+
+bool BoardModel::setWidgetSettings(int index, const QVariantMap &settings)
+{
+    if (index < 0 || index >= m_widgets.size())
+        return false;
+
+    WidgetInstance &widget = m_widgets[index];
+    const QJsonObject incoming = QJsonObject::fromVariantMap(settings);
+
+    QJsonObject next;
+    if (const SettingsSchema *schema = WidgetCatalog::schemaFor(widget.type)) {
+        bool ok = false;
+        next = schema->sanitize(incoming, widget.settings, &ok);
+        if (!ok)
+            return false;
+    } else {
+        next = incoming;
+    }
+
+    if (next == widget.settings)
+        return true;
+
+    // Whole-object replacement: id, type and rect are deliberately untouched.
+    widget.settings = next;
+    const QModelIndex changed = this->index(index);
+    emit dataChanged(changed, changed, {SettingsRole});
+    emit layoutEdited();
+    return true;
 }

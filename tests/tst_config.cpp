@@ -19,6 +19,7 @@ private slots:
     void saveRoundTripsALayout();
     void legacyLayoutMigrates();
     void layoutsRoundTrip();
+    void settingsRoundTrip();
     void brokenJsonIsNotOverwritten();
     void missingLayoutFallsBackToDefaults();
     void windowModeDefaultsToMaximized();
@@ -143,6 +144,36 @@ void TestConfig::layoutsRoundTrip()
     QVERIFY(reloaded.load());
     QVERIFY(reloaded.layouts().contains(QStringLiteral("6x8")));
     QCOMPARE(reloaded.layouts().value(QStringLiteral("6x8")).toArray().size(), narrow.size());
+}
+
+void TestConfig::settingsRoundTrip()
+{
+    Config config;
+    QVERIFY(config.load());
+
+    QJsonObject layouts = config.layouts();
+    QJsonArray wide = layouts.value(QStringLiteral("12x8")).toArray();
+    QVERIFY(!wide.isEmpty());
+    QJsonObject first = wide.at(0).toObject();
+    first.insert(QStringLiteral("settings"),
+                 QJsonObject{{QStringLiteral("format"), QStringLiteral("12h")},
+                             {QStringLiteral("seconds"), false},
+                             {QStringLiteral("calendar"), QStringLiteral("jalali")},
+                             {QStringLiteral("future_key"), 42}});
+    wide.replace(0, first);
+    layouts.insert(QStringLiteral("12x8"), wide);
+    config.setLayouts(layouts);
+    QVERIFY(config.save());
+
+    Config reloaded;
+    QVERIFY(reloaded.load());
+    const QJsonObject stored = reloaded.layout().at(0).toObject()
+                                   .value(QStringLiteral("settings")).toObject();
+    QCOMPARE(stored.value(QStringLiteral("format")).toString(), QStringLiteral("12h"));
+    QCOMPARE(stored.value(QStringLiteral("seconds")).toBool(), false);
+    QCOMPARE(stored.value(QStringLiteral("calendar")).toString(), QStringLiteral("jalali"));
+    // Settings stay with the instance, unknown keys included (docs/13 section 9).
+    QCOMPARE(stored.value(QStringLiteral("future_key")).toInt(), 42);
 }
 
 void TestConfig::brokenJsonIsNotOverwritten()

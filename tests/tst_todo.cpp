@@ -1,7 +1,9 @@
+#include "services/TodoFilterModel.h"
 #include "services/TodoModel.h"
 
 #include <QDir>
 #include <QFile>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QStringConverter>
 #include <QTextStream>
@@ -19,6 +21,8 @@ private slots:
     void addAppendsAndKeepsOtherLines();
     void uncheckedUppercaseXIsDone();
     void reloadSeesExternalEdits();
+    void filterHidesCompletedRows();
+    void filterKeepsToggleAndAddOnTheRightRow();
 
 private:
     QString writeFile(const QString &contents);
@@ -125,6 +129,59 @@ void TestTodo::reloadSeesExternalEdits()
 
     model.load();
     QCOMPARE(model.count(), 3);
+}
+
+// `showCompleted` off hides done rows without touching todo.md, and the per-card
+// view stays usable: ticking a visible row writes the right todo and adding works.
+void TestTodo::filterHidesCompletedRows()
+{
+    writeFile(QStringLiteral("- [ ] first\n- [x] second\n- [ ] third\n"));
+    TodoModel model(m_path);
+    TodoFilterModel view;
+    view.setSourceModel(&model);
+    QCOMPARE(view.rowCount(), 3);
+
+    QSignalSpy changed(&view, &TodoFilterModel::showCompletedChanged);
+    view.setShowCompleted(false);
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(view.rowCount(), 2);
+    QCOMPARE(view.index(0, 0).data(TodoModel::TextRole).toString(), QStringLiteral("first"));
+    QCOMPARE(view.index(1, 0).data(TodoModel::TextRole).toString(), QStringLiteral("third"));
+
+    // The file is untouched: hiding is a view, not an edit.
+    QFile file(m_path);
+    QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+    QVERIFY(QString::fromUtf8(file.readAll()).contains(QStringLiteral("- [x] second")));
+    file.close();
+
+    view.setShowCompleted(true);
+    QCOMPARE(view.rowCount(), 3);
+}
+
+void TestTodo::filterKeepsToggleAndAddOnTheRightRow()
+{
+    writeFile(QStringLiteral("- [ ] first\n- [x] second\n- [ ] third\n"));
+    TodoModel model(m_path);
+    TodoFilterModel view;
+    view.setSourceModel(&model);
+    view.setShowCompleted(false);
+
+    // Row 1 of the filtered view is the third source row, not the second.
+    view.toggle(1);
+    QCOMPARE(model.data(model.index(2), TodoModel::DoneRole).toBool(), true);
+    QCOMPARE(model.data(model.index(0), TodoModel::DoneRole).toBool(), false);
+    QCOMPARE(view.rowCount(), 1); // it filters itself out as it is ticked
+
+    QFile file(m_path);
+    QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QString contents = QString::fromUtf8(file.readAll());
+    file.close();
+    QVERIFY(contents.contains(QStringLiteral("- [x] third")));
+
+    // Adding still appends a visible row while completed ones stay hidden.
+    model.add(QStringLiteral("fourth"));
+    QCOMPARE(view.rowCount(), 2);
+    QCOMPARE(view.index(1, 0).data(TodoModel::TextRole).toString(), QStringLiteral("fourth"));
 }
 
 int main(int argc, char *argv[])

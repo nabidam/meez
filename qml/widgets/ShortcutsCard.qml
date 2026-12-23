@@ -3,11 +3,26 @@ import QtQuick.Controls
 
 // Application tiles. Clicking one launches the app on another workspace and
 // leaves the board where it is (ADR-010). The model reads .desktop files.
+//
+// `title` and `columns` are per card. An unset column count keeps the automatic
+// width-based grid, so a card without settings looks exactly as it did before
+// (docs/13-plugin-platform.md section 7).
 Item {
     id: root
 
+    property var cardSettings: ({})
+
+    readonly property string heading: {
+        const title = root.cardSettings.title
+        return (typeof title === "string" && title.trim().length > 0) ? title : qsTr("Apps")
+    }
+    readonly property int columns: {
+        const override = root.cardSettings.columns
+        if (typeof override === "number" && override >= 2 && override <= 6)
+            return Math.round(override)
+        return Math.max(2, Math.min(6, Math.floor(root.width / 150)))
+    }
     readonly property int pad: Math.round(Math.min(root.width, root.height) * 0.05) + 8
-    readonly property int columns: Math.max(2, Math.min(6, Math.floor(root.width / 150)))
 
     Column {
         anchors.fill: parent
@@ -15,10 +30,12 @@ Item {
         spacing: Math.round(root.pad * 0.4)
 
         Text {
-            text: qsTr("Apps")
+            text: root.heading
             color: theme.text
             font.pixelSize: 16
             font.weight: Font.DemiBold
+            elide: Text.ElideRight
+            width: parent.width
         }
 
         GridView {

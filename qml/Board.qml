@@ -14,6 +14,8 @@ Item {
     property bool editing: false
     property bool pickerOpen: false
     property int selectedIndex: -1
+    // Index of the card whose generated settings form is open, or -1.
+    property int settingsIndex: -1
 
     signal notice(string text)
 
@@ -22,12 +24,25 @@ Item {
 
     onEditingChanged: {
         pickerOpen = false
+        settingsIndex = -1
         if (editing) {
             selectedIndex = boardModel.count > 0 ? 0 : -1
             forceActiveFocus()
         } else {
             selectedIndex = -1
         }
+    }
+
+    function openSettings(index) {
+        if (!root.editing || index < 0 || index >= boardModel.count)
+            return
+        pickerOpen = false
+        settingsIndex = index
+    }
+
+    function closeSettings() {
+        settingsIndex = -1
+        forceActiveFocus()
     }
 
     function cellWidth() {
@@ -70,6 +85,16 @@ Item {
             return
         }
 
+        // The settings form owns the keyboard while it is open: it closes itself
+        // on Esc, and F2 must not drop out of edit mode underneath it.
+        if (settingsIndex >= 0) {
+            if (event.key === Qt.Key_Escape) {
+                closeSettings()
+                event.accepted = true
+            }
+            return
+        }
+
         if (event.key === Qt.Key_Escape) {
             if (pickerOpen)
                 pickerOpen = false
@@ -81,6 +106,13 @@ Item {
 
         if (selectedIndex < 0 || selectedIndex >= boardModel.count) {
             event.accepted = false
+            return
+        }
+
+        // Enter opens the selected card's generated settings form.
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            openSettings(selectedIndex)
+            event.accepted = true
             return
         }
 
@@ -149,6 +181,9 @@ Item {
             required property int row
             required property int colSpan
             required property int rowSpan
+            // Resolved settings: schema defaults are applied on read, so a card
+            // shows the documented default without anything being written.
+            required property var settings
 
             // `rect()` is a method, so the dependencies are touched explicitly:
             // otherwise a resize would move the background but not the cards.
@@ -183,6 +218,8 @@ Item {
             Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
             Loader {
+                id: cardLoader
+
                 anchors.fill: parent
                 sourceComponent: {
                     switch (card.widgetType) {
@@ -192,6 +229,15 @@ Item {
                     default: return unknownCard
                     }
                 }
+            }
+
+            // Cards read their own settings object; the binding follows a save
+            // through BoardModel without recreating the card.
+            Binding {
+                target: cardLoader.item
+                property: "cardSettings"
+                value: card.settings
+                when: cardLoader.item !== null
             }
 
             // Dimmed contents while editing: the chrome belongs to the layout, not
@@ -346,6 +392,37 @@ Item {
                                 root.forceActiveFocus()
                             }
                         }
+                    }
+                }
+
+                // Settings badge: the same form Enter opens for the selected
+                // card. Beside the remove badge, not in the top-right corner,
+                // which the floating toolbar covers on the top-left card.
+                Rectangle {
+                    width: 26
+                    height: 26
+                    radius: 13
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.topMargin: 8
+                    anchors.leftMargin: 40
+                    color: card.isSelected ? theme.accent : theme.cardAlt
+                    border.width: 1
+                    border.color: card.isSelected ? theme.accent : theme.line
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\u2699"
+                        color: card.isSelected ? theme.bg : theme.muted
+                        font.pixelSize: 15
+                    }
+
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Widget settings")
+                    Accessible.onPressAction: root.openSettings(card.index)
+
+                    TapHandler {
+                        onTapped: root.openSettings(card.index)
                     }
                 }
             }
@@ -568,6 +645,23 @@ Item {
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap
             }
+        }
+    }
+
+    // Generated settings form for the selected card. Above the toolbar (300) and
+    // the picker (400), and created only while it is open, so every open starts
+    // from the stored values and no half-typed state survives a Cancel.
+    Loader {
+        id: settingsLoader
+
+        anchors.fill: parent
+        z: 500
+        active: root.settingsIndex >= 0 && root.editing
+        source: "SettingsPanel.qml"
+
+        onLoaded: {
+            item.index = root.settingsIndex
+            item.closed.connect(function() { root.closeSettings() })
         }
     }
 
