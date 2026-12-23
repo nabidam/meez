@@ -261,8 +261,10 @@ v1.1 reuses the same subset in package manifests.
 
 ## 9. Persistence
 
-Config becomes version 4 in the plugin cycle. Version 3 is M3's locale, notes and calendar shape
-(see `specs/001-m3/PLAN.md`), so the plugin keys arrive in v4 and must not reuse the v3 number:
+Config becomes version 4 in the plugin cycle. Version 3 is M3's locale, notes and calendar shape,
+built on 2026-12-23: `locale`, `notes.directory` and `calendar.paths` beside the layouts (see
+`specs/001-m3/PLAN.md`). A v3 file is the input to this migration; the plugin keys arrive in v4 and
+must not reuse the v3 number:
 
 ```json
 {
@@ -344,7 +346,7 @@ is not required for v1.1 and not promised for a date.
 v1.1 minimum (about 2–3 days, per Reviewer B; A's larger harness is deferred):
 
 - QtTest: manifest parsing/validation, path traversal, symlink rejection, duplicate-id refusal,
-  permission checks and revocation, settings defaults/validation, config v2→v3 migration, missing
+  permission checks and revocation, settings defaults/validation, config v3→v4 migration, missing
   widget round trip, unknown-field preservation.
 - Four hostile QML fixtures loaded in an offscreen engine **in a disposable subprocess**: syntax
   error, throw in `onCompleted`, undeclared host call, unsupported `apiVersion`. Assert the board

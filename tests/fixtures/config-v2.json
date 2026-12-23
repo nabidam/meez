@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "window": {
+    "mode": "fullscreen"
+  },
+  "layouts": {
+    "12x8": [
+      {
+        "id": "clock",
+        "type": "clock",
+        "col": 4,
+        "row": 0,
+        "colSpan": 4,
+        "rowSpan": 2,
+        "settings": {
+          "format": "12h",
+          "seconds": true,
+          "calendar": "jalali"
+        }
+      },
+      {
+        "id": "todo",
+        "type": "todo",
+        "col": 0,
+        "row": 2,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "settings": {
+          "title": "Today's tasks",
+          "showCompleted": false,
+          "future_key": 42
+        }
+      },
+      {
+        "id": "shortcuts",
+        "type": "shortcuts",
+        "col": 8,
+        "row": 0,
+        "colSpan": 4,
+        "rowSpan": 8,
+        "settings": {
+          "title": "Apps",
+          "columns": 4
+        }
+      }
+    ],
+    "6x8": [
+      {
+        "id": "clock",
+        "type": "clock",
+        "col": 0,
+        "row": 0,
+        "colSpan": 6,
+        "rowSpan": 2,
+        "settings": {
+          "format": "12h",
+          "seconds": true,
+          "calendar": "jalali"
+        }
+      },
+      {
+        "id": "todo",
+        "type": "todo",
+        "col": 0,
+        "row": 2,
+        "colSpan": 6,
+        "rowSpan": 3,
+        "settings": {
+          "title": "Today's tasks",
+          "showCompleted": false,
+          "future_key": 42
+        }
+      },
+      {
+        "id": "shortcuts",
+        "type": "shortcuts",
+        "col": 0,
+        "row": 5,
+        "colSpan": 6,
+        "rowSpan": 3,
+        "settings": {
+          "title": "Apps",
+          "columns": 4
+        }
+      }
+    ]
+  },
+  "unknownFromM2": {
+    "kept": true,
+    "note": "an unknown top-level key must survive every save"
+  }
+}

@@ -13,7 +13,7 @@ commit subject carries `[001-m3/Ux]`.
 | U5 | done | 2026-12-23 | Calendar month card |
 | U6 | done | 2026-12-23 | Persian translation and digits |
 | U7 | done | 2026-12-23 | RTL pass |
-| U8 | planned | 2026-12-23 | Migration, hardening, doc truth |
+| U8 | done | 2026-12-23 | Migration, hardening, doc truth |
 | F1 | done | 2026-12-23 | Calendar merge dedupe, local time zones, no second clock (U1 review) |
 | F2 | done | 2026-12-23 | Config read guard, notes error channels, symlink refusal, watcher truth (U1 review) |
 | F3 | done | 2026-12-23 | Link contrast, autolinks, editor recreate, agenda day dependency, locale traps (U1 review) |
@@ -21,5 +21,6 @@ commit subject carries `[001-m3/Ux]`.
 ## Measurement
 
 - Planning words: 4631 (`wc -w specs/001-m3/PLAN.md`).
-- Units: 8 planned; U1–U7 done. Fix units: F1–F3 done (from the U1 review).
+- Units: 8 planned; U1–U8 done. Fix units: F1–F3 done (from the U1 review).
+- Verification: 15 ctest binaries green; `tst_kernel` 21 slots incl. offscreen KJ1–KJ8; v1/v2/no-layouts config fixtures round-trip.
 - Active risk modules: UI-heavy, Migration. Hard stops fired: none.

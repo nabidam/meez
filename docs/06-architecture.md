@@ -168,33 +168,50 @@ gate passes.
 Rule: `qml/` holds no business logic; `src/` holds no visual constants. The board model is the
 single source of truth.
 
-**M2 state (2026-12-22).** The tree above is the v1 target, not what exists yet. What exists:
+**Current state (2026-12-23).** The tree above is the v1 target, not what exists yet. What exists
+after M3:
 
 ```
 src/app/{HyprlandSnippet,SingleInstance}
 src/board/{BoardModel,GridGeometry}     # WidgetInstance is a struct in BoardModel.h
-src/core/Config                         # load/save, defaults, per-column-count layouts
+src/core/Config                         # load/save, defaults, per-column-count layouts, v3 keys
 src/platform/Platform                   # launch + map-then-focus (ADR-010)
-src/services/{ClockService,IconProvider,ShortcutModel,TodoModel,UsageLog}
-src/widgets/WidgetCatalog               # built-in descriptors: minimums and defaults
-qml/{Main,Board,Toast}.qml, qml/widgets/{Clock,Shortcuts,Todo}Card.qml
+src/services/{CalendarService,ClockService,IconProvider,Locale,MarkdownRenderer,
+              NotesLibrary,ShortcutModel,TodoModel,UsageLog}
+src/widgets/{WidgetCatalog,SettingsSchema}  # descriptors + schema-lite settings forms
+qml/{Main,Board,Toast,NoteEditor,SettingsPanel}.qml
+qml/widgets/{Agenda,Calendar,Clock,Notes,Shortcuts,Todo}Card.qml
+translations/meez_fa.ts                 # built to meez_fa.qm by lrelease at build time
 packaging/meez.desktop                  # data/ and org.meez.Board.metainfo.xml are not written
-tests/tst_{grid,config,board,todo,shortcuts,usage,platform,snippet}.cpp
+tests/tst_{grid,config,board,todo,shortcuts,usage,platform,snippet,notes,settings,
+           clock,locale,calendar,kernel,a11y}.cpp     # 15 binaries
+tests/fixtures/{calendar/*.ics,config-{v1,v2,no-layouts}.json}
 ```
 
-`Config` owns the whole `config.json`, including the `"layouts"` object keyed by column count
-(`"12x8"`, `"6x8"`). `BoardModel` is mutable and is the only writer of a layout; edit-mode gestures
-call it and the app debounces the file write. `qml/Widgets/` is `qml/widgets/` for now and holds one
-component per widget type.
+`Config` owns the whole `config.json`: the `"layouts"` object keyed by column count (`"12x8"`,
+`"6x8"`) plus version 3's `locale`, `notes.directory` and `calendar.paths`. Missing v3 keys resolve in
+memory and an older file is not rewritten just to be read (a first-run file carries them all); a v1
+`"layout"` file and a v2 file both migrate without losing a widget, a setting or an unknown key.
+`BoardModel` is mutable and is the only writer of a layout; edit-mode gestures call it and the app
+debounces the file write.
+`qml/Widgets/` is `qml/widgets/` for now and holds one component per widget type.
+`NotesLibrary`, `CalendarService` and `Locale` are the three M3 services; `MarkdownRenderer` is a thin
+`QTextDocument` wrapper, so QML holds no parser.
 
 User state never lives in the checkout:
 
 ```
-~/.config/meez/config.json         settings + layouts keyed by columns (M2)
+~/.config/meez/config.json         settings, layouts keyed by columns, locale/notes/calendar (M2/M3)
 ~/.local/share/meez/todo.md        Markdown todo (M1)
-~/.local/share/meez/meez.db   notes, todo, event cache (when SQLite lands)
+~/.local/share/meez/notes/         one Markdown file per Notes card, never deleted by the board (M3)
+~/.local/share/meez/calendar/      read-only .ics files or directories (M3)
+~/.local/share/meez/meez.db        notes, todo, event cache (when SQLite lands)
 ~/.cache/meez/                     weather, geocoding, generated palettes
 ```
+
+The board owns no file it did not create: removing a Notes, Calendar or Agenda card deletes nothing,
+and config migration and locale switches leave every pre-existing note and `.ics` byte-identical
+(R12). Notes and calendar are files the user can read, edit and diff without Meez.
 
 ---
 
@@ -708,9 +725,9 @@ installed by the distro and listed by `doctor`. No widget index is hosted in v1.
 | M0 | Research, decision, architecture, two external reviews (this document) | done |
 | **Spike A** | Bare Qt window on `name:home`: exact-title rule, `silent`, fullscreen, restart focus, one monitor, launch-elsewhere against a running app | **done, 2026-12-22** |
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | **implemented, see [M1 notes](10-m1-notes.md)** |
-| **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011, soft gate, in progress alongside M2) | 2 weeks |
+| **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011, soft gate, in progress alongside M2/M3) | 2 weeks |
 | M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | **done, see [M2 notes](11-m2-notes.md)**; live settings walkthrough passes |
-| M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | 2-3 weeks |
+| M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | **built 2026-12-23; see [current state](#4-repository-layout). `ctest` (15 binaries) and the offscreen kernel KJ1–KJ8 are green; the live walkthrough runs separately** |
 | M4 | `doctor`, weather, hardened command widget, packaging, accessibility pass | 1-2 weeks |
 | **v1.1** | Tier 2 QML widgets: manifest, loader, `WidgetHost` v0, concrete permissions, local install + consent, built-in migration, placeholders, safe mode. Starts only after v1.0 ships, ADR-011 passes, and 30 days of post-v1.0 use follow | 5-8 weeks, planning number |
 | **v1.2** | Tier 1 declarative widgets, static index with optional signatures, custom settings UI, per-package translations, authenticated HTTP + keyring secrets, opt-in `runCommand`, contract harness | 6-10 weeks, not scheduled |
@@ -718,7 +735,7 @@ installed by the distro and listed by `doctor`. No widget index is hosted in v1.
 
 A usable v0.1 is M1-M4. Spike A is not a milestone; it is the first two days and it may change the
 rule design before any C++ class exists. Ambient is not scheduled and does not block v0.1. v1.1 and
-v1.2 are post-v1.0 and do not delay M3 or M4; the plugin platform is not a rescue for an unused board.
+v1.2 are post-v1.0 and do not delay M4; the plugin platform is not a rescue for an unused board.
 The v1.1 contract and scope are in [13 - Plugin platform](13-plugin-platform.md).
 
 The M1 board is deliberately not the full v1: clock, shortcuts and a Markdown todo are enough to
@@ -744,7 +761,7 @@ answer "do I visit this place", which is the only question the gate asks.
 - **Performance:** `ps_mem`, frame timing while dragging, CPU while hidden.
 - **Dogfood:** visibility minutes and shortcut launches per day for 14 days (ADR-011).
 - **Plugin platform (v1.1):** manifest validation, path/symlink rejection, duplicate-id refusal,
-  permission checks and revocation, settings schema defaults, config v2→v3 migration, missing-widget
+  permission checks and revocation, settings schema defaults, config v3→v4 migration, missing-widget
   round trip, and four hostile QML fixtures in a disposable subprocess. Prototype gate: 8 dynamically
   loaded cards under 500 ms in the harness, app cold start still within the 800 ms budget, no drag
   regression, RSS ceiling fixed before the test. Full list in
@@ -832,5 +849,5 @@ matches. M1 may proceed.
     mode, the board opens, and the card can be disabled or removed.
 18. Installing a tarball with `..`, an absolute path or a symlink is refused; a duplicate id from a
     different source is refused; uninstall leaves a placeholder with settings intact.
-19. Config v2→v3 migration gives unique instance ids, preserves unknown keys, and a missing package
+19. Config v3→v4 migration gives unique instance ids, preserves unknown keys, and a missing package
     round-trips as a placeholder.

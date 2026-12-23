@@ -54,14 +54,17 @@ deliberately minimal, not a claim that the narrow board is well composed.
 - **Tab order by geometry.** Tab follows model order, which is layout order after a reset but not
   after every move. A geometry sort is a later polish item.
 - **RTL editing.** `GridGeometry` mirrors cell rects and the drag column conversion honours
-  `grid.mirrored`, but no locale plumbing turns mirroring on yet.
-- **Automated drag/resize tests.** The model's move/resize/collision rules are unit-tested; the QML
-  gesture path is checked by rendering edit mode offscreen and by hand.
+  `grid.mirrored`, but M2 had no locale plumbing to turn mirroring on. M3's `Locale` and language
+  switch do (R5), so this gap is closed there, not here.
+- **Automated drag/resize tests.** The model's move/resize/collision rules are unit-tested; M2 checked
+  the QML gesture path by rendering edit mode offscreen and by hand. M3's `tst_kernel` now drives
+  drag, resize and arrow keys offscreen in both languages (KJ7).
 
 ## Testing
 
-- `ctest` now runs ten binaries; `tst_board` covers collision rejection, clamping, minimum spans,
-  duplication, insertion, removal, breakpoint switching, settings replacement and the layouts object.
+- `ctest` ran ten binaries when M2 shipped (`tst_board` covers collision rejection, clamping,
+  minimum spans, duplication, insertion, removal, breakpoint switching, settings replacement and the
+  layouts object); M3 adds five more, for 15.
 - `tst_settings` covers the schema subset: parsing every type, rejected types and bad defaults,
   non-mutating defaults, required values, invalid enum/colour/number input, unknown-key preservation
   through `BoardModel::setWidgetSettings`, and that each built-in schema is valid and still defaults
@@ -132,7 +135,8 @@ Field order follows `QJsonObject`'s key order, so a form lists fields alphabetic
 before "Time format"); a per-field `order` key is not in the subset.
 The form labels are the schema titles; `SettingsPanel.qml` has no widget-specific code, so a fourth
 built-in with a schema needs no QML here. Still true: no registry, no `QQmlComponent` package
-loading, no custom settings QML, config stays version 2 and settings stay inside layout entries.
+loading, no custom settings QML, and settings stay inside layout entries. Config stayed version 2
+through M2; M3's version 3 adds `locale`, `notes` and `calendar` beside the layouts.
 
 Observed offscreen (software backend, 1280×800): the panel for a clock (enum pills + toggle), for
 shortcuts (empty integer = automatic, description shown) and for todo; a bogus enum value shows the

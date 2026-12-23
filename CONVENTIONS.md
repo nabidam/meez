@@ -19,6 +19,24 @@ but cannot be parsed is reported and left in place, and `save()` refuses while `
 Writes are atomic (`QSaveFile`). Unknown config keys and unknown widget settings survive a save. Paths
 from config are absolute or `~`-prefixed; relative and traversal paths are refused.
 
+**Data ownership.** The board owns no file it did not create: removing a Notes, Calendar or Agenda
+card deletes nothing, and a locale switch or config migration leaves every pre-existing note
+byte-identical. `.ics` input is read-only — the app never writes, renames or deletes a calendar file.
+A Notes id is `[A-Za-z0-9_-]+`; anything else is refused rather than resolved against the notes
+directory.
+
+**Language.** Every user-facing string goes through the catalogue: `tr()` in C++, `qsTr()` in QML, and
+`QCoreApplication::translate()` with an explicit context where a descriptor stores the source text.
+`lupdate` runs when a string is added, and `translations/meez_fa.ts` ships with no empty or
+`unfinished` entry (`tst_locale` fails on one). Persian digits are converted at render time only:
+stored JSON, Markdown and `.ics` content is never digit-converted. A locale change applies on restart,
+and no widget keeps a translated string across it.
+
+**Direction.** `GridGeometry` is the only mirror of logical columns; cards, toolbar, panels and editor
+mirror their own contents with `LayoutMirroring`, and the application layout direction stays LTR so
+nothing is flipped twice. Drag, resize and arrow keys convert visual to logical through
+`GridGeometry::logicalColumn()`/`logicalStep()`.
+
 **Tests.** One binary per unit. Pure math and formatting are static functions so they can be pinned
 without a window. File services use temporary directories and QSignalSpy for watcher signals. The
 kernel e2e is `tst_kernel` and uses the real QML resources offscreen. The full accessibility pass is

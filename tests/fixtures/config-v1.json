@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "window": {
+    "mode": "maximized"
+  },
+  "layout": [
+    {
+      "id": "clock",
+      "type": "clock",
+      "col": 0,
+      "row": 0,
+      "colSpan": 6,
+      "rowSpan": 2,
+      "settings": {}
+    },
+    {
+      "id": "todo",
+      "type": "todo",
+      "col": 0,
+      "row": 2,
+      "colSpan": 6,
+      "rowSpan": 6,
+      "settings": {
+        "title": "Todo"
+      }
+    },
+    {
+      "id": "shortcuts",
+      "type": "shortcuts",
+      "col": 6,
+      "row": 0,
+      "colSpan": 6,
+      "rowSpan": 8,
+      "settings": {}
+    }
+  ],
+  "unknownFromM1": {
+    "kept": true,
+    "note": "an M1 file carried a key this version does not know"
+  }
+}

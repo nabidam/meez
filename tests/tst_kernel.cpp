@@ -40,8 +40,22 @@
 #include <memory>
 
 // The offscreen kernel journey: the real Config, BoardModel and services drive
-// the real qrc QML, so KJ1–KJ5 are walked without a compositor. The live
+// the real qrc QML, so KJ1–KJ8 are walked without a compositor. The live
 // Hyprland walkthrough still checks placement, focus and gestures (PLAN §7).
+//
+// Slot map (PLAN §1, §8):
+//   KJ1 kj1LaunchesEnglishLtr                    English launch, LTR, M2 layout
+//   KJ2 kj2AddingNotesCreatesAFile               Add Notes -> one new .md
+//   KJ3 kj3EditingRendersAndPersists              edit, preview, restart
+//   KJ4 kj4AgendaShowsIcsEventsOnce              .ics agenda, once per occurrence
+//       kj4AgendaDaysSettingDrivesTheWindow      the card's day window
+//       kj4AgendaFollowsIcsChanges               watcher update
+//   KJ5 kj5RemovedNoteSurvivesAndTheNextIdIsFresh remove keeps file, fresh id
+//   KJ6 persianMirrorsAndRendersJalali           Persian, digits, Jalali, labels
+//       persianMirrorsContentsOnce               one mirror owner
+//   KJ7 persianDragResizeAndArrowsFollowTheVisualDirection
+//   KJ8 englishContentsSitAtTheInlineStart       English direction and strings,
+//                                               restart leaves notes/.ics untouched
 class TestKernel : public QObject
 {
     Q_OBJECT
@@ -65,8 +79,8 @@ private slots:
     void calendarCardLeavesCalendarFilesUntouched();
     void persianMirrorsAndRendersJalali();
     void persianMirrorsContentsOnce();
-    void englishContentsSitAtTheInlineStart();
     void persianDragResizeAndArrowsFollowTheVisualDirection();
+    void englishContentsSitAtTheInlineStart();
     void cleanup();
 
 private:
@@ -112,6 +126,10 @@ private:
     QString m_fixturePath;
     // R12's baseline for the .ics fixture, taken before the month card exists.
     QString m_calendarDigest;
+    // R12/KJ8: every pre-existing note and .ics, hashed before the language
+    // switch so the English restart can prove the cycle changed none of them.
+    QString m_notesDigest;
+    QString m_calendarTreeDigest;
     std::unique_ptr<Harness> m_en;
 };
 
@@ -631,6 +649,8 @@ void TestKernel::kj2AddingNotesCreatesAFile()
 
 void TestKernel::kj3EditingRendersAndPersists()
 {
+    // KJ3: write a heading and a checklist item, save, render, then read the file
+    // back with a fresh library (the restart half).
     QVERIFY(!m_notesId.isEmpty());
     QObject *board = m_en->child("board");
     QVERIFY(board != nullptr);
@@ -960,6 +980,8 @@ void TestKernel::agendaRowsAreReadOnlyAndScrollWhileHovered()
 
 void TestKernel::kj5RemovedNoteSurvivesAndTheNextIdIsFresh()
 {
+    // KJ5: removing the card deletes nothing; adding Notes again makes a second,
+    // empty file and never reopens the first note.
     const QString oldId = m_notesId;
     QVERIFY(!oldId.isEmpty());
     const QString oldPath = m_en->notes->pathFor(oldId);
@@ -1423,6 +1445,16 @@ void TestKernel::calendarCardLeavesCalendarFilesUntouched()
 
 void TestKernel::persianMirrorsAndRendersJalali()
 {
+    // KJ6: choose Persian, restart. Mirroring, Persian digits, the Jalali clock
+    // with a Persian weekday, and Persian agenda labels.
+    //
+    // R12's KJ8 baseline is taken before the switch: every note and .ics that
+    // exists now must be byte-identical after the English restart.
+    m_notesDigest = treeDigest(m_en->notes->directory());
+    m_calendarTreeDigest = treeDigest(QFileInfo(m_fixturePath).absolutePath());
+    QVERIFY(!m_notesDigest.isEmpty());
+    QVERIFY(!m_calendarTreeDigest.isEmpty());
+
     // An unknown language is refused without changing the stored value.
     QVERIFY(!m_en->config->setLocale(QStringLiteral("de")));
     QCOMPARE(m_en->config->locale(), QStringLiteral("en"));
@@ -1720,8 +1752,52 @@ void TestKernel::persianMirrorsContentsOnce()
 
 void TestKernel::englishContentsSitAtTheInlineStart()
 {
+    // KJ8: switch back to English, restart. The board is LTR and English again,
+    // KJ3's note and KJ4's events are unchanged, and nothing the Persian pass
+    // touched is left behind.
+    //
+    // The switch the toolbar writes, then a fresh engine: the restart half.
+    QVERIFY(m_en->config->setLocale(QStringLiteral("en")));
     Harness en(QStringLiteral("en"));
     QVERIFY(en.load());
+
+    QCOMPARE(en.locale->code(), QStringLiteral("en"));
+    QVERIFY(!en.locale->rtl());
+    QCOMPARE(en.config->locale(), QStringLiteral("en"));
+
+    // English strings come back through the same catalogue lookups the Persian
+    // harness used.
+    QCOMPARE(QCoreApplication::translate("Board", "Add widget"), QStringLiteral("Add widget"));
+    QCOMPARE(QCoreApplication::translate("AgendaCard", "No calendar events yet."),
+             QStringLiteral("No calendar events yet."));
+    QCOMPARE(WidgetCatalog::find(QStringLiteral("notes"))->name, QStringLiteral("Notes"));
+    QStringList catalogNames;
+    for (const QVariant &entry : en.board->catalog())
+        catalogNames.append(entry.toMap().value(QStringLiteral("name")).toString());
+    QCOMPARE(catalogNames,
+             (QStringList{QStringLiteral("Clock"), QStringLiteral("Todo"),
+                          QStringLiteral("Shortcuts"), QStringLiteral("Notes"),
+                          QStringLiteral("Calendar"), QStringLiteral("Agenda")}));
+
+    // The restarted board still holds KJ4's agenda: the same events under English
+    // day labels, with no Persian text left in a row.
+    QObject *agenda = nullptr;
+    QTRY_VERIFY((agenda = en.child("agendaCard")) != nullptr);
+    QVariantList rows;
+    QTRY_VERIFY(!(rows = agenda->property("rows").toList()).isEmpty());
+    const QStringList labels = rowLabels(rows);
+    QVERIFY(labels.contains(QStringLiteral("Release day")));
+    QVERIFY(labels.contains(QStringLiteral("Standup")));
+    QVERIFY(labels.contains(m_timedTitle));
+    for (const QVariant &value : rows) {
+        const QVariantMap row = value.toMap();
+        const QString text = row.value(QStringLiteral("label")).toString();
+        QVERIFY2(!containsPersian(text), qPrintable(text));
+        if (row.value(QStringLiteral("kind")).toString() == QLatin1String("day"))
+            QVERIFY2(!text.isEmpty(), "an agenda day group rendered no label");
+    }
+    QCOMPARE(en.calendar->eventCount(), 4);
+    QVERIFY(en.calendar->lastError().isEmpty());
 
     // KJ8's direction half: English stays LTR, and the same controls are back on
     // the left without any per-language branch in the cards.
@@ -1788,12 +1864,28 @@ void TestKernel::englishContentsSitAtTheInlineStart()
     QTRY_VERIFY(rowItem->childItems().first()->x() < rowItem->childItems().last()->x());
     board->setProperty("editing", false);
 
+    // R12: the Persian pass and this restart changed no pre-existing note and no
+    // .ics. The KJ6 digest of both trees is compared with this English harness's
+    // view of the same directories, plus KJ4's pinned fixture digest.
+    QVERIFY(!m_notesDigest.isEmpty());
+    QVERIFY(!m_calendarTreeDigest.isEmpty());
+    QCOMPARE(treeDigest(en.notes->directory()), m_notesDigest);
+    QCOMPARE(treeDigest(QFileInfo(m_fixturePath).absolutePath()), m_calendarTreeDigest);
+    QCOMPARE(fileDigest(m_fixturePath), m_calendarDigest);
+
+    // KJ3's note is still on disk, byte for byte, after its card was removed; the
+    // second note KJ5 created is untouched too.
+    QCOMPARE(en.notes->read(m_notesId), m_notesMarkdown);
+    QCOMPARE(readBytes(en.notes->pathFor(m_notesId)), m_notesMarkdown.toUtf8());
+
     QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
     QTest::qWait(50);
 }
 
 void TestKernel::persianDragResizeAndArrowsFollowTheVisualDirection()
 {
+    // KJ7: in Persian, drag, resize and arrows follow the pointer and the visual
+    // direction, never one column the other way.
     QVERIFY(m_en->config->setLocale(QStringLiteral("fa")));
     Harness fa(QStringLiteral("fa"));
     QVERIFY(fa.load());

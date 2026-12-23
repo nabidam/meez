@@ -10,6 +10,10 @@ add_test(NAME grid COMMAND tst_grid)
 
 add_executable(tst_config tst_config.cpp)
 target_link_libraries(tst_config PRIVATE meez_core Qt6::Test)
+# The migration fixtures are committed source, read where they live: the file a
+# v1/v2 upgrade is tested against is reviewable in the diff (same rule as calendar).
+target_compile_definitions(tst_config PRIVATE
+    MEEZ_CONFIG_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures")
 add_test(NAME config COMMAND tst_config)
 
 add_executable(tst_todo tst_todo.cpp)

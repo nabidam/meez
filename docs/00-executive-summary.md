@@ -1,7 +1,7 @@
 # Executive summary
 
 **Date:** 2026-12-22 (third revision, after two external reviews); updated 2026-12-23 after the
-plugin-platform review.
+plugin-platform review and again after M3 was built.
 **Question:** should a normal desktop app turn one workspace into a personal home board, and should
 it be built?
 **Answer:** yes, build the **home board** as a small personal tool. Ambient mode is deferred until
@@ -58,7 +58,8 @@ reviews asked "will you still open it, and what breaks first".
    is the cheap decision.
 5. **The top risk is abandonment, not code.** Both reviewers put "the author stops opening the
    board" above every compositor bug. M1 therefore runs a 14-day daily-use gate; it is a **soft**
-   gate (ADR-011), measured while M2 is built, with the verdict written before M3.
+   gate (ADR-011), measured while M2 and M3 were built, with the verdict written before M4 or new
+   scope.
 
 ## What was asked for, and what it costs
 
@@ -110,8 +111,9 @@ lines of config. Any app must beat that, not beat nothing.
 4. **v1 is the home board.** Ambient is deferred behind a five-point safety gate (ADR-008).
 5. **Single monitor, Hyprland only.** Other compositors and multi-monitor boards are post-v1.
 6. **MIT OR Apache-2.0**, AUR and tarball first. Flatpak stays deferred and unbuilt.
-7. **Persian, RTL and Jalali as first-class**, with `tr()` plumbing from M1 and the full RTL pass in
-   M3. English remains the default UI.
+7. **Persian, RTL and Jalali as first-class**: `tr()` plumbing from M1, the full RTL pass and a
+   complete Persian catalogue in M3. English remains the default UI; Persian ships in the same
+   binary.
 
 ## Sequence
 
@@ -120,8 +122,8 @@ lines of config. Any app must beat that, not beat nothing.
 | **Spike A** | Bare Qt window on `name:home`: rule with exact title, fullscreen, `silent`, restart without focus theft, single-monitor binding, shortcut launch with an already-running app | **done, 2026-12-22** |
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`; race-safe launch-elsewhere | **implemented; live checks pass 2026-12-22; dogfood gate running; see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use, visibility log, written verdict (ADR-011, soft, in progress) | 2 weeks |
-| M2 | Edit mode, drag/resize/snap/collision, widget picker, settings, breakpoints | **in progress: gestures, picker, persistence, breakpoints; settings forms unblocked 2026-12-23 (schema-lite)** |
-| M3 | Notes, calendar + agenda (`.ics`), Jalali and RTL pass | 2-3 weeks |
+| M2 | Edit mode, drag/resize/snap/collision, widget picker, settings, breakpoints | **done: gestures, picker, persistence, breakpoints and schema-generated settings forms; the live walkthroughs passed on 2026-12-23, see [M2 notes](11-m2-notes.md)** |
+| M3 | Notes, calendar + agenda (`.ics`), Jalali and RTL pass | **built 2026-12-23: notes, read-only `.ics` calendar, month and agenda cards, complete Persian/Jalali/RTL pass; `ctest` (15 binaries) and the offscreen kernel journey KJ1–KJ8 green; the live walkthrough is run separately** |
 | M4 | `doctor`, weather, hardened command widget, AUR/tarball, accessibility pass | 1-2 weeks |
 | **v1.1** | Tier 2 QML widgets: manifest, loader, `WidgetHost` v0, permissions, local install, safe mode. After v1.0 + gate + 30 days | 5-8 weeks, planning number |
 | **v1.2** | Tier 1 declarative widgets, index, custom settings UI, translations, authenticated HTTP, contract harness | not scheduled |
@@ -139,7 +141,7 @@ speed. Reviewer A's version: people enjoy configuring dashboards more than using
 
 The second risk is compositor and toolkit churn. Both are written down as kill criteria in
 [05 - Recommendation](05-recommendation.md), and the first is measured by ADR-011's soft gate while
-M2 is built.
+M2 and M3 were built.
 
 ## Naming
 
@@ -151,7 +153,7 @@ developer tool pronounced "meez"; both collide in search and speech. **The name 
 decision (2026-12-22)** as accepted risk for a personal open-source tool: no exclusivity is claimed,
 no trademark clearance has been performed, and a rename before 1.0 remains allowed. See ADR-007.
 
-The interface is **English by default**. Persian is a first-class translation with RTL and the
+The interface is **English by default**. Persian ships as a complete translation with RTL and the
 Jalali calendar; Jalali is also selectable in an English UI.
 
 ## Limits of this research

@@ -564,3 +564,31 @@ time.
    measures 8-card cold start, RSS and drag frame time before the choice is final.
 8. **Deferred:** Tier 1, the static index, authenticated HTTP, custom settings UI and per-package
    translations are v1.2. Revisit them only after v1.1 has real third-party packages.
+
+---
+
+## Amendment 2026-12-23: M3 is built
+
+**Status note, not a new ADR.** M2 shipped with its settings forms, and M3's scope in
+`specs/001-m3/PLAN.md` is code-complete. Evidence, reproducible in this tree:
+
+- `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build
+  --output-on-failure` is green on 15 binaries: grid, config, board, todo, shortcuts, usage,
+  platform, snippet, notes, settings, clock, locale, calendar, kernel, a11y.
+- `tst_config` proves R1 against committed fixtures: a v2 file loads and saves as version 3 with every
+  widget id, rect and settings object plus `window` and an unknown key intact; the v3→v2→v3
+  rehearsal removes only `locale`, `notes` and `calendar` and loses nothing; a v1 `"layout"` file
+  migrates; a file with no `layouts` gets only that key defaulted; malformed or unreadable files are
+  left untouched.
+- `tst_kernel` walks KJ1–KJ8 offscreen against the real `Config`, `BoardModel`, services and qrc QML:
+  English launch, Notes create/edit/remove, `.ics` agenda and month cards, the Persian mirror and
+  Jalali rendering, the visual-direction drag/resize/arrows in `fa`, and the English restart that
+  leaves every pre-existing note and `.ics` byte-identical (R12). It is an integration test, not a
+  compositor test.
+- `tst_calendar`, `tst_locale`, `tst_notes`, `tst_settings` and `tst_clock` cover R3–R11 as the plan
+  specifies, including the R11 parse budget and the Jalali month edges.
+
+What this amendment does **not** claim: the live Hyprland walkthrough of PLAN §8 and its four
+screenshots are run separately by the board owner; no live M3 result and no visual claim is recorded
+here. ADR-011 is unchanged: its verdict is still due **2027-01-05**, the gate is still soft, and a
+built M3 does not substitute for it. A failed gate still pauses M4 and new scope.

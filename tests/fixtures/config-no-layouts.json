@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "window": {
+    "mode": "fullscreen"
+  },
+  "unknownWithoutLayouts": {
+    "kept": true,
+    "note": "only layouts is defaulted; the rest of this file stays as parsed"
+  }
+}

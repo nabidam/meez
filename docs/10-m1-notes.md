@@ -135,9 +135,10 @@ Deliberate deviations and their reasons:
   prefers a genuinely new client and only then matches `StartupWMClass` (or the desktop id) against
   existing clients.
 - **Default layout is three widgets**, not the seven in [06 §6.5](06-architecture.md#65-default-board):
-  weather, calendar, notes and agenda do not exist yet.
-- **Jalali shows the date but not the Persian weekday**, and Persian digits are not applied. That is
-  the M3 locale pass.
+  weather, calendar, notes and agenda did not exist yet. M3 added calendar, notes and agenda; weather
+  is still missing.
+- **Jalali shows the date but not the Persian weekday**, and Persian digits are not applied. That was
+  M1's gap; M3's `Locale` pass closed it.
 
 ## Build and run
 
@@ -166,7 +167,8 @@ in `--self-test`; shortcut launches degrade to `QProcess::startDetached` with no
 
 ## Tests
 
-`ctest` runs eight headless binaries (`QT_QPA_PLATFORM=offscreen`):
+At the end of M1, `ctest` ran eight headless binaries (`QT_QPA_PLATFORM=offscreen`); M3 runs 15
+(see [06 §4](06-architecture.md#4-repository-layout)):
 
 - `tst_grid` — margins, adjacency, span gaps, proportionality, clamping, mirroring.
 - `tst_config` — first run, defaults fit 12×8, round trip, broken JSON preserved, missing layout.
@@ -231,12 +233,19 @@ still changes what comes after M2.
 
 ## Known gaps entering M2
 
-- Edit mode is no longer a gap. M2 has drag, resize, picker, persistence and breakpoints; settings
-  forms are still open. See [11 - M2 notes](11-m2-notes.md).
-- No notes, calendar, agenda, weather or command widget.
+Written at the end of M1. Status as of 2026-12-23, with M2 and M3 built:
+
+- Edit mode is no longer a gap. M2 has drag, resize, picker, persistence, breakpoints and
+  schema-generated settings forms. See [11 - M2 notes](11-m2-notes.md).
+- Notes, calendar and agenda are no longer gaps: M3 ships one Markdown note per Notes card, a
+  read-only `.ics` calendar with a month card, and a 1–14 day agenda. Weather and the command widget
+  are still missing.
 - No `doctor`; monitor ambiguity is not detected yet.
-- `version` is written but not used beyond the layout-shape migration.
-- Accessibility (`Accessible.role`/`name`) and an Orca pass are missing.
+- `version` now separates the v1, v2 and v3 config shapes; the v3 keys (`locale`, `notes`,
+  `calendar`) resolve to defaults and migrate in memory
+  ([06 §4](06-architecture.md#4-repository-layout)).
+- Accessibility: M3's new controls declare `Accessible.role`/`name` and `ctest -R a11y` checks them;
+  the full Orca pass is still ahead.
 - No packaging scripts: no AUR, tarball, Nix or systemd unit yet. `packaging/meez.desktop` and
   `packaging/meez.svg` exist and are installed by `cmake --install`.
 - The board appears in task switchers. Hyprland has no skip-taskbar; a `tag` filter is a shell-side

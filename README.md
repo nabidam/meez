@@ -12,8 +12,12 @@ screen.
 > **Status:** research, design, two external reviews and Spike A complete. M1 is implemented and
 > passed its live checks on Hyprland 0.57.2: config, 12×8 grid, clock/date, `.desktop` shortcuts,
 > Markdown todo, `setup --print` and the launch-elsewhere flow. M2 edit mode is verified live end to
-> end: `F2`/`Esc`, move/resize with rejection, add/remove, both breakpoints and restart persistence.
-> Settings forms are the one M2 item left. The 14-day dogfood gate runs as a soft gate (ADR-011).
+> end: `F2`/`Esc`, move/resize with rejection, add/remove, both breakpoints, schema-generated settings
+> forms and restart persistence. M3 is built: one Markdown note per Notes card, a read-only `.ics`
+> calendar with a Gregorian/Jalali month card and a 1–14 day agenda, and a complete Persian UI with
+> Persian digits, Jalali dates and RTL. `ctest` (15 binaries) and the offscreen kernel journey KJ1–KJ8
+> are green; the live Hyprland walkthrough and its screenshots are run separately and are not claimed
+> here. The 14-day dogfood gate runs as a soft gate (ADR-011).
 > The v1.1 widget platform was reviewed on 2026-12-23: Tier 2 QML widgets first, local install only,
 > concrete permissions, no sandbox claim; Tier 1 and the index are v1.2 (ADR-013). Read the
 > [executive summary](docs/00-executive-summary.md), then the
@@ -42,6 +46,8 @@ In v1:
 - Shortcuts that open apps on another workspace, leaving the board in place, focused only after the
   app maps.
 - One configured monitor. Ambiguous setups fail visibly instead of guessing.
+- Notes and calendar as local files: one Markdown note per Notes card, a read-only `.ics` calendar
+  with a month card and an agenda for the next 1–14 days.
 - Persian, RTL and Jalali as first-class.
 - Local-first data: Markdown todo/notes, read-only `.ics`, no account.
 
@@ -61,7 +67,9 @@ Out:
 
 ## Build and run
 
-Requires Qt 6.8+ development packages, CMake 3.21+ and a C++20 compiler.
+Requires Qt 6.8+ development packages, **KF6CalendarCore 6.8+** (the KDE Frameworks 6 calendar core
+that parses `.ics`; the calendar service does not build without it), the Qt Linguist tools
+(`lupdate`/`lrelease`, build-time for the Persian catalogue), CMake 3.21+ and a C++20 compiler.
 
 ```sh
 cmake -S . -B build -G Ninja
@@ -75,7 +83,11 @@ ctest --test-dir build --output-on-failure
 The printed rule follows `~/.config/meez/config.json` (`window.mode`). Change the mode, then re-print
 and re-paste: the rule and the app have to agree.
 
-Current state and known gaps: [M1 notes](docs/10-m1-notes.md) and [M2 notes](docs/11-m2-notes.md).
+Current state and known gaps: [M1 notes](docs/10-m1-notes.md) and
+[M2 notes](docs/11-m2-notes.md). M3's built scope is in
+[06 §4](docs/06-architecture.md#4-repository-layout); its verification (15 `ctest` binaries plus the
+offscreen kernel journey KJ1–KJ8) is recorded in the 2026-12-23 amendment in
+[08 - Decisions](docs/08-decisions.md).
 
 ## Documents
 
@@ -129,8 +141,9 @@ decision**: `getmeez.com` is an active recipe-software company and `mise` is a d
 pronounced "meez", so expect search noise. No exclusivity is claimed; a rename before 1.0 remains
 possible. See [the naming decision](docs/08-decisions.md#adr-007-the-name-is-meez).
 
-The interface is **English by default**. Persian is a full translation with RTL layout and the
-Jalali calendar, not a later add-on.
+The interface is **English by default**. Persian is a **complete shipped translation** with RTL
+layout, translated widget names, schemas and errors, Persian digits and the Jalali calendar — not a
+later add-on. Jalali months are also selectable in an English UI.
 
 ## License
 
