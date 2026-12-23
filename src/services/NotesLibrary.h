@@ -55,8 +55,14 @@ private:
     static bool isNoteFile(const QString &fileName);
 
     bool ensureDirectory();
-    void setError(const QString &widgetId, const QString &message);
-    void clearError(const QString &widgetId);
+    // Two separate channels, so a read failure and a failed operation cannot
+    // erase each other. lastErrorFor() reports whichever is present, the
+    // operation error first: a card that could not be created or saved must keep
+    // saying so even when a later read of the missing file is "fine".
+    void setOperationError(const QString &widgetId, const QString &message);
+    void clearOperationError(const QString &widgetId);
+    void setReadError(const QString &widgetId, const QString &message);
+    void clearReadError(const QString &widgetId);
     bool readBytes(const QString &path, QByteArray *bytes, QString *error) const;
 
     void rebuildWatches();
@@ -69,6 +75,7 @@ private:
     // Last content this library knows about, per widget id.
     QHash<QString, QByteArray> m_known;
     QSet<QString> m_unreadable;
-    mutable QHash<QString, QString> m_errors;
+    mutable QHash<QString, QString> m_operationErrors;
+    mutable QHash<QString, QString> m_readErrors;
     int m_revision = 0;
 };

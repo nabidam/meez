@@ -24,13 +24,19 @@ private slots:
     void writeReplacesTheFileAtomically();
     void duplicateCopiesTheBytes();
     void duplicateWithoutASourceStartsEmpty();
+    void duplicateRejectsAnInvalidSource();
     void unsafeIdsAreRefused();
+    void symlinkTargetIsNeverWritten();
     void missingFileIsTheEmptyState();
     void unreadableFileIsNeverOverwritten();
+    void readErrorClearsAfterRecovery();
+    void failedCreateStaysVisibleThroughRead();
     void readOnlyDirectoryFailsClosed();
     void externalWriteIsReportedOnce();
     void ownWriteIsNotAnExternalChange();
     void externalDeleteIsReported();
+    void watcherReportsAnUnreadableNote();
+    void scanKeepsWatchingExistingNotes();
     void markdownRendersTheDocumentedSubset();
     void markdownFallsBackToEscapedPlainText();
 };
@@ -230,6 +236,65 @@ void TestNotes::unsafeIdsAreRefused()
     QVERIFY(noteFiles(directory).isEmpty());
 }
 
+void TestNotes::duplicateRejectsAnInvalidSource()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    NotesLibrary notes(temp.path());
+
+    // A source id that cannot name a note is a caller bug. Creating an empty note
+    // would hide it, so the create fails with an error and writes nothing.
+    QSignalSpy errors(&notes, &NotesLibrary::error);
+    const QString id = QStringLiteral("w_notes_bad_copy");
+    QVERIFY(!notes.create(id, QStringLiteral("../escape")));
+    QVERIFY(!notes.lastErrorFor(id).isEmpty());
+    QCOMPARE(errors.count(), 1);
+    QVERIFY(!QFileInfo::exists(notes.pathFor(id)));
+    QVERIFY(noteFiles(temp.path()).isEmpty());
+
+    // A valid id whose file is missing keeps the documented empty-note behaviour.
+    const QString empty = QStringLiteral("w_notes_copy_of_nothing");
+    QVERIFY(notes.create(empty, QStringLiteral("w_notes_ghost")));
+    QCOMPARE(fileBytes(notes.pathFor(empty)), QByteArray());
+    QVERIFY(notes.lastErrorFor(empty).isEmpty());
+}
+
+void TestNotes::symlinkTargetIsNeverWritten()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString directory = temp.filePath(QStringLiteral("notes"));
+    NotesLibrary notes(directory);
+
+    // A note path that is already a symlink to a file outside the directory: the
+    // card must be refused rather than writing through the link (R7).
+    const QString outside = temp.filePath(QStringLiteral("outside.txt"));
+    QFile target(outside);
+    QVERIFY(target.open(QIODevice::WriteOnly));
+    QVERIFY(target.write("outside bytes") > 0);
+    target.close();
+
+    const QString id = QStringLiteral("w_notes_link");
+    const QString path = notes.pathFor(id);
+    QVERIFY(QFile::link(outside, path));
+    QVERIFY(QFileInfo(path).isSymLink());
+
+    QSignalSpy errors(&notes, &NotesLibrary::error);
+    QVERIFY(!notes.write(id, QStringLiteral("# replaced")));
+    QVERIFY(!notes.lastErrorFor(id).isEmpty());
+    QVERIFY(!notes.create(id));
+    QVERIFY(!notes.lastErrorFor(id).isEmpty());
+    // Reading through the link is refused too: showing foreign content would
+    // make the refused write look harmless.
+    QCOMPARE(notes.read(id), QString());
+    QVERIFY(!notes.lastErrorFor(id).isEmpty());
+    QCOMPARE(errors.count(), 3);
+
+    // The link is preserved and the target is byte-identical.
+    QVERIFY(QFileInfo(path).isSymLink());
+    QCOMPARE(fileBytes(outside), QByteArray("outside bytes"));
+}
+
 void TestNotes::missingFileIsTheEmptyState()
 {
     QTemporaryDir temp;
@@ -284,6 +349,87 @@ void TestNotes::unreadableFileIsNeverOverwritten()
 
     QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
     QCOMPARE(fileBytes(path), before);
+}
+
+void TestNotes::readErrorClearsAfterRecovery()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    NotesLibrary notes(temp.path());
+
+    const QString id = QStringLiteral("w_notes_recover");
+    const QString markdown = QStringLiteral("# v1\n");
+    QVERIFY(notes.write(id, markdown));
+    const QString path = notes.pathFor(id);
+    QVERIFY(QFile::setPermissions(path, QFile::Permissions()));
+
+    bool stillReadable = false;
+    {
+        QFile probe(path);
+        stillReadable = probe.open(QIODevice::ReadOnly);
+        probe.close();
+    }
+    if (stillReadable) {
+        QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+        QSKIP("file permissions are not enforced here; cannot make a file unreadable");
+    }
+
+    QSignalSpy errors(&notes, &NotesLibrary::error);
+    QCOMPARE(notes.read(id), QString());
+    QVERIFY(!notes.lastErrorFor(id).isEmpty());
+    QCOMPARE(errors.count(), 1);
+    // A save on top of the read failure is refused, not attempted.
+    QVERIFY(!notes.write(id, QStringLiteral("# replaced\n")));
+
+    // The file reads again: the read error is gone and so is the save refusal.
+    QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+    QCOMPARE(notes.read(id), markdown);
+    QVERIFY(notes.lastErrorFor(id).isEmpty());
+    QVERIFY(notes.write(id, QStringLiteral("# v2\n")));
+
+    QCOMPARE(fileBytes(path), QByteArray("# v2\n"));
+}
+
+void TestNotes::failedCreateStaysVisibleThroughRead()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString directory = temp.filePath(QStringLiteral("notes"));
+    NotesLibrary notes(directory);
+
+    // A directory that exists but cannot be written: create() fails and its error
+    // must survive the card's own read() of the (still missing) file, or the card
+    // shows "This note is empty" forever (R7).
+    QVERIFY(notes.write(QStringLiteral("w_notes_kept"), QStringLiteral("# kept\n")));
+    const QFile::Permissions writable = QFile::permissions(directory);
+    QVERIFY(QFile::setPermissions(directory, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+
+    bool enforced = true;
+    {
+        QFile probe(directory + QStringLiteral("/probe.tmp"));
+        enforced = !probe.open(QIODevice::WriteOnly);
+        if (!enforced) {
+            probe.close();
+            probe.remove();
+        }
+    }
+    if (!enforced) {
+        QVERIFY(QFile::setPermissions(directory, writable));
+        QSKIP("directory permissions are not enforced here; cannot make a directory read-only");
+    }
+
+    QSignalSpy errors(&notes, &NotesLibrary::error);
+    const QString absent = QStringLiteral("w_notes_new");
+    QVERIFY(!notes.create(absent));
+    QVERIFY(!notes.lastErrorFor(absent).isEmpty());
+
+    QCOMPARE(notes.read(absent), QString());
+    QVERIFY2(!notes.lastErrorFor(absent).isEmpty(),
+             "read() of the missing file erased the create failure");
+    QCOMPARE(errors.count(), 1);
+
+    QVERIFY(QFile::setPermissions(directory, writable));
+    QVERIFY(!QFileInfo::exists(notes.pathFor(absent)));
 }
 
 void TestNotes::readOnlyDirectoryFailsClosed()
@@ -406,6 +552,83 @@ void TestNotes::externalDeleteIsReported()
     QVERIFY(notes.lastErrorFor(QStringLiteral("w_notes_gone")).isEmpty());
     QVERIFY(notes.write(QStringLiteral("w_notes_gone"), QStringLiteral("# back")));
     QCOMPARE(notes.read(QStringLiteral("w_notes_gone")), QStringLiteral("# back"));
+}
+
+void TestNotes::watcherReportsAnUnreadableNote()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    NotesLibrary notes(temp.path());
+
+    const QString id = QStringLiteral("w_notes_watched");
+    QVERIFY(notes.write(id, QStringLiteral("# watched\n")));
+    const QString path = notes.pathFor(id);
+    const QByteArray before = fileBytes(path);
+    QTest::qWait(150); // let the watcher absorb the library's own write
+
+    QVERIFY(QFile::setPermissions(path, QFile::Permissions()));
+    bool stillReadable = false;
+    {
+        QFile probe(path);
+        stillReadable = probe.open(QIODevice::ReadOnly);
+        probe.close();
+    }
+    if (stillReadable) {
+        QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+        QSKIP("file permissions are not enforced here; cannot make a file unreadable");
+    }
+
+    QSignalSpy errors(&notes, &NotesLibrary::error);
+    QSignalSpy changed(&notes, &NotesLibrary::changed);
+    QSignalSpy external(&notes, &NotesLibrary::notesChanged);
+
+    // An unrelated directory event makes the scan look at the note. A file it
+    // cannot read is reported, and it is a failure, not a change: no revision.
+    QFile trigger(temp.filePath(QStringLiteral("trigger.txt")));
+    QVERIFY(trigger.open(QIODevice::WriteOnly));
+    QVERIFY(trigger.write("x") > 0);
+    trigger.close();
+
+    QTRY_VERIFY_WITH_TIMEOUT(errors.count() >= 1, 5000);
+    QCOMPARE(errors.at(0).at(0).toString(), id);
+    QVERIFY(!notes.lastErrorFor(id).isEmpty());
+    QCOMPARE(changed.count(), 0);
+    QCOMPARE(external.count(), 0);
+
+    // The bytes were never touched.
+    QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+    QCOMPARE(fileBytes(path), before);
+}
+
+void TestNotes::scanKeepsWatchingExistingNotes()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    NotesLibrary notes(temp.path());
+
+    const QString id = QStringLiteral("w_notes_stable");
+    QVERIFY(notes.write(id, QStringLiteral("# one")));
+    QTest::qWait(150);
+
+    QSignalSpy external(&notes, &NotesLibrary::notesChanged);
+
+    // A directory change triggers a scan and a watch rebuild. The existing note's
+    // own watch must survive that rebuild, or an edit right afterwards is missed.
+    QFile trigger(temp.filePath(QStringLiteral("README.txt")));
+    QVERIFY(trigger.open(QIODevice::WriteOnly));
+    QVERIFY(trigger.write("x") > 0);
+    trigger.close();
+    QTest::qWait(200);
+    QCOMPARE(external.count(), 0);
+
+    QFile outside(notes.pathFor(id));
+    QVERIFY(outside.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    QVERIFY(outside.write("# two") > 0);
+    outside.close();
+
+    QTRY_COMPARE_WITH_TIMEOUT(external.count(), 1, 5000);
+    QCOMPARE(external.at(0).at(0).toString(), id);
+    QCOMPARE(notes.read(id), QStringLiteral("# two"));
 }
 
 void TestNotes::markdownRendersTheDocumentedSubset()

@@ -22,12 +22,14 @@ public:
     explicit Config(QObject *parent = nullptr);
 
     // Reads the file. A missing file is seeded with the defaults and saved, so it
-    // returns the save result. A malformed file leaves isLoaded() false and returns
-    // false. A file without `layouts` keeps its parsed root, defaults only that key
-    // in memory and returns false, which is the M1/M2 contract tests rely on.
+    // returns the save result. An existing file that cannot be read or parsed
+    // leaves isLoaded() false, keeps defaults in memory and returns false without
+    // touching the bytes on disk. A file without `layouts` keeps its parsed root,
+    // defaults only that key in memory and returns false, which is the M1/M2
+    // contract tests rely on.
     bool load();
     // Writes version 3 and the in-memory root. Refuses while isLoaded() is false,
-    // so a config that could not be parsed is never overwritten.
+    // so a config that could not be read or parsed is never overwritten.
     bool save();
 
     // Layouts keyed "<columns>x<rows>" ("12x8", "6x8"). `layout()` is the
@@ -57,7 +59,7 @@ public:
     // through lastError; consumers must skip non-absolute entries.
     QStringList calendarPaths() const;
 
-    // False after an existing file could not be parsed.
+    // False after an existing file could not be read or parsed.
     bool isLoaded() const { return m_loaded; }
 
     // Writes "locale" and saves. An unknown code is refused rather than guessed.

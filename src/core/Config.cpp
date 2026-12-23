@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -156,11 +157,23 @@ QJsonObject Config::defaults()
 bool Config::load()
 {
     const QString path = configPath();
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
+    if (!QFileInfo::exists(path)) {
+        // First run: seed the defaults and persist them. This is the only path
+        // that may create the file; save() still refuses while isLoaded() is
+        // false, so an unreadable file is never replaced by this branch.
         m_root = defaults();
         m_loaded = true;
         return save();
+    }
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        // The file is there but cannot be read. That is not a first run: keep the
+        // defaults in memory, refuse to save, and leave the user's file untouched
+        // (R1, CONVENTIONS errors).
+        m_root = defaults();
+        m_loaded = false;
+        return false;
     }
 
     QJsonParseError error{};

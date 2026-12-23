@@ -68,22 +68,38 @@ bool NotesLibrary::ensureDirectory()
     return false;
 }
 
-void NotesLibrary::setError(const QString &widgetId, const QString &message)
+void NotesLibrary::setOperationError(const QString &widgetId, const QString &message)
 {
-    m_errors.insert(widgetId, message);
+    m_operationErrors.insert(widgetId, message);
     emit error(widgetId, message);
 }
 
-void NotesLibrary::clearError(const QString &widgetId)
+void NotesLibrary::clearOperationError(const QString &widgetId)
 {
-    m_errors.remove(widgetId);
+    m_operationErrors.remove(widgetId);
+}
+
+void NotesLibrary::setReadError(const QString &widgetId, const QString &message)
+{
+    m_readErrors.insert(widgetId, message);
+    emit error(widgetId, message);
+}
+
+void NotesLibrary::clearReadError(const QString &widgetId)
+{
+    m_readErrors.remove(widgetId);
 }
 
 QString NotesLibrary::lastErrorFor(const QString &widgetId) const
 {
-    const auto it = m_errors.constFind(widgetId);
-    if (it != m_errors.constEnd())
-        return it.value();
+    // The operation error wins: after a failed create() or write() the card must
+    // keep showing why nothing was written, even if the file is simply missing.
+    const auto operation = m_operationErrors.constFind(widgetId);
+    if (operation != m_operationErrors.constEnd())
+        return operation.value();
+    const auto readFailure = m_readErrors.constFind(widgetId);
+    if (readFailure != m_readErrors.constEnd())
+        return readFailure.value();
     return m_directoryError;
 }
 
@@ -117,11 +133,22 @@ QString NotesLibrary::read(const QString &widgetId)
         return {};
 
     QFileInfo info(path);
+    if (info.isSymLink()) {
+        // A note file that is a symlink may name anything outside the notes
+        // directory. Reading it would show foreign content and make a refused
+        // write look harmless, so treat the link as an unreadable file (R7).
+        m_unreadable.insert(widgetId);
+        setReadError(widgetId, tr("Refusing to read %1: it is a symbolic link.")
+                                   .arg(info.fileName()));
+        return {};
+    }
     if (!info.exists()) {
-        // A missing file is the empty state, not an error.
+        // A missing file is the empty state, not an error. A stale read error is
+        // dropped (the file is gone); an operation error is not: a create() that
+        // failed is why the file is missing, and the card must still say so (R7).
         m_known.remove(widgetId);
         m_unreadable.remove(widgetId);
-        clearError(widgetId);
+        clearReadError(widgetId);
         return {};
     }
 
@@ -129,12 +156,14 @@ QString NotesLibrary::read(const QString &widgetId)
     QString problem;
     if (!readBytes(path, &bytes, &problem)) {
         m_unreadable.insert(widgetId);
-        setError(widgetId, tr("Could not read %1: %2").arg(info.fileName(), problem));
+        setReadError(widgetId, tr("Could not read %1: %2").arg(info.fileName(), problem));
         return {};
     }
 
+    // A successful read of an existing file proves both channels are clean.
     m_unreadable.remove(widgetId);
-    clearError(widgetId);
+    clearReadError(widgetId);
+    clearOperationError(widgetId);
     m_known.insert(widgetId, bytes);
     return QString::fromUtf8(bytes);
 }
@@ -142,27 +171,37 @@ QString NotesLibrary::read(const QString &widgetId)
 bool NotesLibrary::write(const QString &widgetId, const QString &markdown)
 {
     if (!validId(widgetId)) {
-        setError(widgetId, tr("Invalid note id: %1").arg(widgetId));
+        setOperationError(widgetId, tr("Invalid note id: %1").arg(widgetId));
         return false;
     }
     if (!ensureDirectory()) {
-        setError(widgetId, lastErrorFor(widgetId));
+        setOperationError(widgetId, m_directoryError);
         return false;
     }
 
     const QString path = pathFor(widgetId);
 
+    // Never follow a symlink: the target may live outside the notes directory, and
+    // writing through it would break the "inside the notes directory" guarantee.
+    // Refuse instead of resolving (R7).
+    if (QFileInfo(path).isSymLink()) {
+        setOperationError(widgetId, tr("Refusing to write %1: it is a symbolic link.")
+                                       .arg(QFileInfo(path).fileName()));
+        return false;
+    }
+
     // Never write over a path that could not be read: the user's bytes win.
     if (QFileInfo::exists(path)) {
         if (m_unreadable.contains(widgetId)) {
-            setError(widgetId, tr("Refusing to overwrite %1: the file could not be read.")
-                                   .arg(QFileInfo(path).fileName()));
+            setOperationError(widgetId,
+                              tr("Refusing to overwrite %1: the file could not be read.")
+                                  .arg(QFileInfo(path).fileName()));
             return false;
         }
         QFile probe(path);
         if (!probe.open(QIODevice::ReadOnly)) {
-            setError(widgetId, tr("Could not read %1: %2").arg(QFileInfo(path).fileName(),
-                                                               probe.errorString()));
+            setOperationError(widgetId, tr("Could not read %1: %2").arg(QFileInfo(path).fileName(),
+                                                                        probe.errorString()));
             return false;
         }
     }
@@ -170,16 +209,16 @@ bool NotesLibrary::write(const QString &widgetId, const QString &markdown)
     const QByteArray bytes = markdown.toUtf8();
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
-        setError(widgetId, tr("Could not write %1: %2").arg(path, file.errorString()));
+        setOperationError(widgetId, tr("Could not write %1: %2").arg(path, file.errorString()));
         return false;
     }
     if (file.write(bytes) != bytes.size()) {
         file.cancelWriting();
-        setError(widgetId, tr("Could not write %1: %2").arg(path, file.errorString()));
+        setOperationError(widgetId, tr("Could not write %1: %2").arg(path, file.errorString()));
         return false;
     }
     if (!file.commit()) {
-        setError(widgetId, tr("Could not write %1: %2").arg(path, file.errorString()));
+        setOperationError(widgetId, tr("Could not write %1: %2").arg(path, file.errorString()));
         return false;
     }
 
@@ -190,15 +229,22 @@ bool NotesLibrary::write(const QString &widgetId, const QString &markdown)
 bool NotesLibrary::create(const QString &widgetId, const QString &copyFrom)
 {
     if (!validId(widgetId)) {
-        setError(widgetId, tr("Invalid note id: %1").arg(widgetId));
+        setOperationError(widgetId, tr("Invalid note id: %1").arg(widgetId));
         return false;
     }
     if (!ensureDirectory()) {
-        setError(widgetId, lastErrorFor(widgetId));
+        setOperationError(widgetId, m_directoryError);
         return false;
     }
 
     const QString path = pathFor(widgetId);
+    if (QFileInfo(path).isSymLink()) {
+        // A symlink in the notes directory may point anywhere. Never write
+        // through it, and never adopt the file it names (R7).
+        setOperationError(widgetId, tr("Refusing to create %1: it is a symbolic link.")
+                                       .arg(QFileInfo(path).fileName()));
+        return false;
+    }
     if (QFileInfo::exists(path)) {
         // Idempotent: a card that is re-created after a restart opens its note.
         // Adopting a file that was already there is not an external change, so its
@@ -210,19 +256,26 @@ bool NotesLibrary::create(const QString &widgetId, const QString &copyFrom)
             if (readBytes(path, &existing, &problem))
                 m_known.insert(widgetId, existing);
         }
-        clearError(widgetId);
+        clearOperationError(widgetId);
+        clearReadError(widgetId);
         return true;
     }
 
     QByteArray bytes;
     if (!copyFrom.isEmpty() && copyFrom != widgetId) {
         const QString source = pathFor(copyFrom);
-        if (!source.isEmpty() && QFileInfo::exists(source)) {
+        if (source.isEmpty()) {
+            // An id that cannot name a note cannot be a copy source. Silently
+            // creating an empty note would hide the caller's bug.
+            setOperationError(widgetId, tr("Invalid note id to copy: %1").arg(copyFrom));
+            return false;
+        }
+        if (QFileInfo::exists(source)) {
             QString problem;
             if (!readBytes(source, &bytes, &problem)) {
                 // Do not replace an unreadable source with an empty note.
-                setError(widgetId, tr("Could not copy %1: %2").arg(QFileInfo(source).fileName(),
-                                                                   problem));
+                setOperationError(widgetId, tr("Could not copy %1: %2").arg(
+                                                 QFileInfo(source).fileName(), problem));
                 return false;
             }
         }
@@ -230,11 +283,11 @@ bool NotesLibrary::create(const QString &widgetId, const QString &copyFrom)
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
-        setError(widgetId, tr("Could not create %1: %2").arg(path, file.errorString()));
+        setOperationError(widgetId, tr("Could not create %1: %2").arg(path, file.errorString()));
         return false;
     }
     if (file.write(bytes) != bytes.size() || !file.commit()) {
-        setError(widgetId, tr("Could not create %1: %2").arg(path, file.errorString()));
+        setOperationError(widgetId, tr("Could not create %1: %2").arg(path, file.errorString()));
         return false;
     }
 
@@ -246,7 +299,10 @@ void NotesLibrary::noteWritten(const QString &widgetId, const QByteArray &bytes)
 {
     m_known.insert(widgetId, bytes);
     m_unreadable.remove(widgetId);
-    clearError(widgetId);
+    // A successful write clears both channels: the file now says what the card
+    // says, so an older read or save failure is no longer true.
+    clearOperationError(widgetId);
+    clearReadError(widgetId);
     ++m_revision;
     emit changed();
     // Deliberately no notesChanged(): the card that just saved already has the
@@ -258,30 +314,41 @@ void NotesLibrary::rebuildWatches()
     if (m_directory.isEmpty() || !QDir(m_directory).exists())
         return;
 
-    QStringList watched = m_watcher->directories();
-    QStringList files = m_watcher->files();
-    if (!watched.isEmpty())
-        m_watcher->removePaths(watched);
-    if (!files.isEmpty())
-        m_watcher->removePaths(files);
-
-    m_watcher->addPath(m_directory);
+    // Incremental: add what is missing and drop only what is gone. Rebuilding the
+    // whole set on every scan made the watcher blind during the tear-down and left
+    // a window in which an external edit could be missed.
+    if (!m_watcher->directories().contains(m_directory))
+        m_watcher->addPath(m_directory);
 
     const QStringList notes =
         QDir(m_directory).entryList({QStringLiteral("*.md")}, QDir::Files, QDir::Name);
+    QStringList wanted;
+    wanted.reserve(notes.size());
     for (const QString &note : notes) {
+        if (!isNoteFile(note))
+            continue;
         const QString path = m_directory + QLatin1Char('/') + note;
-        m_watcher->addPath(path);
+        wanted.append(path);
 
         // Prime the known bytes without a signal: the first scan after startup is
         // not an external change, so it must not fire notesChanged().
         const QString widgetId = note.chopped(kSuffix.size());
-        if (!isNoteFile(note) || m_known.contains(widgetId))
-            continue;
-        QByteArray bytes;
-        QString problem;
-        if (readBytes(path, &bytes, &problem))
-            m_known.insert(widgetId, bytes);
+        if (!m_known.contains(widgetId)) {
+            QByteArray bytes;
+            QString problem;
+            if (readBytes(path, &bytes, &problem))
+                m_known.insert(widgetId, bytes);
+        }
+    }
+
+    const QStringList watched = m_watcher->files();
+    for (const QString &path : watched) {
+        if (!wanted.contains(path))
+            m_watcher->removePath(path);
+    }
+    for (const QString &path : wanted) {
+        if (!watched.contains(path))
+            m_watcher->addPath(path);
     }
 }
 
@@ -303,13 +370,27 @@ void NotesLibrary::scanForExternalChanges()
 
         QByteArray bytes;
         QString problem;
-        if (!readBytes(dir.filePath(fileName), &bytes, &problem))
+        if (QFileInfo(dir.filePath(fileName)).isSymLink()) {
+            m_unreadable.insert(widgetId);
+            setReadError(widgetId, tr("Refusing to read %1: it is a symbolic link.")
+                                       .arg(fileName));
             continue;
+        }
+        if (!readBytes(dir.filePath(fileName), &bytes, &problem)) {
+            // A note that became unreadable while idle must not keep a stale
+            // preview and stay silent: report the read failure. It is a failure,
+            // not a change, so revision/changed stay put.
+            m_unreadable.insert(widgetId);
+            setReadError(widgetId, tr("Could not read %1: %2").arg(fileName, problem));
+            continue;
+        }
 
+        // The file reads again: whatever went wrong is over, even if the bytes
+        // did not change.
+        clearReadError(widgetId);
+        m_unreadable.remove(widgetId);
         if (!m_known.contains(widgetId) || m_known.value(widgetId) != bytes) {
             m_known.insert(widgetId, bytes);
-            m_unreadable.remove(widgetId);
-            clearError(widgetId);
             ++m_revision;
             emit changed();
             // External: another editor, a sync tool, or a file dropped in.
@@ -325,9 +406,20 @@ void NotesLibrary::scanForExternalChanges()
             continue;
         m_known.remove(widgetId);
         m_unreadable.remove(widgetId);
+        clearReadError(widgetId);
         ++m_revision;
         emit changed();
         emit notesChanged(widgetId);
+    }
+
+    // An unreadable file that was deleted externally must not keep its read error
+    // either: the read failure was about a file that no longer exists.
+    const QStringList unreadable = m_unreadable.values();
+    for (const QString &widgetId : unreadable) {
+        if (present.contains(widgetId))
+            continue;
+        m_unreadable.remove(widgetId);
+        clearReadError(widgetId);
     }
 
     rebuildWatches();

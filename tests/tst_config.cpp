@@ -21,6 +21,7 @@ private slots:
     void layoutsRoundTrip();
     void settingsRoundTrip();
     void brokenJsonIsNotOverwritten();
+    void unreadableFileIsNotOverwritten();
     void missingLayoutFallsBackToDefaults();
     void windowModeDefaultsToMaximized();
     void windowModeReadsFullscreen();
@@ -193,6 +194,51 @@ void TestConfig::brokenJsonIsNotOverwritten()
     QFile after(config.configPath());
     QVERIFY(after.open(QIODevice::ReadOnly));
     QCOMPARE(after.readAll(), QByteArray("{ this is not json"));
+}
+
+void TestConfig::unreadableFileIsNotOverwritten()
+{
+    Config config;
+    QVERIFY(config.load());
+    QVERIFY(config.save());
+
+    const QString path = config.configPath();
+    QByteArray before;
+    {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        before = file.readAll();
+    }
+    QVERIFY(!before.isEmpty());
+
+    QVERIFY(QFile::setPermissions(path, QFile::Permissions()));
+
+    // Root and some filesystems ignore file permissions. Restore the file and say
+    // so instead of asserting something the environment cannot express.
+    bool stillReadable = false;
+    {
+        QFile probe(path);
+        stillReadable = probe.open(QIODevice::ReadOnly);
+        probe.close();
+    }
+    if (stillReadable) {
+        QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+        QSKIP("file permissions are not enforced here; cannot make the config unreadable");
+    }
+
+    // An existing but unreadable file is not a first run: the loaded flag stays
+    // false, the defaults stay in memory only, and save() refuses (R1).
+    Config unreadable;
+    QVERIFY(!unreadable.load());
+    QVERIFY(!unreadable.isLoaded());
+    QVERIFY(!unreadable.layout().isEmpty());
+    QVERIFY(!unreadable.save());
+
+    QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+
+    QFile after(path);
+    QVERIFY(after.open(QIODevice::ReadOnly));
+    QCOMPARE(after.readAll(), before);
 }
 
 void TestConfig::missingLayoutFallsBackToDefaults()
