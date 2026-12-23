@@ -83,6 +83,26 @@ QJsonObject notesSchema()
     };
 }
 
+QJsonObject calendarSchema()
+{
+    // R10 and PLAN §4 "Settings panel": Calendar exposes one choice, the calendar
+    // system, and no title. The month card's header is the month label with the
+    // navigation buttons, so a title field would have nowhere to render; Notes and
+    // Agenda have a title because their header is a title. `auto` is resolved by
+    // Locale::calendarSystem() at render time, never written back.
+    return QJsonObject{
+        {QStringLiteral("system"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("enum")},
+                     {QStringLiteral("title"), tr("Calendar system")},
+                     {QStringLiteral("description"),
+                      tr("Auto follows the interface language.")},
+                     {QStringLiteral("values"), QJsonArray{QStringLiteral("auto"),
+                                                           QStringLiteral("gregorian"),
+                                                           QStringLiteral("jalali")}},
+                     {QStringLiteral("default"), QStringLiteral("auto")}}},
+    };
+}
+
 QJsonObject agendaSchema()
 {
     return QJsonObject{
@@ -114,8 +134,10 @@ QVector<WidgetDescriptor> all()
         {QStringLiteral("clock"), tr("Clock"), 2, 1, 3, 2, clockSchema()},
         {QStringLiteral("todo"), tr("Todo"), 3, 3, 3, 6, todoSchema()},
         {QStringLiteral("shortcuts"), tr("Shortcuts"), 3, 2, 3, 8, shortcutsSchema()},
-        // Calendar is deliberately absent from M3's U1: the month card is U5.
         {QStringLiteral("notes"), tr("Notes"), 3, 3, 3, 4, notesSchema()},
+        // Calendar is the month card (U5): a 7x6 grid plus a footer needs four rows
+        // at least, and five rows at the default size keeps 13 px day numbers legible.
+        {QStringLiteral("calendar"), tr("Calendar"), 3, 3, 3, 5, calendarSchema()},
         {QStringLiteral("agenda"), tr("Agenda"), 3, 3, 3, 6, agendaSchema()},
     };
 }

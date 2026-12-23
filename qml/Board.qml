@@ -261,6 +261,7 @@ Item {
                     case "todo": return todoCard
                     case "shortcuts": return shortcutsCard
                     case "notes": return notesCard
+                    case "calendar": return calendarCard
                     case "agenda": return agendaCard
                     default: return unknownCard
                     }
@@ -811,6 +812,11 @@ Item {
     Component {
         id: notesCard
         NotesCard {}
+    }
+
+    Component {
+        id: calendarCard
+        CalendarCard {}
     }
 
     Component {

@@ -12,6 +12,7 @@
 #include "services/TodoFilterModel.h"
 #include "services/TodoModel.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -54,6 +55,10 @@ private slots:
     void kj5RemovedNoteSurvivesAndTheNextIdIsFresh();
     void editorRecreatesADeletedNote();
     void agendaEmptyStatesAreDistinct();
+    void calendarCardRendersTheMonth();
+    void calendarNavigationMovesBothSystems();
+    void calendarSelectedDayShowsThreeTitles();
+    void calendarCardLeavesCalendarFilesUntouched();
     void persianMirrorsAndRendersJalali();
     void cleanup();
 
@@ -86,6 +91,8 @@ private:
     QString m_notesMarkdown;
     QString m_timedTitle;
     QString m_fixturePath;
+    // R12's baseline for the .ics fixture, taken before the month card exists.
+    QString m_calendarDigest;
     std::unique_ptr<Harness> m_en;
 };
 
@@ -332,6 +339,35 @@ bool containsPersian(const QString &text)
             return true;
     }
     return false;
+}
+
+int indexOfWidgetType(const BoardModel *board, const QString &type)
+{
+    for (int index = 0; index < board->rowCount(); ++index) {
+        if (board->widgetAt(index).value(QStringLiteral("type")).toString() == type)
+            return index;
+    }
+    return -1;
+}
+
+// R12: a stable digest of a pre-existing .ics, compared around every card action.
+QString fileDigest(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray digest = QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256);
+    return QString::fromLatin1(digest.toHex());
+}
+
+int inMonthCellCount(const QVariantList &cells)
+{
+    int count = 0;
+    for (const QVariant &value : cells) {
+        if (value.toMap().value(QStringLiteral("inMonth")).toBool())
+            ++count;
+    }
+    return count;
 }
 
 } // namespace
@@ -973,6 +1009,285 @@ void TestKernel::agendaEmptyStatesAreDistinct()
     QTRY_VERIFY_WITH_TIMEOUT(m_en->calendar->lastError().isEmpty(), 5000);
 }
 
+void TestKernel::calendarCardRendersTheMonth()
+{
+    // R10: a 42-cell month with the locale's label, one today marker and event
+    // dots. The board is full, so the Notes card steps aside; its file stays on
+    // disk (KJ5 already proved that, and this slot only needs the space).
+    const int notesIndex = indexOfWidgetType(m_en->board.get(), QStringLiteral("notes"));
+    QVERIFY(notesIndex >= 0);
+    QVERIFY(m_en->board->removeWidget(notesIndex));
+
+    // R12's baseline: the fixture digest is taken before the card exists.
+    m_calendarDigest = fileDigest(m_fixturePath);
+    QVERIFY(!m_calendarDigest.isEmpty());
+
+    const int index = m_en->board->addWidget(QStringLiteral("calendar"));
+    QVERIFY(index >= 0);
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = m_en->child("calendarCard")) != nullptr);
+
+    // Exactly the service's cells are instantiated: 42, always six weeks.
+    QTRY_COMPARE(m_en->children("calendarDayCell").size(), 42);
+    const QVariantList cells = card->property("cells").toList();
+    QCOMPARE(cells.size(), 42);
+    const int inMonth = inMonthCellCount(cells);
+    QVERIFY2(inMonth >= 28 && inMonth <= 31, qPrintable(QString::number(inMonth)));
+
+    // Only in-month days show a number; the out-of-month cells stay blank but
+    // still exist, so the grid never reflows.
+    const QList<QObject *> numbers = m_en->children("calendarDayNumber");
+    QCOMPARE(numbers.size(), 42);
+    int visibleNumbers = 0;
+    for (QObject *number : numbers) {
+        if (number->property("visible").toBool())
+            ++visibleNumbers;
+    }
+    QCOMPARE(visibleNumbers, inMonth);
+
+    // The label is Locale's month label for the card's own anchor.
+    QObject *label = m_en->child("calendarMonthLabel");
+    QVERIFY(label);
+    const QString anchor = card->property("anchorIso").toString();
+    QCOMPARE(anchor, m_en->locale->todayIso());
+    QCOMPARE(label->property("text").toString(),
+             m_en->locale->monthLabel(anchor, QStringLiteral("gregorian")));
+    QVERIFY(!label->property("text").toString().isEmpty());
+
+    // Today is marked once, and only by Locale's date.
+    int todayCells = 0;
+    for (const QVariant &value : cells) {
+        if (value.toMap().value(QStringLiteral("isToday")).toBool())
+            ++todayCells;
+    }
+    QCOMPARE(todayCells, 1);
+
+    // The navigation buttons are live tab stops with names. tst_a11y owns the
+    // Accessible.role source check; this is the real widget.
+    for (const char *name : {"calendarPrevButton", "calendarTodayButton",
+                             "calendarNextButton"}) {
+        QObject *button = m_en->child(name);
+        QVERIFY2(button != nullptr, name);
+        QVERIFY2(button->property("activeFocusOnTab").toBool(), name);
+        QVERIFY2(!button->property("accessibleName").toString().isEmpty(), name);
+    }
+
+    // The card has no write path: the only states are read-only rows.
+    QObject *errorText = m_en->child("calendarError");
+    QObject *emptyText = m_en->child("calendarEmpty");
+    QVERIFY(errorText != nullptr);
+    QVERIFY(emptyText != nullptr);
+    QVERIFY(!errorText->property("visible").toBool());
+}
+
+void TestKernel::calendarNavigationMovesBothSystems()
+{
+    QObject *card = m_en->child("calendarCard");
+    QObject *label = m_en->child("calendarMonthLabel");
+    QObject *prev = m_en->child("calendarPrevButton");
+    QObject *next = m_en->child("calendarNextButton");
+    QObject *todayButton = m_en->child("calendarTodayButton");
+    QVERIFY(card != nullptr);
+    QVERIFY(label != nullptr);
+    QVERIFY(prev != nullptr);
+    QVERIFY(next != nullptr);
+    QVERIFY(todayButton != nullptr);
+
+    const auto inMonthCount = [card]() {
+        return inMonthCellCount(card->property("cells").toList());
+    };
+
+    // Pin the month so the assertions hold on whatever day the suite runs.
+    card->setProperty("anchorIso", QStringLiteral("2026-12-22"));
+    card->setProperty("selectedIso", QStringLiteral("2026-12-22"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("December 2026"));
+    QCOMPARE(inMonthCount(), 31);
+
+    // Next: January 2027, across the Gregorian year boundary. The label and the
+    // day numbers change, and the selection keeps its day number.
+    QVERIFY(QMetaObject::invokeMethod(next, "tapped"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("January 2027"));
+    QCOMPARE(card->property("anchorIso").toString(), QStringLiteral("2027-01-01"));
+    QCOMPARE(inMonthCount(), 31);
+    QCOMPARE(card->property("selectedIso").toString(), QStringLiteral("2027-01-22"));
+
+    // Back to December, and back again to November: no day is skipped.
+    QVERIFY(QMetaObject::invokeMethod(prev, "tapped"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("December 2026"));
+    QCOMPARE(card->property("selectedIso").toString(), QStringLiteral("2026-12-22"));
+    QVERIFY(QMetaObject::invokeMethod(prev, "tapped"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("November 2026"));
+    QCOMPARE(inMonthCount(), 30);
+
+    // A 31st clamps to the last day of a shorter month: the card never mints a
+    // date the service would refuse.
+    card->setProperty("anchorIso", QStringLiteral("2027-01-15"));
+    card->setProperty("selectedIso", QStringLiteral("2027-01-31"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("January 2027"));
+    QVERIFY(QMetaObject::invokeMethod(next, "tapped"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("February 2027"));
+    QCOMPARE(inMonthCount(), 28);
+    QCOMPARE(card->property("selectedIso").toString(), QStringLiteral("2027-02-28"));
+
+    // Jalali through the card's own setting. `auto` resolved to Gregorian for en;
+    // this is the explicit choice from the generated form.
+    const int index = indexOfWidgetType(m_en->board.get(), QStringLiteral("calendar"));
+    QVERIFY(index >= 0);
+    QVERIFY(m_en->board->setWidgetSettings(
+        index, QVariantMap{{QStringLiteral("system"), QStringLiteral("jalali")}}));
+    QTRY_COMPARE(card->property("system").toString(), QStringLiteral("jalali"));
+
+    card->setProperty("anchorIso", QStringLiteral("2026-12-22"));
+    card->setProperty("selectedIso", QStringLiteral("2026-12-22"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("Dey 1405"));
+    QCOMPARE(inMonthCount(), 30);
+
+    // Bahman 1405 starts on 2027-01-21; the 1st of Dey selects the 1st of Bahman.
+    QVERIFY(QMetaObject::invokeMethod(next, "tapped"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("Bahman 1405"));
+    QCOMPARE(card->property("anchorIso").toString(), QStringLiteral("2027-01-21"));
+    QCOMPARE(card->property("selectedIso").toString(), QStringLiteral("2027-01-21"));
+
+    QVERIFY(QMetaObject::invokeMethod(prev, "tapped"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("Dey 1405"));
+    QVERIFY(QMetaObject::invokeMethod(prev, "tapped"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("Azar 1405"));
+    QCOMPARE(inMonthCount(), 30);
+
+    // A Jalali year boundary: Esfand 1404 has 29 days, Farvardin 1405 has 31.
+    card->setProperty("anchorIso", QStringLiteral("2026-02-20"));
+    card->setProperty("selectedIso", QStringLiteral("2026-02-20"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("Esfand 1404"));
+    QCOMPARE(inMonthCount(), 29);
+    QVERIFY(QMetaObject::invokeMethod(next, "tapped"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("Farvardin 1405"));
+    QCOMPARE(card->property("anchorIso").toString(), QStringLiteral("2026-03-21"));
+    QCOMPARE(inMonthCount(), 31);
+    QVERIFY(QMetaObject::invokeMethod(prev, "tapped"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("Esfand 1404"));
+    QCOMPARE(inMonthCount(), 29);
+
+    // Today brings the month and the selection back to Locale's date.
+    QVERIFY(QMetaObject::invokeMethod(todayButton, "tapped"));
+    const QString todayIso = m_en->locale->todayIso();
+    QTRY_COMPARE(card->property("anchorIso").toString(), todayIso);
+    QCOMPARE(card->property("selectedIso").toString(), todayIso);
+    QTRY_COMPARE(label->property("text").toString(),
+                 m_en->locale->monthLabel(todayIso, QStringLiteral("jalali")));
+}
+
+void TestKernel::calendarSelectedDayShowsThreeTitles()
+{
+    QObject *card = m_en->child("calendarCard");
+    QVERIFY(card != nullptr);
+
+    const int index = indexOfWidgetType(m_en->board.get(), QStringLiteral("calendar"));
+    QVERIFY(index >= 0);
+    QVERIFY(m_en->board->setWidgetSettings(
+        index, QVariantMap{{QStringLiteral("system"), QStringLiteral("auto")}}));
+    QTRY_COMPARE(card->property("system").toString(), QStringLiteral("gregorian"));
+
+    // KJ4's fixture: today is one all-day event and one 18:00 timed event. The
+    // footer shows both, all-day first, and the timed row carries the 24-hour time.
+    const QString todayIso = m_en->locale->todayIso();
+    card->setProperty("anchorIso", todayIso);
+    card->setProperty("selectedIso", todayIso);
+    QTRY_COMPARE(card->property("footerRows").toList().size(), 2);
+    const QVariantList rows = card->property("footerRows").toList();
+    QCOMPARE(rows.at(0).toMap().value(QStringLiteral("label")).toString(),
+             QStringLiteral("Release day"));
+    QCOMPARE(rows.at(0).toMap().value(QStringLiteral("time")).toString(), QString());
+    QCOMPARE(rows.at(1).toMap().value(QStringLiteral("label")).toString(),
+             QStringLiteral("Standup"));
+    QCOMPARE(rows.at(1).toMap().value(QStringLiteral("time")).toString(),
+             QStringLiteral("18:00"));
+    QCOMPARE(card->property("moreCount").toInt(), 0);
+    QCOMPARE(m_en->children("calendarFooterRow").size(), 2);
+    QObject *more = m_en->child("calendarMore");
+    QVERIFY(more != nullptr);
+    QVERIFY(!more->property("visible").toBool());
+
+    // Selecting a day with no events empties the footer: no stale titles.
+    const QString quietIso = QDate::currentDate().addDays(2).toString(Qt::ISODate);
+    QVERIFY(QMetaObject::invokeMethod(card, "selectDay", Q_ARG(QVariant, quietIso)));
+    QTRY_VERIFY(card->property("footerRows").toList().isEmpty());
+    QCOMPARE(m_en->children("calendarFooterRow").size(), 0);
+    QVERIFY(!more->property("visible").toBool());
+
+    // Four events on one day: three titles, then a muted "+N more" line. The
+    // fixture is untouched; a scratch .ics next to it is added and removed.
+    const QString extraPath = QFileInfo(m_fixturePath).absolutePath()
+                              + QStringLiteral("/kernel-month-extra.ics");
+    const QDate today = QDate::currentDate();
+    QByteArray extra("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+                     "PRODID:-//Meez//Kernel month//EN\r\n");
+    for (const QTime &time : {QTime(19, 0), QTime(20, 0)}) {
+        extra += "BEGIN:VEVENT\r\nUID:kernel-month-" + QByteArray::number(time.hour())
+                 + "\r\nDTSTAMP:20260101T000000Z\r\n";
+        extra += "DTSTART:" + icsDateTime(today, time).toUtf8() + "\r\n";
+        extra += "DTEND:" + icsDateTime(today, time.addSecs(3600)).toUtf8() + "\r\n";
+        extra += "SUMMARY:Extra " + QByteArray::number(time.hour())
+                 + "\r\nEND:VEVENT\r\n";
+    }
+    extra += "END:VCALENDAR\r\n";
+    QVERIFY(writeBytes(extraPath, extra));
+
+    // Back on today: the two scratch events join the all-day and the 18:00 one, so
+    // four titles become three rows and a "+1 more" line.
+    card->setProperty("selectedIso", todayIso);
+    QTRY_COMPARE_WITH_TIMEOUT(card->property("footerRows").toList().size(), 3, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(card->property("moreCount").toInt(), 1, 5000);
+    QCOMPARE(m_en->children("calendarFooterRow").size(), 3);
+    QTRY_VERIFY(more->property("visible").toBool());
+    QCOMPARE(more->property("text").toString(), QStringLiteral("+1 more"));
+
+    // Remove the scratch file: the card returns to KJ4's two titles.
+    QVERIFY(QFile::remove(extraPath));
+    QTRY_COMPARE_WITH_TIMEOUT(card->property("footerRows").toList().size(), 2, 5000);
+    QTRY_VERIFY(!more->property("visible").toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(m_en->calendar->eventCount(), 4, 5000);
+    QVERIFY(m_en->calendar->lastError().isEmpty());
+}
+
+void TestKernel::calendarCardLeavesCalendarFilesUntouched()
+{
+    // R12: the card has no write path. Adding it, navigating it and removing it
+    // leaves every .ics byte-identical, and no hedge file appears next to it.
+    QVERIFY(!m_calendarDigest.isEmpty());
+    QCOMPARE(fileDigest(m_fixturePath), m_calendarDigest);
+
+    QObject *card = m_en->child("calendarCard");
+    QObject *prev = m_en->child("calendarPrevButton");
+    QObject *next = m_en->child("calendarNextButton");
+    QObject *todayButton = m_en->child("calendarTodayButton");
+    QVERIFY(card != nullptr);
+    QVERIFY(prev != nullptr);
+    QVERIFY(next != nullptr);
+    QVERIFY(todayButton != nullptr);
+
+    QVERIFY(QMetaObject::invokeMethod(next, "tapped"));
+    QVERIFY(QMetaObject::invokeMethod(next, "tapped"));
+    QVERIFY(QMetaObject::invokeMethod(prev, "tapped"));
+    QVERIFY(QMetaObject::invokeMethod(todayButton, "tapped"));
+    QTest::qWait(200); // give the watcher every chance to act on a write
+    QCOMPARE(fileDigest(m_fixturePath), m_calendarDigest);
+    QVERIFY(m_en->calendar->lastError().isEmpty());
+
+    const int index = indexOfWidgetType(m_en->board.get(), QStringLiteral("calendar"));
+    QVERIFY(index >= 0);
+    QVERIFY(m_en->board->removeWidget(index));
+    QTRY_VERIFY(m_en->child("calendarCard") == nullptr);
+    QCOMPARE(fileDigest(m_fixturePath), m_calendarDigest);
+    QCOMPARE(m_en->calendar->eventCount(), 4);
+
+    // The only .ics the card ever saw is the fixture; nothing was created.
+    const QStringList entries = QDir(QFileInfo(m_fixturePath).absolutePath())
+                                    .entryList({QStringLiteral("*.ics")}, QDir::Files,
+                                               QDir::Name);
+    QCOMPARE(entries, QStringList{QStringLiteral("kernel-fixture.ics")});
+}
+
 void TestKernel::persianMirrorsAndRendersJalali()
 {
     // An unknown language is refused without changing the stored value.
@@ -1044,6 +1359,77 @@ void TestKernel::persianMirrorsAndRendersJalali()
     }
     QVERIFY(sawPersianDay);
     QVERIFY(sawPersianTime);
+
+    // R10's Persian half: the month card, whose stored `system` is `auto`, follows
+    // Locale to Jalali and speaks Persian. The agenda card above is done, so its
+    // space is reused; nothing on disk is touched.
+    const int agendaIndex = indexOfWidgetType(fa.board.get(), QStringLiteral("agenda"));
+    QVERIFY(agendaIndex >= 0);
+    QVERIFY(fa.board->removeWidget(agendaIndex));
+
+    const int calendarIndex = fa.board->addWidget(QStringLiteral("calendar"));
+    QVERIFY(calendarIndex >= 0);
+
+    QObject *monthCard = nullptr;
+    QTRY_VERIFY((monthCard = fa.child("calendarCard")) != nullptr);
+    QCOMPARE(monthCard->property("system").toString(), QStringLiteral("jalali"));
+
+    QObject *monthLabel = fa.child("calendarMonthLabel");
+    QObject *monthNext = fa.child("calendarNextButton");
+    QObject *monthPrev = fa.child("calendarPrevButton");
+    QVERIFY(monthLabel != nullptr);
+    QVERIFY(monthNext != nullptr);
+    QVERIFY(monthPrev != nullptr);
+
+    // 2026-12-22 is دی ۱۴۰۵ (R4): the label is Locale's, in Persian, and December's
+    // Gregorian name must never appear on this card.
+    monthCard->setProperty("anchorIso", QStringLiteral("2026-12-22"));
+    monthCard->setProperty("selectedIso", QStringLiteral("2026-12-22"));
+    QTRY_COMPARE(monthLabel->property("text").toString(),
+                 fa.locale->monthLabel(QStringLiteral("2026-12-22"),
+                                       QStringLiteral("jalali")));
+    QVERIFY2(containsPersian(monthLabel->property("text").toString()),
+             qPrintable(monthLabel->property("text").toString()));
+    QVERIFY2(!monthLabel->property("text").toString().contains(QStringLiteral("December")),
+             qPrintable(monthLabel->property("text").toString()));
+    QCOMPARE(inMonthCellCount(monthCard->property("cells").toList()), 30);
+
+    // The day numbers use Persian digits, so 1 reads ۱ and not 1.
+    const QList<QObject *> numbers = fa.children("calendarDayNumber");
+    QCOMPARE(numbers.size(), 42);
+    bool sawPersianNumber = false;
+    for (QObject *number : numbers) {
+        if (!number->property("visible").toBool())
+            continue;
+        const QString text = number->property("text").toString();
+        QVERIFY2(!text.isEmpty(), "an in-month cell rendered no number");
+        // Persian digits live in U+06F0..U+06F9; a Latin digit here is a regression.
+        for (const QChar character : text) {
+            const ushort value = character.unicode();
+            if (character.isDigit())
+                QVERIFY2(value >= 0x06F0 && value <= 0x06F9, qPrintable(text));
+        }
+        if (text.contains(QStringLiteral("\u06F1")))
+            sawPersianNumber = true;
+    }
+    QVERIFY(sawPersianNumber);
+
+    // دی ۱۴۰۵ -> بهمن ۱۴۰۵: the month advances in Jalali, and the selection keeps
+    // its day number (the 1st), landing on 2027-01-21.
+    QVERIFY(QMetaObject::invokeMethod(monthNext, "tapped"));
+    QTRY_COMPARE(monthLabel->property("text").toString(),
+                 fa.locale->monthLabel(QStringLiteral("2027-01-21"),
+                                       QStringLiteral("jalali")));
+    QVERIFY2(containsPersian(monthLabel->property("text").toString()),
+             qPrintable(monthLabel->property("text").toString()));
+    QCOMPARE(monthCard->property("selectedIso").toString(), QStringLiteral("2027-01-21"));
+    QCOMPARE(inMonthCellCount(monthCard->property("cells").toList()), 30);
+
+    QVERIFY(QMetaObject::invokeMethod(monthPrev, "tapped"));
+    QTRY_COMPARE(monthLabel->property("text").toString(),
+                 fa.locale->monthLabel(QStringLiteral("2026-12-22"),
+                                       QStringLiteral("jalali")));
+    QCOMPARE(monthCard->property("selectedIso").toString(), QStringLiteral("2026-12-22"));
 
     QGuiApplication::setLayoutDirection(Qt::LeftToRight);
 }

@@ -81,6 +81,7 @@ qt_add_resources(meez_core "qml"
         qml/SettingsPanel.qml
         qml/Toast.qml
         qml/widgets/AgendaCard.qml
+        qml/widgets/CalendarCard.qml
         qml/widgets/ClockCard.qml
         qml/widgets/NotesCard.qml
         qml/widgets/ShortcutsCard.qml

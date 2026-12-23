@@ -25,6 +25,7 @@ private slots:
     void builtInSchemasAreValid();
     void builtInDefaultsReproduceTodaysOutput();
     void notesAndAgendaSchemasMatchThePlan();
+    void calendarSchemaMatchesThePlan();
 };
 
 namespace {
@@ -413,6 +414,81 @@ void TestSettings::notesAndAgendaSchemasMatchThePlan()
     QCOMPARE(notesTitle->defaultValue.toString(), QStringLiteral("Notes"));
     QCOMPARE(notes->defaults().value(QStringLiteral("title")).toString(),
              QStringLiteral("Notes"));
+}
+
+void TestSettings::calendarSchemaMatchesThePlan()
+{
+    // R10 and PLAN §4 "Settings panel": Calendar exposes exactly one setting, the
+    // calendar system, defaulting to `auto`. There is no title field on purpose:
+    // Notes and Agenda have one because their header is a title, while the month
+    // card's header is the month label flanked by the navigation buttons. Pinned
+    // exactly, so a second field is a deliberate spec change and never quiet.
+    const SettingsSchema *calendar = WidgetCatalog::schemaFor(QStringLiteral("calendar"));
+    QVERIFY(calendar);
+    QCOMPARE(calendar->fields().size(), 1);
+    QVERIFY(!calendar->field(QStringLiteral("title")));
+
+    QStringList keys;
+    for (const SettingsField &field : calendar->fields())
+        keys.append(field.key);
+    QCOMPARE(keys, QStringList{QStringLiteral("system")});
+
+    const SettingsField *system = calendar->field(QStringLiteral("system"));
+    QVERIFY(system);
+    QCOMPARE(system->type, SettingsField::Enum);
+    QCOMPARE(system->title, QStringLiteral("Calendar system"));
+    QCOMPARE(system->values,
+             (QStringList{QStringLiteral("auto"), QStringLiteral("gregorian"),
+                          QStringLiteral("jalali")}));
+    QCOMPARE(system->defaultValue.toString(), QStringLiteral("auto"));
+    QVERIFY(!system->required);
+
+    // The three documented values pass and anything else is refused with a message
+    // the generated form can show; `auto` is the resolved default, not a write.
+    QVERIFY(calendar->errorFor(QStringLiteral("system"), QStringLiteral("auto")).isEmpty());
+    QVERIFY(calendar->errorFor(QStringLiteral("system"),
+                               QStringLiteral("gregorian")).isEmpty());
+    QVERIFY(calendar->errorFor(QStringLiteral("system"), QStringLiteral("jalali")).isEmpty());
+    QVERIFY(!calendar->errorFor(QStringLiteral("system"), QStringLiteral("hijri")).isEmpty());
+    QVERIFY(!calendar->errorFor(QStringLiteral("system"), QStringLiteral("")).isEmpty());
+
+    const QJsonObject defaults = calendar->defaults();
+    QCOMPARE(defaults.value(QStringLiteral("system")).toString(), QStringLiteral("auto"));
+    QCOMPARE(defaults.size(), 1);
+
+    // A fresh card resolves to `auto` without writing it, and a stored value wins.
+    QCOMPARE(calendar->resolved(QJsonObject{}).value(QStringLiteral("system")).toString(),
+             QStringLiteral("auto"));
+    QCOMPARE(calendar->resolved(QJsonObject{{QStringLiteral("system"),
+                                             QStringLiteral("jalali")}})
+                 .value(QStringLiteral("system"))
+                 .toString(),
+             QStringLiteral("jalali"));
+    // An invalid stored value falls back to the default instead of reaching the
+    // card, so the month view never asks for an unknown calendar.
+    QCOMPARE(calendar->resolved(QJsonObject{{QStringLiteral("system"),
+                                             QStringLiteral("hijri")}})
+                 .value(QStringLiteral("system"))
+                 .toString(),
+             QStringLiteral("auto"));
+
+    // The picker entry exists and carries the same schema the form reads.
+    const WidgetDescriptor *descriptor = WidgetCatalog::find(QStringLiteral("calendar"));
+    QVERIFY(descriptor);
+    QCOMPARE(descriptor->name, QStringLiteral("Calendar"));
+    QVERIFY(descriptor->minColSpan <= descriptor->colSpan);
+    QVERIFY(descriptor->minRowSpan <= descriptor->rowSpan);
+    // The picker entry carries the same one-field schema the generated form reads,
+    // so a setting can never exist in one place and not the other.
+    const QJsonObject pickerSchema = descriptor->settingsSchema;
+    QCOMPARE(pickerSchema.keys(), QStringList{QStringLiteral("system")});
+    const QJsonObject pickerSystem = pickerSchema.value(QStringLiteral("system")).toObject();
+    QCOMPARE(pickerSystem.value(QStringLiteral("type")).toString(), QStringLiteral("enum"));
+    QCOMPARE(pickerSystem.value(QStringLiteral("title")).toString(), QStringLiteral("Calendar system"));
+    QCOMPARE(pickerSystem.value(QStringLiteral("default")).toString(), QStringLiteral("auto"));
+    QCOMPARE(pickerSystem.value(QStringLiteral("values")).toArray(),
+             (QJsonArray{QStringLiteral("auto"), QStringLiteral("gregorian"),
+                         QStringLiteral("jalali")}));
 }
 
 QTEST_MAIN(TestSettings)

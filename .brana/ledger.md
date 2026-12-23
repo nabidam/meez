@@ -10,7 +10,7 @@ commit subject carries `[001-m3/Ux]`.
 | U2 | done | 2026-12-23 | Notes lifecycle and editor |
 | U3 | done | 2026-12-23 | Calendar ingest |
 | U4 | done | 2026-12-23 | Agenda card |
-| U5 | planned | 2026-12-23 | Calendar month card |
+| U5 | done | 2026-12-23 | Calendar month card |
 | U6 | planned | 2026-12-23 | Persian translation and digits |
 | U7 | planned | 2026-12-23 | RTL pass |
 | U8 | planned | 2026-12-23 | Migration, hardening, doc truth |
@@ -21,5 +21,5 @@ commit subject carries `[001-m3/Ux]`.
 ## Measurement
 
 - Planning words: 4631 (`wc -w specs/001-m3/PLAN.md`).
-- Units: 8 planned; U1–U4 done. Fix units: F1–F3 done (from the U1 review).
+- Units: 8 planned; U1–U5 done. Fix units: F1–F3 done (from the U1 review).
 - Active risk modules: UI-heavy, Migration. Hard stops fired: none.

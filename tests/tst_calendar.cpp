@@ -40,6 +40,10 @@ private slots:
     void agendaRejectsInvalidFromAndOrders();
     void agendaWindowIsClampedToDays();
     void monthViewHas42CellsAndMarksLocalDay();
+    void monthViewPinsGregorianFebruary();
+    void monthViewPinsJalaliEsfand();
+    void monthNavigationChainsAcrossYearBoundaries();
+    void monthViewCountsEventsPerLocalDay();
     void exdateIsExcluded();
     void recurrenceIdReplacesOneOccurrence();
     void malformedFileIsIsolated();
@@ -193,6 +197,57 @@ QTimer *fallbackTimer(CalendarService &service)
 {
     const QList<QTimer *> timers = service.findChildren<QTimer *>();
     return timers.size() == 1 ? timers.first() : nullptr;
+}
+
+// ---- month grid helpers --------------------------------------------------
+
+QVariantList cellsOf(const QVariantMap &view)
+{
+    return view.value(QStringLiteral("cells")).toList();
+}
+
+QVariantMap cellAt(const QVariantMap &view, int index)
+{
+    return cellsOf(view).value(index).toMap();
+}
+
+QString cellIso(const QVariantMap &view, int index)
+{
+    return cellAt(view, index).value(QStringLiteral("iso")).toString();
+}
+
+// The ISO strings of the days the view calls in-month, in date order. Its size is
+// the month's length: the service, not the test, owns that number.
+QStringList inMonthDays(const QVariantMap &view)
+{
+    QStringList days;
+    for (const QVariant &value : cellsOf(view)) {
+        const QVariantMap cell = value.toMap();
+        if (cell.value(QStringLiteral("inMonth")).toBool())
+            days.append(cell.value(QStringLiteral("iso")).toString());
+    }
+    return days;
+}
+
+int inMonthCount(const QVariantMap &view)
+{
+    return inMonthDays(view).size();
+}
+
+// The index of the single cell the view marks today, or -1. -2 means two cells
+// claimed "today", which is a bug, never a valid answer.
+int todayIndex(const QVariantMap &view)
+{
+    int found = -1;
+    const QVariantList cells = cellsOf(view);
+    for (int index = 0; index < cells.size(); ++index) {
+        if (!cells.at(index).toMap().value(QStringLiteral("isToday")).toBool())
+            continue;
+        if (found >= 0)
+            return -2;
+        found = index;
+    }
+    return found;
 }
 
 } // namespace
@@ -516,6 +571,270 @@ void TestCalendar::monthViewHas42CellsAndMarksLocalDay()
     }
     QCOMPARE(localDayCount, 1);
     QCOMPARE(eventZoneDayCount, 0);
+}
+
+void TestCalendar::monthViewPinsGregorianFebruary()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    // No events: the shape of the grid is what this test is about.
+    CalendarService service({temp.path()});
+
+    // February 2027 has 28 days and its 1st is a Monday. A Monday week start puts
+    // February 1 in the first cell and March 1 in cell 28 (R10).
+    const QVariantMap monday = service.monthView(QStringLiteral("2027-02-15"),
+                                                 QStringLiteral("gregorian"), 1,
+                                                 QStringLiteral("2027-02-10"));
+    QCOMPARE(monday.value(QStringLiteral("system")).toString(),
+             QStringLiteral("gregorian"));
+    QCOMPARE(monday.value(QStringLiteral("year")).toInt(), 2027);
+    QCOMPARE(monday.value(QStringLiteral("month")).toInt(), 2);
+    // The anchor is echoed, not moved to the 1st: the card keeps its selected day.
+    QCOMPARE(monday.value(QStringLiteral("anchorIso")).toString(),
+             QStringLiteral("2027-02-15"));
+
+    QCOMPARE(cellsOf(monday).size(), 42);
+    QCOMPARE(cellIso(monday, 0), QStringLiteral("2027-02-01"));
+    QCOMPARE(cellAt(monday, 0).value(QStringLiteral("day")).toInt(), 1);
+    QVERIFY(cellAt(monday, 0).value(QStringLiteral("inMonth")).toBool());
+    QCOMPARE(cellIso(monday, 41), QStringLiteral("2027-03-14"));
+
+    QCOMPARE(inMonthCount(monday), 28);
+    QCOMPARE(inMonthDays(monday).first(), QStringLiteral("2027-02-01"));
+    QCOMPARE(inMonthDays(monday).last(), QStringLiteral("2027-02-28"));
+    QCOMPARE(cellIso(monday, 28), QStringLiteral("2027-03-01"));
+    QVERIFY(!cellAt(monday, 28).value(QStringLiteral("inMonth")).toBool());
+
+    // "Today" is the caller's date, marked once, and never invented by the service.
+    QCOMPARE(todayIndex(monday), 9);
+    QCOMPARE(cellIso(monday, 9), QStringLiteral("2027-02-10"));
+
+    QCOMPARE(monday.value(QStringLiteral("prevAnchorIso")).toString(),
+             QStringLiteral("2027-01-31"));
+    QCOMPARE(monday.value(QStringLiteral("nextAnchorIso")).toString(),
+             QStringLiteral("2027-03-01"));
+
+    // Sunday weeks (Qt day number 7) lead with January 31; the month does not move.
+    const QVariantMap sunday = service.monthView(QStringLiteral("2027-02-15"),
+                                                 QStringLiteral("gregorian"), 7,
+                                                 QStringLiteral("2027-02-10"));
+    QCOMPARE(cellsOf(sunday).size(), 42);
+    QCOMPARE(cellIso(sunday, 0), QStringLiteral("2027-01-31"));
+    QVERIFY(!cellAt(sunday, 0).value(QStringLiteral("inMonth")).toBool());
+    QCOMPARE(cellIso(sunday, 1), QStringLiteral("2027-02-01"));
+    QCOMPARE(inMonthCount(sunday), 28);
+    QCOMPARE(sunday.value(QStringLiteral("prevAnchorIso")).toString(),
+             QStringLiteral("2027-01-31"));
+
+    // A week start outside Monday…Sunday falls back to Monday, and an invalid
+    // anchor is empty: the service never substitutes today.
+    QCOMPARE(service.monthView(QStringLiteral("2027-02-15"), QStringLiteral("gregorian"), 0,
+                               QStringLiteral("2027-02-10")),
+             monday);
+    QVERIFY(service.monthView(QStringLiteral("not-a-date"), QStringLiteral("gregorian"), 1,
+                              QStringLiteral("2027-02-10")).isEmpty());
+    // An unknown system resolves to Gregorian rather than inventing a third grid.
+    QCOMPARE(service.monthView(QStringLiteral("2027-02-15"), QStringLiteral("hijri"), 1,
+                               QStringLiteral("2027-02-10")),
+             monday);
+}
+
+void TestCalendar::monthViewPinsJalaliEsfand()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    CalendarService service({temp.path()});
+
+    // 2026-02-20 is 1404-12-01 (R4). Esfand 1404 has 29 days: 1403 is leap, so
+    // 1404-12-30 does not exist. Saturday weeks (Qt day number 6) put six Bahman
+    // days in front of the 1st.
+    const QVariantMap view = service.monthView(QStringLiteral("2026-02-20"),
+                                               QStringLiteral("jalali"), 6,
+                                               QStringLiteral("2026-02-20"));
+    QCOMPARE(view.value(QStringLiteral("system")).toString(), QStringLiteral("jalali"));
+    QCOMPARE(view.value(QStringLiteral("year")).toInt(), 1404);
+    QCOMPARE(view.value(QStringLiteral("month")).toInt(), 12);
+    QCOMPARE(cellsOf(view).size(), 42);
+
+    QCOMPARE(cellIso(view, 0), QStringLiteral("2026-02-14"));
+    QCOMPARE(cellAt(view, 0).value(QStringLiteral("day")).toInt(), 25);
+    QVERIFY(!cellAt(view, 0).value(QStringLiteral("inMonth")).toBool());
+    QCOMPARE(cellIso(view, 6), QStringLiteral("2026-02-20"));
+    QCOMPARE(cellAt(view, 6).value(QStringLiteral("day")).toInt(), 1);
+    QVERIFY(cellAt(view, 6).value(QStringLiteral("inMonth")).toBool());
+
+    QCOMPARE(inMonthCount(view), 29);
+    QStringList expectedDays;
+    for (int day = 1; day <= 29; ++day)
+        expectedDays.append(QString::number(day));
+    QStringList renderedDays;
+    for (const QVariant &value : cellsOf(view)) {
+        const QVariantMap cell = value.toMap();
+        if (cell.value(QStringLiteral("inMonth")).toBool())
+            renderedDays.append(QString::number(cell.value(QStringLiteral("day")).toInt()));
+    }
+    QCOMPARE(renderedDays, expectedDays); // no 30th, in order
+
+    QCOMPARE(cellIso(view, 34), QStringLiteral("2026-03-20")); // 1404-12-29
+    QCOMPARE(cellIso(view, 35), QStringLiteral("2026-03-21")); // 1405-01-01
+    QVERIFY(!cellAt(view, 35).value(QStringLiteral("inMonth")).toBool());
+
+    QCOMPARE(todayIndex(view), 6);
+    QCOMPARE(view.value(QStringLiteral("prevAnchorIso")).toString(),
+             QStringLiteral("2026-02-19"));
+    QCOMPARE(view.value(QStringLiteral("nextAnchorIso")).toString(),
+             QStringLiteral("2026-03-21"));
+
+    // The other leap rule the plan pins: 1405 Esfand also ends on the 29th, so a
+    // "30" can never appear in a Jalali Esfand grid.
+    const QVariantMap next = service.monthView(QStringLiteral("2027-02-20"),
+                                               QStringLiteral("jalali"), 6,
+                                               QStringLiteral("2023-01-01"));
+    QCOMPARE(next.value(QStringLiteral("year")).toInt(), 1405);
+    QCOMPARE(next.value(QStringLiteral("month")).toInt(), 12);
+    QCOMPARE(inMonthCount(next), 29);
+    QCOMPARE(inMonthDays(next).last(), QStringLiteral("2027-03-20"));
+    QCOMPARE(next.value(QStringLiteral("nextAnchorIso")).toString(),
+             QStringLiteral("2027-03-21"));
+    QCOMPARE(todayIndex(next), -1); // 2023 is outside this grid
+}
+
+void TestCalendar::monthNavigationChainsAcrossYearBoundaries()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    CalendarService service({temp.path()});
+    const QString system = QStringLiteral("gregorian");
+    const QString todayIso = QStringLiteral("2026-12-15");
+
+    // Gregorian: December 2026 -> January 2027 -> back. The card navigates with
+    // prevAnchorIso/nextAnchorIso only, so the chain is the contract.
+    const QVariantMap december =
+        service.monthView(QStringLiteral("2026-12-15"), system, 1, todayIso);
+    QCOMPARE(december.value(QStringLiteral("year")).toInt(), 2026);
+    QCOMPARE(december.value(QStringLiteral("month")).toInt(), 12);
+    QCOMPARE(inMonthCount(december), 31);
+    QCOMPARE(december.value(QStringLiteral("prevAnchorIso")).toString(),
+             QStringLiteral("2026-11-30"));
+    QCOMPARE(december.value(QStringLiteral("nextAnchorIso")).toString(),
+             QStringLiteral("2027-01-01"));
+
+    const QVariantMap january = service.monthView(
+        december.value(QStringLiteral("nextAnchorIso")).toString(), system, 1, todayIso);
+    QCOMPARE(january.value(QStringLiteral("year")).toInt(), 2027);
+    QCOMPARE(january.value(QStringLiteral("month")).toInt(), 1);
+    QCOMPARE(cellsOf(january).size(), 42);
+    // 2027-01-01 is a Friday, so Monday weeks begin on 2026-12-28.
+    QCOMPARE(cellIso(january, 0), QStringLiteral("2026-12-28"));
+    QCOMPARE(cellIso(january, 4), QStringLiteral("2027-01-01"));
+    QVERIFY(cellAt(january, 4).value(QStringLiteral("inMonth")).toBool());
+    QCOMPARE(inMonthCount(january), 31);
+    QCOMPARE(january.value(QStringLiteral("prevAnchorIso")).toString(),
+             QStringLiteral("2026-12-31"));
+    QCOMPARE(january.value(QStringLiteral("nextAnchorIso")).toString(),
+             QStringLiteral("2027-02-01"));
+
+    // Stepping back lands on December, not on the 30th or 1st: no day is skipped.
+    const QVariantMap back = service.monthView(
+        january.value(QStringLiteral("prevAnchorIso")).toString(), system, 1, todayIso);
+    QCOMPARE(back.value(QStringLiteral("month")).toInt(), 12);
+    QCOMPARE(back.value(QStringLiteral("year")).toInt(), 2026);
+    QCOMPARE(inMonthCount(back), 31);
+
+    // Jalali: Esfand 1404 -> Farvardin 1405 (Nowruz, 2026-03-21) and back.
+    const QString jalali = QStringLiteral("jalali");
+    const QVariantMap esfand =
+        service.monthView(QStringLiteral("2026-02-20"), jalali, 6, QStringLiteral("2026-02-20"));
+    QCOMPARE(esfand.value(QStringLiteral("year")).toInt(), 1404);
+    QCOMPARE(esfand.value(QStringLiteral("month")).toInt(), 12);
+    QCOMPARE(esfand.value(QStringLiteral("nextAnchorIso")).toString(),
+             QStringLiteral("2026-03-21"));
+
+    const QVariantMap farvardin = service.monthView(
+        esfand.value(QStringLiteral("nextAnchorIso")).toString(), jalali, 6,
+        QStringLiteral("2026-02-20"));
+    QCOMPARE(farvardin.value(QStringLiteral("year")).toInt(), 1405);
+    QCOMPARE(farvardin.value(QStringLiteral("month")).toInt(), 1);
+    QCOMPARE(cellsOf(farvardin).size(), 42);
+    // 1405-01-01 is a Saturday, so the Saturday week starts on the 1st.
+    QCOMPARE(cellIso(farvardin, 0), QStringLiteral("2026-03-21"));
+    QCOMPARE(cellAt(farvardin, 0).value(QStringLiteral("day")).toInt(), 1);
+    QVERIFY(cellAt(farvardin, 0).value(QStringLiteral("inMonth")).toBool());
+    QCOMPARE(inMonthCount(farvardin), 31);
+    QCOMPARE(farvardin.value(QStringLiteral("prevAnchorIso")).toString(),
+             QStringLiteral("2026-03-20"));
+    QCOMPARE(farvardin.value(QStringLiteral("nextAnchorIso")).toString(),
+             QStringLiteral("2026-04-21"));
+
+    const QVariantMap esfandAgain = service.monthView(
+        farvardin.value(QStringLiteral("prevAnchorIso")).toString(), jalali, 6,
+        QStringLiteral("2026-02-20"));
+    QCOMPARE(esfandAgain.value(QStringLiteral("year")).toInt(), 1404);
+    QCOMPARE(esfandAgain.value(QStringLiteral("month")).toInt(), 12);
+    QCOMPARE(inMonthCount(esfandAgain), 29);
+}
+
+void TestCalendar::monthViewCountsEventsPerLocalDay()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    const QDate base = baseDay();
+    QString events;
+    events += eventBlock(QStringLiteral("count-all-day"),
+                         QStringLiteral("DTSTART;VALUE=DATE:%1\r\n").arg(stampDate(base)),
+                         QStringLiteral("DTEND;VALUE=DATE:%1\r\n")
+                             .arg(stampDate(base.addDays(1))),
+                         QStringLiteral("All day"));
+    events += eventBlock(QStringLiteral("count-timed"),
+                         QStringLiteral("DTSTART:%1\r\n").arg(stampUtc(base, QTime(9, 0))),
+                         QStringLiteral("DTEND:%1\r\n").arg(stampUtc(base, QTime(10, 0))),
+                         QStringLiteral("Timed"));
+    events += eventBlock(QStringLiteral("count-next-day"),
+                         QStringLiteral("DTSTART:%1\r\n")
+                             .arg(stampUtc(base.addDays(1), QTime(9, 0))),
+                         QStringLiteral("DTEND:%1\r\n")
+                             .arg(stampUtc(base.addDays(1), QTime(10, 0))),
+                         QStringLiteral("Next day"));
+    QVERIFY(!writeCalendar(temp.path(), QStringLiteral("count.ics"), events).isEmpty());
+
+    CalendarService service({temp.path()});
+    const QVariantMap view =
+        service.monthView(base.toString(Qt::ISODate), QStringLiteral("gregorian"), 1,
+                          base.addDays(1).toString(Qt::ISODate));
+    QCOMPARE(cellsOf(view).size(), 42);
+
+    const auto countOn = [&view](const QDate &date) {
+        for (const QVariant &value : cellsOf(view)) {
+            const QVariantMap cell = value.toMap();
+            if (cell.value(QStringLiteral("iso")).toString() == date.toString(Qt::ISODate))
+                return cell.value(QStringLiteral("eventCount")).toInt();
+        }
+        return -1;
+    };
+
+    QCOMPARE(countOn(base), 2);
+    QCOMPARE(countOn(base.addDays(1)), 1);
+    QCOMPARE(countOn(base.addDays(2)), 0);
+
+    // Every event is counted once across the grid, including the out-of-month
+    // cells: the card's dots and the agenda agree.
+    int total = 0;
+    int markedDays = 0;
+    for (const QVariant &value : cellsOf(view)) {
+        const int count = value.toMap().value(QStringLiteral("eventCount")).toInt();
+        total += count;
+        if (count > 0)
+            ++markedDays;
+    }
+    QCOMPARE(total, 3);
+    QCOMPARE(markedDays, 2);
+    const int marked = todayIndex(view);
+    QVERIFY(marked >= 0);
+    QCOMPARE(cellIso(view, marked), base.addDays(1).toString(Qt::ISODate));
 }
 
 void TestCalendar::exdateIsExcluded()

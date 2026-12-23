@@ -248,6 +248,11 @@ void TestA11y::newControlsDeclareRoleAndName()
         {QStringLiteral("qml/NoteEditor.qml"), QStringLiteral("noteEditorSave")},
         // R2: the Language button is the one new toolbar control.
         {QStringLiteral("qml/Board.qml"), QStringLiteral("languageButton")},
+        // R10: the month navigation and the day cells are the card's controls.
+        {QStringLiteral("qml/widgets/CalendarCard.qml"), QStringLiteral("calendarPrevButton")},
+        {QStringLiteral("qml/widgets/CalendarCard.qml"), QStringLiteral("calendarTodayButton")},
+        {QStringLiteral("qml/widgets/CalendarCard.qml"), QStringLiteral("calendarNextButton")},
+        {QStringLiteral("qml/widgets/CalendarCard.qml"), QStringLiteral("calendarDayCell")},
     };
 
     QStringList lines;
