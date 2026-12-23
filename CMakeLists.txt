@@ -116,6 +116,26 @@ qt_add_resources(meez "translations"
 )
 set(MEEZ_TS_FILE "${CMAKE_CURRENT_SOURCE_DIR}/translations/meez_fa.ts")
 
+# The drift gate. `tst_locale` re-runs the same extraction into a scratch .ts and
+# compares the message sets with the committed catalogue, so a new `qsTr()` that
+# nobody translated fails ctest instead of shipping an English sentence. The file
+# list is written here because a compile definition cannot carry a path list.
+get_target_property(_meez_core_sources meez_core SOURCES)
+set(_meez_lupdate_files "")
+foreach(_source IN LISTS _meez_core_sources MEEZ_QML_SOURCES)
+    # The target also carries generated entries (the qrc .cpp); only the reviewed
+    # sources and QML pages are extraction input.
+    if(IS_ABSOLUTE "${_source}")
+        continue()
+    endif()
+    if(_source MATCHES "\\.(cpp|h|qml)$"
+       AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_source}")
+        list(APPEND _meez_lupdate_files "${CMAKE_CURRENT_SOURCE_DIR}/${_source}")
+    endif()
+endforeach()
+string(REPLACE ";" "\n" _meez_lupdate_list "${_meez_lupdate_files}")
+file(WRITE "${CMAKE_BINARY_DIR}/lupdate-sources.txt" "${_meez_lupdate_list}\n")
+
 install(TARGETS meez RUNTIME DESTINATION bin)
 install(FILES packaging/meez.desktop DESTINATION share/applications)
 install(FILES packaging/meez.svg DESTINATION share/icons/hicolor/scalable/apps)

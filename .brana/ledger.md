@@ -19,10 +19,11 @@ commit subject carries `[001-m3/Ux]`.
 | F3 | done | 2026-12-23 | Link contrast, autolinks, editor recreate, agenda day dependency, locale traps (U1 review) |
 | F4 | done | 2026-12-23 | Calendar range honesty: monthView names its materialized window and flags unseen months (branch review) |
 | F5 | done | 2026-12-23 | Chevron glyphs, unreadable-note editor, notes watch re-arm, R5 card coverage, four nits (branch review) |
+| F6 | done | 2026-12-23 | ctest fails when lupdate extracts a source string the catalogue lacks (branch review) |
 
 ## Measurement
 
 - Planning words: 4631 (`wc -w specs/001-m3/PLAN.md`).
-- Units: 8 planned; U1–U8 done. Fix units: F1–F3 done (from the U1 review).
-- Verification: 15 ctest binaries green; `tst_kernel` 21 slots incl. offscreen KJ1–KJ8; v1/v2/no-layouts config fixtures round-trip.
+- Units: 8 planned; U1–U8 done. Fix units: F1–F3 from the U1 review, F4–F6 from the branch review, all done.
+- Verification: 15 ctest binaries green; `tst_kernel` 21 slots incl. offscreen KJ1–KJ8; v1/v2/no-layouts config fixtures round-trip; `tst_locale` re-runs `lupdate` into a scratch file and fails on drift.
 - Active risk modules: UI-heavy, Migration. Hard stops fired: none.

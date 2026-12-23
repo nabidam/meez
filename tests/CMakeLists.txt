@@ -55,7 +55,9 @@ add_executable(tst_locale tst_locale.cpp)
 target_link_libraries(tst_locale PRIVATE meez_core Qt6::Test)
 target_compile_definitions(tst_locale PRIVATE
     MEEZ_QM_FILE="${MEEZ_QM_FILE}"
-    MEEZ_TS_FILE="${MEEZ_TS_FILE}")
+    MEEZ_TS_FILE="${MEEZ_TS_FILE}"
+    MEEZ_LUPDATE_EXE="$<TARGET_FILE:Qt6::lupdate>"
+    MEEZ_LUPDATE_FILES_FILE="${CMAKE_BINARY_DIR}/lupdate-sources.txt")
 add_dependencies(tst_locale meez_lrelease)
 add_test(NAME locale COMMAND tst_locale)
 
