@@ -20,6 +20,7 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QTimer>
+#include <QTranslator>
 #include <QVariantMap>
 #include <qqml.h>
 
@@ -143,12 +144,26 @@ int main(int argc, char *argv[])
                      qUtf8Printable(config.configPath()));
     }
 
+    // The interface locale is the app's own setting, not the system's. It is
+    // resolved first because the catalogue, the schemas and the QML pages all
+    // translate at construction time: installing the translator after any of them
+    // has run would leave half a board in English (R2, R3).
+    Locale locale(config.locale());
+
+    // fa installs the built catalogue; en installs nothing, so every M1/M2 string
+    // stays byte-identical. The restart toast is the only live-switch mechanism.
+    QTranslator translator;
+    if (locale.code() == QLatin1String("fa")) {
+        if (translator.load(QStringLiteral(":/i18n/meez_fa.qm")))
+            QCoreApplication::installTranslator(&translator);
+        else
+            std::fprintf(stderr, "meez: could not load the Persian translation\n");
+    }
+
     BoardModel board;
     board.setLayouts(config.layouts());
 
-    // The interface locale is the app's own setting, not the system's. The note
-    // and calendar services read their paths from the same config.
-    Locale locale(config.locale());
+    // The note and calendar services read their paths from the same config.
     NotesLibrary notes(config.notesDirectory());
     MarkdownRenderer markdown;
     CalendarService calendar(config.calendarPaths());

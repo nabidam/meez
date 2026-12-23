@@ -9,11 +9,6 @@
 
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("SettingsSchema", text);
-}
-
 QString numberText(double value)
 {
     return QString::number(value, 'g', 12);
@@ -88,7 +83,8 @@ SettingsSchema SettingsSchema::parse(const QJsonObject &schema)
     for (auto it = schema.begin(); it != schema.end(); ++it) {
         const QString key = it.key();
         if (key.isEmpty()) {
-            parsed.m_errors.append(tr("A settings field has no key."));
+            parsed.m_errors.append(
+                QCoreApplication::translate("SettingsSchema", "A settings field has no key."));
             continue;
         }
         if (!it.value().isObject()) {
@@ -249,15 +245,15 @@ QJsonObject SettingsSchema::resolved(const QJsonObject &stored) const
 QString SettingsSchema::errorFor(const SettingsField &field, const QJsonValue &value) const
 {
     if (value.isUndefined() || value.isNull())
-        return tr("A value is required.");
+        return QCoreApplication::translate("SettingsSchema", "A value is required.");
 
     switch (field.type) {
     case SettingsField::String: {
         if (!value.isString())
-            return tr("Must be text.");
+            return QCoreApplication::translate("SettingsSchema", "Must be text.");
         const QString text = value.toString();
         if (field.required && text.trimmed().isEmpty())
-            return tr("A value is required.");
+            return QCoreApplication::translate("SettingsSchema", "A value is required.");
         if (field.maxLength >= 0 && text.size() > field.maxLength) {
             return QCoreApplication::translate("SettingsSchema",
                                                "Must be at most %1 characters.")
@@ -268,14 +264,15 @@ QString SettingsSchema::errorFor(const SettingsField &field, const QJsonValue &v
     case SettingsField::Number:
     case SettingsField::Integer: {
         if (!value.isDouble()) {
-            return field.type == SettingsField::Integer ? tr("Must be a whole number.")
-                                                        : tr("Must be a number.");
+            if (field.type == SettingsField::Integer)
+                return QCoreApplication::translate("SettingsSchema", "Must be a whole number.");
+            return QCoreApplication::translate("SettingsSchema", "Must be a number.");
         }
         const double number = value.toDouble();
         if (!std::isfinite(number))
-            return tr("Must be a number.");
+            return QCoreApplication::translate("SettingsSchema", "Must be a number.");
         if (field.type == SettingsField::Integer && std::floor(number) != number)
-            return tr("Must be a whole number.");
+            return QCoreApplication::translate("SettingsSchema", "Must be a whole number.");
         if (field.hasMinimum && number < field.minimum) {
             return QCoreApplication::translate("SettingsSchema", "Must be at least %1.")
                 .arg(numberText(field.minimum));
@@ -287,7 +284,9 @@ QString SettingsSchema::errorFor(const SettingsField &field, const QJsonValue &v
         return {};
     }
     case SettingsField::Boolean:
-        return value.isBool() ? QString() : tr("Must be on or off.");
+        if (value.isBool())
+            return {};
+        return QCoreApplication::translate("SettingsSchema", "Must be on or off.");
     case SettingsField::Enum:
         if (!value.isString() || !field.values.contains(value.toString())) {
             return QCoreApplication::translate("SettingsSchema", "Must be one of: %1.")
@@ -296,7 +295,7 @@ QString SettingsSchema::errorFor(const SettingsField &field, const QJsonValue &v
         return {};
     case SettingsField::Color:
         if (!value.isString() || !isColour(value.toString()))
-            return tr("Must be a colour like #1a2b3c.");
+            return QCoreApplication::translate("SettingsSchema", "Must be a colour like #1a2b3c.");
         return {};
     }
     return {};
@@ -306,7 +305,7 @@ QString SettingsSchema::errorFor(const QString &key, const QVariant &value) cons
 {
     const SettingsField *field = this->field(key);
     if (!field)
-        return tr("Unknown setting.");
+        return QCoreApplication::translate("SettingsSchema", "Unknown setting.");
     return errorFor(*field, toJsonValue(value));
 }
 
@@ -324,7 +323,9 @@ QVariantMap SettingsSchema::errorsForJson(const QJsonObject &values) const
 
         if (!present) {
             if (field.required && field.defaultValue.isUndefined())
-                errors.insert(field.key, tr("A value is required."));
+                errors.insert(
+                    field.key,
+                    QCoreApplication::translate("SettingsSchema", "A value is required."));
             continue;
         }
 
@@ -333,7 +334,9 @@ QVariantMap SettingsSchema::errorsForJson(const QJsonObject &values) const
         if (it->isString() && it->toString().isEmpty()
             && field.type != SettingsField::String) {
             if (field.required)
-                errors.insert(field.key, tr("A value is required."));
+                errors.insert(
+                    field.key,
+                    QCoreApplication::translate("SettingsSchema", "A value is required."));
             continue;
         }
 

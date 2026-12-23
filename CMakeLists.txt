@@ -8,7 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # 6.8 is the floor: it is the LTS Qt that ships on current distros. Do not raise
 # it for a convenience feature without updating docs/06-architecture.md.
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 LinguistTools)
 find_package(KF6CalendarCore 6.8 REQUIRED)
 
 qt_standard_project_setup()
@@ -71,22 +71,50 @@ target_compile_definitions(meez PRIVATE MEEZ_VERSION="${PROJECT_VERSION}")
 # Plain resources rather than a QML module: M1 has no importable QML types, and
 # qrc:/qml/Main.qml is the path main.cpp already loads. They live in meez_core so
 # the kernel test loads exactly the QML the app ships.
+set(MEEZ_QML_SOURCES
+    qml/Main.qml
+    qml/Board.qml
+    qml/NoteEditor.qml
+    qml/SettingsPanel.qml
+    qml/Toast.qml
+    qml/widgets/AgendaCard.qml
+    qml/widgets/CalendarCard.qml
+    qml/widgets/ClockCard.qml
+    qml/widgets/NotesCard.qml
+    qml/widgets/ShortcutsCard.qml
+    qml/widgets/TodoCard.qml
+)
+
 qt_add_resources(meez_core "qml"
     PREFIX "/qml"
     BASE qml
-    FILES
-        qml/Main.qml
-        qml/Board.qml
-        qml/NoteEditor.qml
-        qml/SettingsPanel.qml
-        qml/Toast.qml
-        qml/widgets/AgendaCard.qml
-        qml/widgets/CalendarCard.qml
-        qml/widgets/ClockCard.qml
-        qml/widgets/NotesCard.qml
-        qml/widgets/ShortcutsCard.qml
-        qml/widgets/TodoCard.qml
+    FILES ${MEEZ_QML_SOURCES}
 )
+
+# The Persian catalogue is built, not shipped pre-compiled. lupdate extracts the
+# QML pages and the meez_core sources into translations/meez_fa.ts (a manual
+# target: a normal build never rewrites a reviewed file); lrelease builds
+# meez_fa.qm on every build and the executable carries it at :/i18n/meez_fa.qm.
+# The tests get the same file path through a compile definition, so neither the
+# source tree nor the working directory is assumed.
+qt_add_lupdate(SOURCE_TARGETS meez_core
+    TS_FILES translations/meez_fa.ts
+    SOURCES ${MEEZ_QML_SOURCES}
+    OPTIONS -no-obsolete -locations relative
+)
+qt_add_lrelease(TS_FILES translations/meez_fa.ts
+    QM_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/i18n"
+    QM_FILES_OUTPUT_VARIABLE MEEZ_QM_FILES
+    LRELEASE_TARGET meez_lrelease
+)
+set(MEEZ_QM_FILE "${MEEZ_QM_FILES}")
+set_source_files_properties(${MEEZ_QM_FILE} PROPERTIES GENERATED TRUE)
+qt_add_resources(meez "translations"
+    PREFIX "/i18n"
+    BASE "${CMAKE_BINARY_DIR}/i18n"
+    FILES ${MEEZ_QM_FILE}
+)
+set(MEEZ_TS_FILE "${CMAKE_CURRENT_SOURCE_DIR}/translations/meez_fa.ts")
 
 install(TARGETS meez RUNTIME DESTINATION bin)
 install(FILES packaging/meez.desktop DESTINATION share/applications)

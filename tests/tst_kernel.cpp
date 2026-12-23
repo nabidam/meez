@@ -11,6 +11,7 @@
 #include "services/ShortcutModel.h"
 #include "services/TodoFilterModel.h"
 #include "services/TodoModel.h"
+#include "widgets/WidgetCatalog.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -28,6 +29,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QVariantMap>
 #include <QWheelEvent>
 #include <QtTest>
@@ -66,10 +68,19 @@ private:
     struct Harness
     {
         explicit Harness(const QString &localeCode);
+        ~Harness();
 
         bool load();
         QObject *child(const char *name) const;
         QList<QObject *> children(const char *name) const;
+
+        // Removes and destroys the translator, if any. Destruction alone is not
+        // enough: QCoreApplication keeps the raw pointer it was given.
+        void dropTranslator();
+
+        // Installed for `fa` only, before any QML page or catalogue lookup. The
+        // app does the same in main.cpp; the restart toast is the live switch.
+        std::unique_ptr<QTranslator> translator;
 
         std::unique_ptr<Config> config;
         std::unique_ptr<Locale> locale;
@@ -104,6 +115,17 @@ TestKernel::Harness::Harness(const QString &localeCode)
     config->load();
 
     locale = std::make_unique<Locale>(localeCode);
+
+    // R2/R3: the Persian catalogue is installed before the catalogue's schemes,
+    // the services and the QML pages are built, so nothing caches English text.
+    if (locale->code() == QLatin1String("fa")) {
+        translator = std::make_unique<QTranslator>();
+        if (translator->load(QStringLiteral(MEEZ_QM_FILE)))
+            QCoreApplication::installTranslator(translator.get());
+        else
+            qWarning() << "could not load" << MEEZ_QM_FILE;
+    }
+
     notes = std::make_unique<NotesLibrary>(config->notesDirectory());
     markdown = std::make_unique<MarkdownRenderer>();
     calendar = std::make_unique<CalendarService>(config->calendarPaths());
@@ -119,6 +141,21 @@ TestKernel::Harness::Harness(const QString &localeCode)
     // English stays LTR even on a Persian system; fa mirrors once in GridGeometry
     // and in LayoutMirroring, never on the board root (R5).
     QGuiApplication::setLayoutDirection(locale->rtl() ? Qt::RightToLeft : Qt::LeftToRight);
+}
+
+TestKernel::Harness::~Harness()
+{
+    dropTranslator();
+}
+
+void TestKernel::Harness::dropTranslator()
+{
+    if (!translator)
+        return;
+    // The translator is harness-scoped: a test that leaves it installed would
+    // leak Persian into the next English assertion in this process.
+    QCoreApplication::removeTranslator(translator.get());
+    translator.reset();
 }
 
 bool TestKernel::Harness::load()
@@ -1302,6 +1339,39 @@ void TestKernel::persianMirrorsAndRendersJalali()
     QCOMPARE(fa.locale->code(), QStringLiteral("fa"));
     QVERIFY(fa.locale->rtl());
 
+    // R3: the picker the user opens reads the same catalogue, in Persian, and the
+    // generated settings form shows Persian labels. Nothing was re-created by hand.
+    const QStringList expectedPicker{
+        QStringLiteral("\u0633\u0627\u0639\u062A"),          // ساعت
+        QStringLiteral("\u06A9\u0627\u0631\u0647\u0627"),     // کارها
+        QStringLiteral("\u0645\u06CC\u0627\u0646\u0628\u0631\u0647\u0627"), // میانبرها
+        QStringLiteral("\u06CC\u0627\u062F\u062F\u0627\u0634\u062A"), // یادداشت
+        QStringLiteral("\u062A\u0642\u0648\u06CC\u0645"),     // تقویم
+        QStringLiteral("\u0628\u0631\u0646\u0627\u0645\u0647"), // برنامه
+    };
+    QStringList pickerNames;
+    for (const QVariant &entry : fa.board->catalog())
+        pickerNames.append(entry.toMap().value(QStringLiteral("name")).toString());
+    QCOMPARE(pickerNames, expectedPicker);
+
+    const int clockIndex = indexOfWidgetType(fa.board.get(), QStringLiteral("clock"));
+    QVERIFY(clockIndex >= 0);
+    const QVariantList fields = fa.board->settingsFields(clockIndex);
+    QVERIFY(!fields.isEmpty());
+    QString formatLabel;
+    for (const QVariant &field : fields) {
+        if (field.toMap().value(QStringLiteral("key")).toString() == QLatin1String("format"))
+            formatLabel = field.toMap().value(QStringLiteral("title")).toString();
+    }
+    // «قالب زمان»
+    QCOMPARE(formatLabel, QStringLiteral("\u0642\u0627\u0644\u0628 \u0632\u0645\u0627\u0646"));
+
+    // R2: the language button names the other language in its own script.
+    QObject *languageButton = nullptr;
+    QTRY_VERIFY((languageButton = fa.child("languageButton")) != nullptr);
+    QCOMPARE(languageButton->property("label").toString(),
+             QStringLiteral("\u0627\u0646\u06AF\u0644\u06CC\u0633\u06CC")); // انگلیسی
+
     // R5's basic mirror: the logical grid flips once, and the board root itself
     // is not mirrored (that is why `mirrored` lives on GridGeometry).
     QVERIFY(fa.grid->mirrored());
@@ -1430,6 +1500,41 @@ void TestKernel::persianMirrorsAndRendersJalali()
                  fa.locale->monthLabel(QStringLiteral("2026-12-22"),
                                        QStringLiteral("jalali")));
     QCOMPARE(monthCard->property("selectedIso").toString(), QStringLiteral("2026-12-22"));
+
+    // R9/R3: the empty sentence on an empty calendar is Persian too. The fixture
+    // steps aside for one harness and comes back byte-identical (R12).
+    const QByteArray fixture = readBytes(m_fixturePath);
+    QVERIFY(!fixture.isEmpty());
+    QVERIFY(QFile::remove(m_fixturePath));
+    {
+        Harness emptyFa(QStringLiteral("fa"));
+        QVERIFY(emptyFa.load());
+
+        QObject *emptyText = nullptr;
+        QTRY_VERIFY((emptyText = emptyFa.child("agendaEmpty")) != nullptr);
+        QTRY_VERIFY(emptyText->property("visible").toBool());
+        // «هنوز رویدادی در تقویم نیست.»
+        const QString expectedEmpty =
+            QStringLiteral("\u0647\u0646\u0648\u0632 \u0631\u0648\u06CC\u062F\u0627\u062F\u06CC "
+                           "\u062F\u0631 \u062A\u0642\u0648\u06CC\u0645 \u0646\u06CC\u0633\u062A.");
+        QCOMPARE(emptyText->property("text").toString(), expectedEmpty);
+    }
+    QVERIFY(writeBytes(m_fixturePath, fixture));
+    QCOMPARE(readBytes(m_fixturePath), fixture);
+
+    // R2/KJ8: dropping the translator returns the exact English strings, so the
+    // Persian pass changed no source text. The catalogue rebuilds, not just the
+    // already-rendered labels.
+    fa.dropTranslator();
+    QCOMPARE(QCoreApplication::translate("Board", "Add widget"), QStringLiteral("Add widget"));
+    QCOMPARE(QCoreApplication::translate("AgendaCard", "No calendar events yet."),
+             QStringLiteral("No calendar events yet."));
+    QCOMPARE(WidgetCatalog::find(QStringLiteral("notes"))->name, QStringLiteral("Notes"));
+    const SettingsSchema *agendaSchema = WidgetCatalog::schemaFor(QStringLiteral("agenda"));
+    QVERIFY(agendaSchema != nullptr);
+    const SettingsField *daysField = agendaSchema->field(QStringLiteral("days"));
+    QVERIFY(daysField != nullptr);
+    QCOMPARE(daysField->title, QStringLiteral("Days"));
 
     QGuiApplication::setLayoutDirection(Qt::LeftToRight);
 }

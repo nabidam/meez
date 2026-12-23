@@ -45,6 +45,16 @@ add_executable(tst_clock tst_clock.cpp)
 target_link_libraries(tst_clock PRIVATE meez_core Qt6::Test)
 add_test(NAME clock COMMAND tst_clock)
 
+# The Persian catalogue, loaded from the built .qm rather than the source tree.
+# The path is a configure-time definition so no test hardcodes a build directory.
+add_executable(tst_locale tst_locale.cpp)
+target_link_libraries(tst_locale PRIVATE meez_core Qt6::Test)
+target_compile_definitions(tst_locale PRIVATE
+    MEEZ_QM_FILE="${MEEZ_QM_FILE}"
+    MEEZ_TS_FILE="${MEEZ_TS_FILE}")
+add_dependencies(tst_locale meez_lrelease)
+add_test(NAME locale COMMAND tst_locale)
+
 add_executable(tst_snippet tst_snippet.cpp)
 target_link_libraries(tst_snippet PRIVATE meez_core Qt6::Test)
 add_test(NAME snippet COMMAND tst_snippet)
@@ -61,6 +71,8 @@ add_test(NAME calendar COMMAND tst_calendar)
 # runtime, not only the core library.
 add_executable(tst_kernel tst_kernel.cpp)
 target_link_libraries(tst_kernel PRIVATE meez_core Qt6::Test Qt6::Quick Qt6::Qml)
+target_compile_definitions(tst_kernel PRIVATE MEEZ_QM_FILE="${MEEZ_QM_FILE}")
+add_dependencies(tst_kernel meez_lrelease)
 add_test(NAME kernel COMMAND tst_kernel)
 
 # A source check, not a rendered one: the QML files are read from the source tree
@@ -73,5 +85,5 @@ add_test(NAME a11y COMMAND tst_a11y)
 # meez_core links QtGui, so QTEST_MAIN constructs a QGuiApplication. The tests are
 # headless: never require a Wayland session to run them.
 set_tests_properties(grid config board notes todo shortcuts usage platform snippet
-    settings clock kernel a11y calendar
+    settings clock locale kernel a11y calendar
     PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
