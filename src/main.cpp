@@ -4,8 +4,12 @@
 #include "board/GridGeometry.h"
 #include "core/Config.h"
 #include "platform/Platform.h"
+#include "services/CalendarService.h"
 #include "services/ClockService.h"
 #include "services/IconProvider.h"
+#include "services/Locale.h"
+#include "services/MarkdownRenderer.h"
+#include "services/NotesLibrary.h"
 #include "services/ShortcutModel.h"
 #include "services/TodoModel.h"
 #include "services/TodoFilterModel.h"
@@ -142,7 +146,19 @@ int main(int argc, char *argv[])
     BoardModel board;
     board.setLayouts(config.layouts());
 
+    // The interface locale is the app's own setting, not the system's. The note
+    // and calendar services read their paths from the same config.
+    Locale locale(config.locale());
+    NotesLibrary notes(config.notesDirectory());
+    MarkdownRenderer markdown;
+    CalendarService calendar(config.calendarPaths());
+
+    // English stays LTR even on a Persian system; fa mirrors once, in GridGeometry
+    // and LayoutMirroring, never on the board root (R5).
+    QGuiApplication::setLayoutDirection(locale.rtl() ? Qt::RightToLeft : Qt::LeftToRight);
+
     ClockService clock;
+    clock.setLanguage(locale.code());
     ShortcutModel shortcuts;
     TodoModel todo(config.todoPath());
     GridGeometry grid;
@@ -151,9 +167,11 @@ int main(int argc, char *argv[])
 
     if (args.contains(QStringLiteral("--self-test"))) {
         std::fprintf(stderr,
-                     "config: %s\nlayout: %d\nshortcuts: %d\ntodos: %d\nhyprland: %s\n",
+                     "config: %s\nlayout: %d\nshortcuts: %d\ntodos: %d\nhyprland: %s\n"
+                     "locale: %s\nnotes: %d\ncalendar: %d\n",
                      qUtf8Printable(config.configPath()), board.rowCount(), shortcuts.count(),
-                     todo.count(), platform.hyprlandAvailable() ? "yes" : "no");
+                     todo.count(), platform.hyprlandAvailable() ? "yes" : "no",
+                     qUtf8Printable(locale.code()), notes.revision(), calendar.eventCount());
         return 0;
     }
 
@@ -209,8 +227,17 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("todoModel"), &todo);
     engine.rootContext()->setContextProperty(QStringLiteral("grid"), &grid);
     engine.rootContext()->setContextProperty(QStringLiteral("platform"), &platform);
+    engine.rootContext()->setContextProperty(QStringLiteral("config"), &config);
+    engine.rootContext()->setContextProperty(QStringLiteral("locale"), &locale);
+    engine.rootContext()->setContextProperty(QStringLiteral("notesLibrary"), &notes);
+    engine.rootContext()->setContextProperty(QStringLiteral("markdown"), &markdown);
+    engine.rootContext()->setContextProperty(QStringLiteral("calendar"), &calendar);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), theme);
 
+    // The QML qrc lives in the static meez_core library, whose resource object
+    // the linker would otherwise drop. Referencing its initializer keeps the real
+    // qrc:/qml/Main.qml available at runtime.
+    Q_INIT_RESOURCE(qml);
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 3;
@@ -227,10 +254,15 @@ int main(int argc, char *argv[])
     // stay mapped, so visibility would overcount.
     QObject::connect(window, &QWindow::activeChanged, &usage,
                      [window, &usage] { usage.setActive(window->isActive()); });
+    // The calendar's five-minute reload is a fallback that stops while the board is
+    // hidden, following the same visibility pattern as the clock.
+    QObject::connect(window, &QWindow::activeChanged, &calendar,
+                     [window, &calendar] { calendar.setActive(window->isActive()); });
     QObject::connect(&platform, &Platform::launched, &usage, &UsageLog::recordLaunch);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &usage,
                      [&usage] { usage.setActive(false); });
     usage.setActive(window->isActive());
+    calendar.setActive(window->isActive());
 
     // ADR-012: maximized by default so the bar stays visible; fullscreen is opt-in.
     const bool fullscreen = config.windowMode() == QLatin1String("fullscreen");

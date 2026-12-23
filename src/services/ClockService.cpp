@@ -7,11 +7,17 @@
 
 namespace {
 
-// English default UI; the locale becomes a setting in M3. Month and day names are
-// Gregorian English, and Jalali dates keep the same names, as before.
-QLocale uiLocale()
+// Fixed locales: the app's own `locale` setting is the only switch, so an English
+// UI stays English on a Persian system (DESIGN, Direction).
+QLocale uiLocale(const QString &language)
 {
-    return QLocale(QLocale::English, QLocale::UnitedStates);
+    return language == QLatin1String("fa") ? QLocale(QLocale::Persian, QLocale::Iran)
+                                           : QLocale(QLocale::English, QLocale::UnitedStates);
+}
+
+QString normalized(const QString &code)
+{
+    return code == QLatin1String("fa") ? QStringLiteral("fa") : QStringLiteral("en");
 }
 
 } // namespace
@@ -27,7 +33,8 @@ ClockService::ClockService(QObject *parent)
     m_timer->start();
 }
 
-QString ClockService::formatTime(const QDateTime &now, const QString &format, bool withSeconds)
+QString ClockService::formatTime(const QDateTime &now, const QString &format, bool withSeconds,
+                                 const QString &language)
 {
     const bool twelveHour = format == QLatin1String("12h");
     QString pattern;
@@ -35,26 +42,33 @@ QString ClockService::formatTime(const QDateTime &now, const QString &format, bo
         pattern = withSeconds ? QStringLiteral("hh:mm:ss AP") : QStringLiteral("hh:mm AP");
     else
         pattern = withSeconds ? QStringLiteral("HH:mm:ss") : QStringLiteral("HH:mm");
-    return uiLocale().toString(now.time(), pattern);
+    return uiLocale(language).toString(now.time(), pattern);
 }
 
-QString ClockService::formatDate(const QDate &date, const QString &calendar)
+QString ClockService::formatDate(const QDate &date, const QString &calendar,
+                                 const QString &language)
 {
     if (calendar == QLatin1String("jalali")) {
         static const QCalendar jalali(QCalendar::System::Jalali);
-        return date.toString(QStringLiteral("d MMMM yyyy"), jalali);
+        // Same shape as the Gregorian line: the weekday is the point of R4.
+        return uiLocale(language).toString(date, QStringLiteral("dddd, d MMMM yyyy"), jalali);
     }
-    return uiLocale().toString(date, QStringLiteral("dddd, d MMMM yyyy"));
+    return uiLocale(language).toString(date, QStringLiteral("dddd, d MMMM yyyy"));
+}
+
+void ClockService::setLanguage(const QString &code)
+{
+    m_language = normalized(code);
 }
 
 QString ClockService::timeText(const QString &format, bool withSeconds) const
 {
-    return formatTime(m_now, format, withSeconds);
+    return formatTime(m_now, format, withSeconds, m_language);
 }
 
 QString ClockService::dateText(const QString &calendar) const
 {
-    return formatDate(m_now.date(), calendar);
+    return formatDate(m_now.date(), calendar, m_language);
 }
 
 void ClockService::refresh()

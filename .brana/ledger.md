@@ -6,7 +6,7 @@ commit subject carries `[001-m3/Ux]`.
 
 | Unit | Status | Date | Outcome |
 | --- | --- | --- | --- |
-| U1 | planned | 2026-12-23 | Walking skeleton: note, event, Persian board |
+| U1 | done | 2026-12-23 | Walking skeleton: note, event, Persian board |
 | U2 | planned | 2026-12-23 | Notes lifecycle and editor |
 | U3 | planned | 2026-12-23 | Calendar ingest |
 | U4 | planned | 2026-12-23 | Agenda card |
@@ -17,6 +17,6 @@ commit subject carries `[001-m3/Ux]`.
 
 ## Measurement
 
-- Planning words: `wc -w specs/001-m3/PLAN.md` (to be recorded at the first unit commit).
+- Planning words: 4631 (`wc -w specs/001-m3/PLAN.md`).
 - Units: 8 planned. Fix units: none yet.
 - Active risk modules: UI-heavy, Migration. Hard stops fired: none.

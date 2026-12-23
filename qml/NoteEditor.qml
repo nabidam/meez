@@ -1,0 +1,304 @@
+import QtQuick
+import QtQuick.Controls
+
+// Modal raw-Markdown editor. Created only while it is open, so every open starts
+// from the file on disk and Cancel cannot leave half-typed state behind (DESIGN,
+// Note editor). The board ignores F2, Delete and drags while this owns the window.
+FocusScope {
+    id: root
+
+    objectName: "noteEditor"
+    property string widgetId: ""
+    property string cardTitle: ""
+    // The text the editor opened with; `draft` is the working copy.
+    property string original: ""
+    property bool saveFailed: false
+    property string saveError: ""
+
+    readonly property bool dirty: draft !== original
+    readonly property string problem: saveFailed
+                                      ? qsTr("Could not save this note. %1").arg(root.saveError)
+                                      : ""
+
+    signal closed()
+
+    focus: true
+    LayoutMirroring.enabled: locale.rtl
+    LayoutMirroring.childrenInherit: true
+
+    property alias draft: area.text
+
+    function load() {
+        if (root.widgetId.length === 0)
+            return
+        root.original = notesLibrary.read(root.widgetId)
+        root.draft = root.original
+        root.saveFailed = false
+    }
+
+    onWidgetIdChanged: root.load()
+
+    Component.onCompleted: {
+        root.load()
+        root.forceActiveFocus()
+        area.forceActiveFocus()
+    }
+
+    function save() {
+        if (notesLibrary.write(root.widgetId, root.draft)) {
+            root.original = root.draft
+            root.saveFailed = false
+            root.saveError = ""
+            root.closed()
+        } else {
+            // Stay open with the error: a failed save never loses the text.
+            root.saveError = notesLibrary.lastErrorFor(root.widgetId)
+            root.saveFailed = true
+        }
+    }
+
+    function cancel() {
+        root.closed()
+    }
+
+    // Tab stays inside the modal (DESIGN, Note editor). TextArea would otherwise
+    // insert a tab, and Qt would let focus walk out to the board behind the dim.
+    // Save is skipped while it is disabled, matching its tab stop.
+    function handleTab(event) {
+        if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
+            return
+        const chain = []
+        if (area.enabled)
+            chain.push(area)
+        if (cancelButton.enabled)
+            chain.push(cancelButton)
+        if (saveButton.enabled)
+            chain.push(saveButton)
+        if (chain.length === 0)
+            return
+        const back = event.key === Qt.Key_Backtab
+                      || (event.modifiers & Qt.ShiftModifier) !== 0
+        let index = chain.indexOf(root.Window.activeFocusItem)
+        if (index < 0)
+            index = back ? 0 : chain.length
+        const next = (index + (back ? -1 : 1) + chain.length) % chain.length
+        chain[next].forceActiveFocus()
+        event.accepted = true
+    }
+
+    // A Shortcut, not Keys.onPressed: the TextArea owns the key events while it
+    // has focus. These exist only while the editor does, so the board underneath
+    // never sees them.
+    Shortcut {
+        sequence: "Escape"
+        onActivated: root.cancel()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Return"
+        onActivated: root.save()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Enter"
+        onActivated: root.save()
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#000000"
+        opacity: 0.55
+    }
+
+    // Absorb clicks on the dimmed board: the editor is modal.
+    MouseArea {
+        anchors.fill: parent
+        onClicked: {}
+    }
+
+    Rectangle {
+        id: panel
+
+        anchors.centerIn: parent
+        width: Math.min(560, root.width - 56)
+        height: Math.min(body.implicitHeight + 44, root.height - 64)
+        radius: theme.radius
+        color: theme.cardAlt
+        border.width: 1
+        border.color: theme.line
+
+        Column {
+            id: body
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: 22
+            width: panel.width - 44
+            spacing: 12
+
+            Item {
+                width: parent.width
+                height: Math.max(titleText.implicitHeight, dirtyLabel.implicitHeight)
+
+                Text {
+                    id: titleText
+                    anchors.left: parent.left
+                    anchors.right: dirtyLabel.left
+                    anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.cardTitle.length > 0 ? root.cardTitle : qsTr("Note")
+                    color: theme.text
+                    font.pixelSize: 17
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    id: dirtyLabel
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.dirty
+                    text: qsTr("Unsaved changes")
+                    color: theme.muted
+                    font.pixelSize: 12
+                }
+            }
+
+            Text {
+                width: parent.width
+                text: qsTr("Markdown, saved as plain UTF-8.")
+                color: theme.muted
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+            }
+
+            ScrollView {
+                id: scroller
+
+                width: parent.width
+                height: Math.min(Math.max(140, root.height * 0.45),
+                                 Math.max(140, root.height - 220))
+                clip: true
+                ScrollBar.horizontal.policy: ScrollBar.AsNeeded
+
+                Accessible.role: Accessible.EditableText
+                Accessible.name: qsTr("Note Markdown")
+
+                TextArea {
+                    id: area
+                    objectName: "noteEditorText"
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.Wrap
+                    selectByMouse: true
+                    color: theme.text
+                    font.pixelSize: 14
+                    padding: 12
+                    background: Rectangle {
+                        radius: 10
+                        color: theme.card
+                        border.width: 1
+                        border.color: area.activeFocus ? theme.accent : theme.line
+                    }
+
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: qsTr("Note Markdown")
+
+                    Keys.onPressed: (event) => root.handleTab(event)
+                }
+            }
+
+            Text {
+                id: errorText
+                objectName: "noteEditorError"
+                width: parent.width
+                visible: root.problem.length > 0
+                text: root.problem
+                color: theme.danger
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+
+            Item {
+                width: parent.width
+                height: buttonRow.height
+
+                Row {
+                    id: buttonRow
+
+                    anchors.centerIn: parent
+                    spacing: 12
+
+                    PanelButton {
+                        id: cancelButton
+                        objectName: "noteEditorCancel"
+                        label: qsTr("Cancel")
+                        onTapped: root.cancel()
+                    }
+
+                    PanelButton {
+                        id: saveButton
+                        objectName: "noteEditorSave"
+                        label: qsTr("Save")
+                        primary: true
+                        enabled: root.dirty
+                        onTapped: root.save()
+                    }
+                }
+            }
+        }
+    }
+
+    component PanelButton: Rectangle {
+        id: button
+
+        property string label
+        property bool primary: false
+        signal tapped
+
+        width: buttonLabel.implicitWidth + 32
+        height: 36
+        radius: 18
+        color: !button.enabled ? theme.card
+                               : (button.primary ? theme.accent : theme.card)
+        border.width: 1
+        border.color: button.activeFocus || (button.primary && button.enabled)
+                      ? theme.accent : theme.line
+        opacity: button.enabled ? 1 : 0.5
+
+        activeFocusOnTab: button.enabled
+        Accessible.role: Accessible.Button
+        Accessible.name: button.label
+        Accessible.onPressAction: {
+            if (button.enabled)
+                button.tapped()
+        }
+
+        Text {
+            id: buttonLabel
+            anchors.centerIn: parent
+            text: button.label
+            color: button.primary && button.enabled ? theme.bg : theme.text
+            font.pixelSize: 13
+        }
+
+        TapHandler {
+            onTapped: {
+                if (button.enabled)
+                    button.tapped()
+            }
+        }
+
+        Keys.onPressed: (event) => {
+            if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                root.handleTab(event)
+                return
+            }
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+                || event.key === Qt.Key_Space) {
+                if (button.enabled)
+                    button.tapped()
+                event.accepted = true
+            }
+        }
+    }
+}

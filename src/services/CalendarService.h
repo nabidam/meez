@@ -1,0 +1,86 @@
+#pragma once
+
+#include <QDate>
+#include <QDateTime>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QVariantList>
+#include <QVariantMap>
+#include <QVector>
+
+class QFileSystemWatcher;
+class QTimer;
+
+// Read-only calendar over local .ics files or directories. KCalendarCore does the
+// parsing, recurrence expansion and time-zone handling; this class owns the merge,
+// the cached occurrences and the day/agenda/month queries (R8, R9, R10).
+//
+// There is no second clock: the caller supplies "today" to monthView(), and the
+// agenda starts from the date it is given. The five-minute timer only reloads the
+// files, and stops while the window is inactive.
+class CalendarService : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(int revision READ revision NOTIFY eventsChanged)
+    Q_PROPERTY(QStringList paths READ paths CONSTANT)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY errorChanged)
+    // Number of expanded occurrences in the cache. The agenda card uses it only to
+    // tell "no calendar events at all" from "nothing in the next few days".
+    Q_PROPERTY(int eventCount READ eventCount NOTIFY eventsChanged)
+
+public:
+    explicit CalendarService(const QStringList &paths, QObject *parent = nullptr);
+
+    int revision() const { return m_revision; }
+    int eventCount() const { return m_events.size(); }
+    QStringList paths() const { return m_paths; }
+    QString lastError() const { return m_lastError; }
+
+    // Occurrences covering that local day, all-day first, then by start time.
+    // Maps are {uid, title, startIso, endIso, allDay, dayIso}; timed ISO values
+    // carry the local offset, all-day values are date-only.
+    Q_INVOKABLE QVariantList eventsForDay(const QString &isoDate) const;
+
+    // [{dayIso, events:[...]}], one group per day that has events, days clamped
+    // to 1…14.
+    Q_INVOKABLE QVariantList agenda(const QString &fromIso, int days) const;
+
+    // A 42-cell month grid. system is "gregorian" or "jalali"; weekStart is a Qt
+    // day number (Monday=1 … Sunday=7); todayIso is the caller's clock. Month
+    // arithmetic and lengths come from QCalendar, never from JavaScript.
+    Q_INVOKABLE QVariantMap monthView(const QString &anchorIso, const QString &system,
+                                      int weekStart, const QString &todayIso) const;
+
+    // Re-reads every configured path. Broken files are isolated: their error is
+    // reported and the good files still load.
+    Q_INVOKABLE void refresh();
+
+    // The fallback timer runs only while the board is visible.
+    Q_INVOKABLE void setActive(bool active);
+
+signals:
+    void eventsChanged();
+    void errorChanged();
+
+private:
+    struct Occurrence
+    {
+        QString uid;
+        QString title;
+        QDateTime start;
+        QDateTime end;
+        bool allDay = false;
+    };
+
+    void load();
+    void rebuildWatches();
+    void report(const QStringList &errors);
+
+    QStringList m_paths;
+    QVector<Occurrence> m_events;
+    QString m_lastError;
+    int m_revision = 0;
+    QFileSystemWatcher *m_watcher = nullptr;
+    QTimer *m_timer = nullptr;
+};

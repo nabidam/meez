@@ -44,8 +44,21 @@ add_executable(tst_snippet tst_snippet.cpp)
 target_link_libraries(tst_snippet PRIVATE meez_core Qt6::Test)
 add_test(NAME snippet COMMAND tst_snippet)
 
+# The offscreen kernel journey loads the real qrc QML, so it needs the Quick
+# runtime, not only the core library.
+add_executable(tst_kernel tst_kernel.cpp)
+target_link_libraries(tst_kernel PRIVATE meez_core Qt6::Test Qt6::Quick Qt6::Qml)
+add_test(NAME kernel COMMAND tst_kernel)
+
+# A source check, not a rendered one: the QML files are read from the source tree
+# so the control list is auditable next to the file it talks about.
+add_executable(tst_a11y tst_a11y.cpp)
+target_link_libraries(tst_a11y PRIVATE meez_core Qt6::Test)
+target_compile_definitions(tst_a11y PRIVATE MEEZ_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME a11y COMMAND tst_a11y)
+
 # meez_core links QtGui, so QTEST_MAIN constructs a QGuiApplication. The tests are
 # headless: never require a Wayland session to run them.
 set_tests_properties(grid config board todo shortcuts usage platform snippet
-    settings clock
+    settings clock kernel a11y
     PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

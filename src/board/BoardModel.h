@@ -95,6 +95,12 @@ public:
     Q_INVOKABLE bool fits(int index, int col, int row, int colSpan, int rowSpan) const;
 
 signals:
+    // Emitted after a successful add or duplicate, once the model holds the new
+    // card. `sourceId` is empty for addWidget() and the original card's id for
+    // duplicateWidget(). Sidecar files (a note, an event cache) hang off this
+    // signal, not off config writes. Board.qml is the single consumer.
+    void widgetCreated(const QString &type, const QString &id, const QString &sourceId);
+
     void columnsChanged();
     void countChanged();
     void layoutEdited();

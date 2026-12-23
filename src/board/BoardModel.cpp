@@ -3,6 +3,7 @@
 #include "widgets/WidgetCatalog.h"
 
 #include <QJsonValue>
+#include <QUuid>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -57,13 +58,16 @@ QVector<WidgetInstance> widgetsFrom(const QJsonArray &layout)
     return widgets;
 }
 
-QString uniqueId(const QVector<WidgetInstance> &widgets, const QString &base)
+QString uniqueId(const QVector<WidgetInstance> &widgets, const QString &type)
 {
-    int suffix = 1;
+    // The type plus a UUID suffix. 128 random bits make a removed card's id
+    // effectively unrepeatable after a restart, so its old note file stays
+    // untouched (R6); the current layout is checked as well.
     QString candidate;
     bool taken = true;
     while (taken) {
-        candidate = QStringLiteral("%1_%2").arg(base).arg(suffix++);
+        candidate = QStringLiteral("w_%1_%2").arg(
+            type, QUuid::createUuid().toString(QUuid::Id128));
         taken = false;
         for (const WidgetInstance &widget : widgets) {
             if (widget.id == candidate) {
@@ -392,9 +396,10 @@ int BoardModel::duplicateWidget(int index)
     if (!firstFreeCell(copy.colSpan, copy.rowSpan, &col, &row))
         return -1;
 
+    const QString sourceId = copy.id;
     copy.col = col;
     copy.row = row;
-    copy.id = uniqueId(m_widgets, QStringLiteral("w_%1_copy").arg(copy.type));
+    copy.id = uniqueId(m_widgets, copy.type);
 
     const int position = m_widgets.size();
     beginInsertRows({}, position, position);
@@ -402,6 +407,8 @@ int BoardModel::duplicateWidget(int index)
     endInsertRows();
     emit countChanged();
     emit layoutEdited();
+    // Sidecar files: the copy's note is a copy of the original's, never a share.
+    emit widgetCreated(copy.type, copy.id, sourceId);
     return position;
 }
 
@@ -424,7 +431,7 @@ int BoardModel::addWidget(const QString &type)
     widget.row = row;
     widget.colSpan = colSpan;
     widget.rowSpan = rowSpan;
-    widget.id = uniqueId(m_widgets, QStringLiteral("w_%1").arg(type));
+    widget.id = uniqueId(m_widgets, type);
 
     const int position = m_widgets.size();
     beginInsertRows({}, position, position);
@@ -432,6 +439,9 @@ int BoardModel::addWidget(const QString &type)
     endInsertRows();
     emit countChanged();
     emit layoutEdited();
+    // After the model holds the card: Board.qml creates its note file, and only
+    // for the card that now exists.
+    emit widgetCreated(widget.type, widget.id, {});
     return position;
 }
 

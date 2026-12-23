@@ -14,6 +14,15 @@ Window {
     onVisibleChanged: clock.setActive(visible)
     Component.onCompleted: clock.setActive(visible)
 
+    // RTL mirrors the logical columns once, inside GridGeometry. The board root is
+    // deliberately not mirrored, so drag and arrow math stay in logical columns
+    // (R5, DESIGN Direction).
+    Binding {
+        target: grid
+        property: "mirrored"
+        value: locale.rtl
+    }
+
     Board {
         id: board
         anchors.fill: parent

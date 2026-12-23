@@ -16,6 +16,10 @@ Item {
     property int selectedIndex: -1
     // Index of the card whose generated settings form is open, or -1.
     property int settingsIndex: -1
+    // Widget id whose note editor is open, or empty. The editor is created only
+    // while it is open and owns the keyboard and the pointer until it closes.
+    property string editorWidgetId: ""
+    readonly property bool noteEditorOpen: editorWidgetId.length > 0
 
     signal notice(string text)
 
@@ -30,6 +34,29 @@ Item {
             forceActiveFocus()
         } else {
             selectedIndex = -1
+        }
+    }
+
+    function openNoteEditor(widgetId) {
+        if (widgetId.length === 0)
+            return
+        pickerOpen = false
+        settingsIndex = -1
+        editorWidgetId = widgetId
+    }
+
+    function closeNoteEditor() {
+        editorWidgetId = ""
+        forceActiveFocus()
+    }
+
+    // Board.qml is the single consumer of widgetCreated: a new Notes card gets its
+    // own file, and a duplicate copies the original's note (empty sourceId = add).
+    Connections {
+        target: boardModel
+        function onWidgetCreated(type, id, sourceId) {
+            if (type === "notes")
+                notesLibrary.create(id, sourceId)
         }
     }
 
@@ -77,6 +104,11 @@ Item {
     }
 
     function handleKey(event) {
+        // The note editor owns the keyboard while it is open: F2, Delete and the
+        // arrows must not reach the board underneath it.
+        if (noteEditorOpen)
+            return
+
         if (!editing) {
             if (event.key === Qt.Key_F2) {
                 editing = true
@@ -163,8 +195,10 @@ Item {
     }
 
     // F2 rather than Ctrl+E: Ctrl+E belongs to whatever text field has focus.
+    // Disabled while the note editor is open, so the modal really is modal.
     Shortcut {
         sequence: "F2"
+        enabled: !root.noteEditorOpen
         onActivated: root.editing = !root.editing
     }
 
@@ -226,6 +260,8 @@ Item {
                     case "clock": return clockCard
                     case "todo": return todoCard
                     case "shortcuts": return shortcutsCard
+                    case "notes": return notesCard
+                    case "agenda": return agendaCard
                     default: return unknownCard
                     }
                 }
@@ -238,6 +274,23 @@ Item {
                 property: "cardSettings"
                 value: card.settings
                 when: cardLoader.item !== null
+            }
+
+            // The Notes card owns one file, named after this card's id.
+            Binding {
+                target: cardLoader.item
+                property: "widgetId"
+                value: card.widgetId
+                when: cardLoader.item !== null && card.widgetType === "notes"
+            }
+
+            // The card asks; the board opens the modal editor above everything.
+            Connections {
+                target: cardLoader.item
+                ignoreUnknownSignals: true
+                function onEditRequested() {
+                    root.openNoteEditor(card.widgetId)
+                }
             }
 
             // Dimmed contents while editing: the chrome belongs to the layout, not
@@ -254,7 +307,7 @@ Item {
                 id: editOverlay
 
                 anchors.fill: parent
-                visible: root.editing
+                visible: root.editing && !root.noteEditorOpen
                 z: 10
 
                 Rectangle {
@@ -544,7 +597,7 @@ Item {
         color: theme.cardAlt
         border.width: 1
         border.color: theme.line
-        visible: root.editing
+        visible: root.editing && !root.noteEditorOpen
         z: 300
 
         Row {
@@ -559,6 +612,17 @@ Item {
                 color: theme.text
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
+            }
+
+            // R2: the button writes the key and asks for a restart; the running
+            // Locale was built at startup, so nothing mirrors until then.
+            ToolButton {
+                objectName: "languageButton"
+                label: config.locale === "fa" ? qsTr("English") : qsTr("فارسی")
+                onTapped: {
+                    if (config.setLocale(config.locale === "fa" ? "en" : "fa"))
+                        root.notice(qsTr("Restart Meez to apply"))
+                }
             }
 
             ToolButton {
@@ -583,7 +647,7 @@ Item {
         color: theme.cardAlt
         border.width: 1
         border.color: theme.line
-        visible: root.editing && root.pickerOpen
+        visible: root.editing && root.pickerOpen && !root.noteEditorOpen
         z: 400
 
         Column {
@@ -665,6 +729,33 @@ Item {
         }
     }
 
+    // The note editor: created only while open, above the settings form, and
+    // modal. Board.qml owns the lifetime; the card only asks.
+    Loader {
+        id: noteEditorLoader
+
+        anchors.fill: parent
+        z: 600
+        active: root.noteEditorOpen
+        source: "NoteEditor.qml"
+
+        onLoaded: {
+            item.widgetId = root.editorWidgetId
+            const index = root.noteIndex(root.editorWidgetId)
+            item.cardTitle = index >= 0 && index < boardModel.count
+                             ? String(boardModel.widgetAt(index).settings.title || "") : ""
+            item.closed.connect(function() { root.closeNoteEditor() })
+        }
+    }
+
+    function noteIndex(widgetId) {
+        for (let i = 0; i < boardModel.count; ++i) {
+            if (boardModel.widgetAt(i).id === widgetId)
+                return i
+        }
+        return -1
+    }
+
     component ToolButton: Rectangle {
         id: button
 
@@ -677,6 +768,17 @@ Item {
         color: theme.card
         border.width: 1
         border.color: theme.line
+
+        // DESIGN "Edit toolbar": the buttons are tab stops, so tabbing reaches
+        // the Language button too and a screen reader gets its label.
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: button.label
+        Accessible.onPressAction: button.tapped()
+
+        Keys.onReturnPressed: button.tapped()
+        Keys.onSpacePressed: button.tapped()
+        Keys.onEnterPressed: button.tapped()
 
         Text {
             id: labelText
@@ -704,6 +806,16 @@ Item {
     Component {
         id: shortcutsCard
         ShortcutsCard {}
+    }
+
+    Component {
+        id: notesCard
+        NotesCard {}
+    }
+
+    Component {
+        id: agendaCard
+        AgendaCard {}
     }
 
     Component {

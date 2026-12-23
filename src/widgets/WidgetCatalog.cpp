@@ -72,6 +72,35 @@ QJsonObject shortcutsSchema()
     };
 }
 
+QJsonObject notesSchema()
+{
+    return QJsonObject{
+        {QStringLiteral("title"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), tr("Title")},
+                     {QStringLiteral("default"), tr("Notes")},
+                     {QStringLiteral("maxLength"), 40}}},
+    };
+}
+
+QJsonObject agendaSchema()
+{
+    return QJsonObject{
+        {QStringLiteral("title"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), tr("Title")},
+                     {QStringLiteral("default"), tr("Agenda")},
+                     {QStringLiteral("maxLength"), 40}}},
+        {QStringLiteral("days"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")},
+                     {QStringLiteral("title"), tr("Days")},
+                     {QStringLiteral("description"), tr("How many days to list.")},
+                     {QStringLiteral("minimum"), 1},
+                     {QStringLiteral("maximum"), 14},
+                     {QStringLiteral("default"), 7}}},
+    };
+}
+
 } // namespace
 
 namespace WidgetCatalog {
@@ -85,6 +114,9 @@ QVector<WidgetDescriptor> all()
         {QStringLiteral("clock"), tr("Clock"), 2, 1, 3, 2, clockSchema()},
         {QStringLiteral("todo"), tr("Todo"), 3, 3, 3, 6, todoSchema()},
         {QStringLiteral("shortcuts"), tr("Shortcuts"), 3, 2, 3, 8, shortcutsSchema()},
+        // Calendar is deliberately absent from M3's U1: the month card is U5.
+        {QStringLiteral("notes"), tr("Notes"), 3, 3, 3, 4, notesSchema()},
+        {QStringLiteral("agenda"), tr("Agenda"), 3, 3, 3, 6, agendaSchema()},
     };
 }
 
