@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTime>
 #include <QTimer>
@@ -39,8 +40,19 @@ QString localIso(const QDateTime &dateTime)
     if (!dateTime.isValid())
         return {};
     // Local wall-clock time with its explicit offset, so a card never has to
-    // guess which zone a stored occurrence belongs to.
-    return dateTime.toOffsetFromUtc(dateTime.offsetFromUtc()).toString(Qt::ISODate);
+    // guess which zone a stored occurrence belongs to. The instant is converted
+    // first: an event in another zone must not be printed in that zone's time.
+    const QDateTime local = dateTime.toLocalTime();
+    return local.toOffsetFromUtc(local.offsetFromUtc()).toString(Qt::ISODate);
+}
+
+// Local wall clock for a timed occurrence. All-day values are date-only and are
+// never converted, so they cannot drift across midnight.
+QDateTime localDateTime(const QDateTime &dateTime)
+{
+    if (!dateTime.isValid())
+        return dateTime;
+    return dateTime.toLocalTime();
 }
 
 QString isoDay(const QDateTime &dateTime)
@@ -75,6 +87,12 @@ void CalendarService::refresh()
 
 void CalendarService::setActive(bool active)
 {
+    // main.cpp calls this on every focus change; only a transition refreshes, so
+    // a window focus does not reload every calendar file.
+    if (active == m_active)
+        return;
+    m_active = active;
+
     if (active) {
         // A hidden board can miss watcher updates; catch up when it is shown.
         refresh();
@@ -124,6 +142,12 @@ void CalendarService::load()
     KCalendarCore::Calendar::Ptr merged(
         new KCalendarCore::MemoryCalendar(QTimeZone::systemTimeZone()));
 
+    // A file reachable twice (a directory and a file inside it) is read once, and
+    // an event identity (uid + RECURRENCE-ID) is merged once, whichever source
+    // it came from. Distinct occurrences of one recurring series stay distinct.
+    QSet<QString> readFiles;
+    QSet<QString> mergedIdentities;
+
     for (const QString &configured : m_paths) {
         if (!QDir::isAbsolutePath(configured)
             || configured.split(QLatin1Char('/')).contains(QLatin1String(".."))) {
@@ -156,6 +180,14 @@ void CalendarService::load()
         }
 
         for (const QString &file : files) {
+            const QFileInfo fileInfo(file);
+            const QString identity =
+                fileInfo.canonicalFilePath().isEmpty() ? fileInfo.absoluteFilePath()
+                                                       : fileInfo.canonicalFilePath();
+            if (readFiles.contains(identity))
+                continue;
+            readFiles.insert(identity);
+
             KCalendarCore::Calendar::Ptr single(
                 new KCalendarCore::MemoryCalendar(QTimeZone::systemTimeZone()));
             KCalendarCore::ICalFormat format;
@@ -165,6 +197,19 @@ void CalendarService::load()
                 continue;
             }
             for (const KCalendarCore::Event::Ptr &event : single->events()) {
+                const QDateTime recurrenceId = event->recurrenceId();
+                // All-day recurrence ids are dates, not instants; a UTC-normalised
+                // date could slide a day in a non-UTC system zone.
+                const QString recurrenceKey =
+                    recurrenceId.isValid()
+                        ? (event->allDay() ? recurrenceId.date().toString(Qt::ISODate)
+                                           : recurrenceId.toUTC().toString(Qt::ISODate))
+                        : QString();
+                const QString eventIdentity = event->uid() + QLatin1Char('\n') + recurrenceKey;
+                if (mergedIdentities.contains(eventIdentity))
+                    continue;
+                mergedIdentities.insert(eventIdentity);
+
                 KCalendarCore::Event::Ptr copy(event->clone());
                 merged->addEvent(copy);
             }
@@ -193,9 +238,17 @@ void CalendarService::load()
             Occurrence occurrence;
             occurrence.uid = incidence->uid();
             occurrence.title = incidence->summary();
-            occurrence.start = start;
-            occurrence.end = end;
             occurrence.allDay = incidence->allDay();
+            if (occurrence.allDay) {
+                // Date-only: never shift an all-day event into another day.
+                occurrence.start = start;
+                occurrence.end = end;
+            } else {
+                // The occurrence is an instant; the board shows it in the system
+                // zone, so grouping and formatting both use the local wall clock.
+                occurrence.start = localDateTime(start);
+                occurrence.end = localDateTime(end);
+            }
             m_events.append(occurrence);
         }
     }
@@ -259,7 +312,7 @@ QVariantList CalendarService::agenda(const QString &fromIso, int days) const
     QVariantList groups;
     QDate from = QDate::fromString(fromIso, Qt::ISODate);
     if (!from.isValid())
-        from = QDate::currentDate();
+        return groups; // no second clock: the caller owns "today"
     days = std::clamp(days, kMinAgendaDays, kMaxAgendaDays);
 
     for (int offset = 0; offset < days; ++offset) {
@@ -284,7 +337,7 @@ QVariantMap CalendarService::monthView(const QString &anchorIso, const QString &
 
     QDate anchor = QDate::fromString(anchorIso, Qt::ISODate);
     if (!anchor.isValid())
-        anchor = QDate::currentDate();
+        return {}; // no second clock: an invalid anchor is the caller's error
     if (weekStart < 1 || weekStart > 7)
         weekStart = 1;
 

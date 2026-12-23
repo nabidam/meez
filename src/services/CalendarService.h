@@ -81,6 +81,7 @@ private:
     QVector<Occurrence> m_events;
     QString m_lastError;
     int m_revision = 0;
+    bool m_active = true;
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_timer = nullptr;
 };

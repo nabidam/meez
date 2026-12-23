@@ -14,9 +14,10 @@ commit subject carries `[001-m3/Ux]`.
 | U6 | planned | 2026-12-23 | Persian translation and digits |
 | U7 | planned | 2026-12-23 | RTL pass |
 | U8 | planned | 2026-12-23 | Migration, hardening, doc truth |
+| F1 | done | 2026-12-23 | Calendar merge dedupe, local time zones, no second clock (U1 review) |
 
 ## Measurement
 
 - Planning words: 4631 (`wc -w specs/001-m3/PLAN.md`).
-- Units: 8 planned; U1–U2 done. Fix units: F1 calendar merge/time zone, F2 data safety, F3 UI/locale (from the U1 review).
+- Units: 8 planned; U1–U2 done. Fix units: F1 done, F2 done, F3 planned (from the U1 review).
 - Active risk modules: UI-heavy, Migration. Hard stops fired: none.
