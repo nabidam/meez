@@ -138,9 +138,25 @@ Observed offscreen (software backend, 1280×800): the panel for a clock (enum pi
 shortcuts (empty integer = automatic, description shown) and for todo; a bogus enum value shows the
 inline message and Save refuses to write; `Save` then updates the card live (the clock gained
 seconds without reopening); `title` and `showCompleted` retitled the todo card and hid its completed
-row; `columns: 6` redrew only the shortcuts grid. What still needs the live session: real keyboard
-focus order, Tab wrap inside the panel, Esc through all three layers, and the gear being reachable by
-mouse on every card.
+row; `columns: 6` redrew only the shortcuts grid.
+
+### Live walkthrough, 2026-12-23 (settings)
+
+The board owner ran the form on the live Hyprland session. Every check passed:
+
+| Check | Result |
+| --- | --- |
+| `F2` → select → both the gear badge and `Enter` open the form | **pass** |
+| `Esc` closes the form, then the picker, then edit mode; `F2`/`Delete` do nothing while open | **pass** |
+| `Tab`/`Shift+Tab` wrap inside the panel and never reach the board | **pass** |
+| Gear is reachable by mouse on every card, including the clock under the toolbar | **pass** |
+| Save survives a restart; Cancel discards; opening a form leaves `config.json` untouched | **pass** |
+| Clock 12h/24h, seconds and per-card Gregorian/Jalali; two clocks tick together | **pass** |
+| Todo `showCompleted` off, ticking a visible row and adding keep `todo.md` honest | **pass** |
+| Shortcuts `columns` 6 vs empty changes only that card's grid | **pass** |
+| Screen reader reads the gear, field titles and Save/Cancel | **pass** |
+
+M2 is now complete in code, docs and on the live session; the ADR-011 gate remains open.
 
 ## Plugin-platform decision, 2026-12-23
 
