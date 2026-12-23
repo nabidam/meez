@@ -14,6 +14,10 @@ FocusScope {
     property string original: ""
     property bool saveFailed: false
     property string saveError: ""
+    // R7: an open editor owns the file until Save or Cancel. A change made
+    // elsewhere is announced, never applied over the draft: the user's text is
+    // theirs. Saving then replaces the file, which is what the notice says.
+    property bool externalChange: false
 
     readonly property bool dirty: draft !== original
     readonly property string problem: saveFailed
@@ -34,6 +38,7 @@ FocusScope {
         root.original = notesLibrary.read(root.widgetId)
         root.draft = root.original
         root.saveFailed = false
+        root.externalChange = false
     }
 
     onWidgetIdChanged: root.load()
@@ -44,11 +49,22 @@ FocusScope {
         area.forceActiveFocus()
     }
 
+    // The library emits this only for a change it did not make, and never for
+    // this editor's own save (the library's write() stays silent here).
+    Connections {
+        target: notesLibrary
+        function onNotesChanged(id) {
+            if (id === root.widgetId)
+                root.externalChange = true
+        }
+    }
+
     function save() {
         if (notesLibrary.write(root.widgetId, root.draft)) {
             root.original = root.draft
             root.saveFailed = false
             root.saveError = ""
+            root.externalChange = false
             root.closed()
         } else {
             // Stay open with the error: a failed save never loses the text.
@@ -167,6 +183,18 @@ FocusScope {
             Text {
                 width: parent.width
                 text: qsTr("Markdown, saved as plain UTF-8.")
+                color: theme.muted
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+            }
+
+            // External-change notice: muted and non-interactive, so it adds no
+            // button and no tab stop. The draft above it is untouched.
+            Text {
+                objectName: "noteEditorExternalChange"
+                width: parent.width
+                visible: root.externalChange
+                text: qsTr("This file changed on disk. Saving replaces it.")
                 color: theme.muted
                 font.pixelSize: 11
                 wrapMode: Text.WordWrap

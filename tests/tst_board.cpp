@@ -1,7 +1,13 @@
 #include "board/BoardModel.h"
+#include "services/NotesLibrary.h"
 
+#include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
+#include <QRegularExpression>
+#include <QSet>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QtTest>
 
 class TestBoard : public QObject
@@ -20,6 +26,10 @@ private slots:
     void settingsReplacementKeepsTheCard();
     void invalidSettingsIndexChangesNothing();
     void settingsRejectInvalidValues();
+    void addingNotesAnnouncesTheNewId();
+    void duplicateAnnouncesTheSourceCard();
+    void removedNotesIdIsNotReopened();
+    void everyCatalogIdIsSafeForFiles();
     void latestChangesAreSavedOnExit();
     void aSingleNarrowKeySetsTheColumns();
 };
@@ -46,6 +56,14 @@ QJsonObject todoAt(int col, int row)
                        {QStringLiteral("colSpan"), 4},
                        {QStringLiteral("rowSpan"), 2},
                        {QStringLiteral("settings"), QJsonObject{}}};
+}
+
+QByteArray fileBytes(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return file.readAll();
 }
 
 } // namespace
@@ -303,6 +321,126 @@ void TestBoard::settingsRejectInvalidValues()
     QVERIFY(board.setWidgetSettings(0, board.settingsValues(0)));
     QCOMPARE(changed.count(), 1);
     QCOMPARE(edited.count(), 1);
+}
+
+void TestBoard::addingNotesAnnouncesTheNewId()
+{
+    BoardModel board;
+    QSignalSpy created(&board, &BoardModel::widgetCreated);
+
+    // The sidecar file hangs off this signal, and Board.qml creates it from the
+    // card's id: the row must exist before the signal arrives.
+    bool rowExisted = false;
+    QString payloadType;
+    QString payloadId;
+    bool emptySource = false;
+    connect(&board, &BoardModel::widgetCreated, this,
+            [&](const QString &type, const QString &id, const QString &sourceId) {
+                rowExisted =
+                    board.rowCount() == 1
+                    && board.widgetAt(0).value(QStringLiteral("id")).toString() == id;
+                payloadType = type;
+                payloadId = id;
+                emptySource = sourceId.isEmpty();
+            });
+
+    const int index = board.addWidget(QStringLiteral("notes"));
+    QVERIFY(index >= 0);
+    QCOMPARE(created.count(), 1);
+    QCOMPARE(payloadType, QStringLiteral("notes"));
+    QVERIFY(emptySource);
+    QVERIFY(rowExisted);
+    QCOMPARE(payloadId, board.widgetAt(index).value(QStringLiteral("id")).toString());
+}
+
+void TestBoard::duplicateAnnouncesTheSourceCard()
+{
+    BoardModel board;
+    const int index = board.addWidget(QStringLiteral("notes"));
+    QVERIFY(index >= 0);
+    const QString sourceId = board.widgetAt(index).value(QStringLiteral("id")).toString();
+
+    QSignalSpy created(&board, &BoardModel::widgetCreated);
+    const int copy = board.duplicateWidget(index);
+    QVERIFY(copy >= 0);
+    QCOMPARE(created.count(), 1);
+    QCOMPARE(created.at(0).at(0).toString(), QStringLiteral("notes"));
+    // The original id travels with the signal, so Board.qml can copy its note.
+    QCOMPARE(created.at(0).at(2).toString(), sourceId);
+
+    const QString copyId = created.at(0).at(1).toString();
+    QVERIFY(copyId != sourceId);
+    QCOMPARE(board.widgetAt(copy).value(QStringLiteral("id")).toString(), copyId);
+
+    // Ids are file names: no two rows may ever share one.
+    QSet<QString> ids;
+    for (int i = 0; i < board.count(); ++i)
+        ids.insert(board.widgetAt(i).value(QStringLiteral("id")).toString());
+    QCOMPARE(ids.size(), board.count());
+}
+
+void TestBoard::removedNotesIdIsNotReopened()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    NotesLibrary notes(temp.path());
+
+    BoardModel board;
+    const int index = board.addWidget(QStringLiteral("notes"));
+    QVERIFY(index >= 0);
+    const QString removedId = board.widgetAt(index).value(QStringLiteral("id")).toString();
+    const QString removedPath = notes.pathFor(removedId);
+    QVERIFY(!removedPath.isEmpty());
+    QVERIFY(notes.write(removedId, QStringLiteral("# the first note")));
+    QCOMPARE(fileBytes(removedPath), QByteArray("# the first note"));
+
+    QVERIFY(board.removeWidget(index));
+    // Removing a card deletes nothing (R12).
+    QVERIFY(QFileInfo::exists(removedPath));
+
+    // A restart reads the persisted layout; the removed row is simply gone.
+    BoardModel reloaded;
+    reloaded.setLayouts(board.layouts());
+    QCOMPARE(reloaded.count(), 0);
+
+    // Re-adding Notes draws a fresh id, so the new card opens its own empty note
+    // instead of the removed card's file.
+    const int again = reloaded.addWidget(QStringLiteral("notes"));
+    QVERIFY(again >= 0);
+    const QString freshId = reloaded.widgetAt(again).value(QStringLiteral("id")).toString();
+    QVERIFY(freshId != removedId);
+    QVERIFY(notes.create(freshId));
+    QVERIFY(notes.pathFor(freshId) != removedPath);
+    QCOMPARE(notes.read(freshId), QString());
+    QCOMPARE(fileBytes(removedPath), QByteArray("# the first note"));
+}
+
+void TestBoard::everyCatalogIdIsSafeForFiles()
+{
+    // Every type in the picker names a file, so every id it can mint must live in
+    // the notes library's alphabet (R6, R7).
+    const QRegularExpression safe(QStringLiteral("^[A-Za-z0-9_-]+$"));
+    BoardModel catalogSource;
+    const QVariantList catalog = catalogSource.catalog();
+    QVERIFY(!catalog.isEmpty());
+
+    for (const QVariant &entry : catalog) {
+        const QString type = entry.toMap().value(QStringLiteral("type")).toString();
+        QVERIFY2(!type.isEmpty(), "a catalog entry has no type");
+
+        BoardModel board;
+        const int index = board.addWidget(type);
+        QVERIFY2(index >= 0, qPrintable(type));
+        const QString id = board.widgetAt(index).value(QStringLiteral("id")).toString();
+        QVERIFY2(safe.match(id).hasMatch(), qPrintable(type + QStringLiteral(": ") + id));
+
+        const int copy = board.duplicateWidget(index);
+        QVERIFY2(copy >= 0, qPrintable(type));
+        const QString copyId = board.widgetAt(copy).value(QStringLiteral("id")).toString();
+        QVERIFY2(copyId != id, qPrintable(type));
+        QVERIFY2(safe.match(copyId).hasMatch(),
+                 qPrintable(type + QStringLiteral(": ") + copyId));
+    }
 }
 
 void TestBoard::latestChangesAreSavedOnExit()

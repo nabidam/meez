@@ -201,6 +201,15 @@ bool NotesLibrary::create(const QString &widgetId, const QString &copyFrom)
     const QString path = pathFor(widgetId);
     if (QFileInfo::exists(path)) {
         // Idempotent: a card that is re-created after a restart opens its note.
+        // Adopting a file that was already there is not an external change, so its
+        // bytes are recorded without a signal; the next watcher scan then stays
+        // quiet instead of reporting a note nobody edited.
+        if (!m_known.contains(widgetId)) {
+            QByteArray existing;
+            QString problem;
+            if (readBytes(path, &existing, &problem))
+                m_known.insert(widgetId, existing);
+        }
         clearError(widgetId);
         return true;
     }

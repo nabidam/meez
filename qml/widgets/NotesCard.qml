@@ -41,12 +41,18 @@ Item {
             root.errorText = ""
             return
         }
+        // Keep whatever is on screen until a read succeeds: a failed reload shows
+        // the error row above the previous preview, never a blank frame (R7).
+        const previous = root.previewHtml
         const text = notesLibrary.read(root.widgetId)
-        // Read first, then take the error: a success clears the previous one.
-        root.errorText = notesLibrary.lastErrorFor(root.widgetId)
-        const html = markdown.toHtml(text)
-        if (root.errorText.length === 0 || root.previewHtml.length === 0)
-            root.previewHtml = html
+        const failure = notesLibrary.lastErrorFor(root.widgetId)
+        if (failure.length > 0) {
+            root.errorText = failure
+            root.previewHtml = previous
+            return
+        }
+        root.errorText = ""
+        root.previewHtml = markdown.toHtml(text)
     }
 
     Component.onCompleted: root.reload()

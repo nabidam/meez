@@ -32,6 +32,11 @@ add_executable(tst_board tst_board.cpp)
 target_link_libraries(tst_board PRIVATE meez_core Qt6::Test)
 add_test(NAME board COMMAND tst_board)
 
+# U2: the notes file lifecycle and the Markdown preview, one binary.
+add_executable(tst_notes tst_notes.cpp)
+target_link_libraries(tst_notes PRIVATE meez_core Qt6::Test)
+add_test(NAME notes COMMAND tst_notes)
+
 add_executable(tst_settings tst_settings.cpp)
 target_link_libraries(tst_settings PRIVATE meez_core Qt6::Test)
 add_test(NAME settings COMMAND tst_settings)
@@ -59,6 +64,6 @@ add_test(NAME a11y COMMAND tst_a11y)
 
 # meez_core links QtGui, so QTEST_MAIN constructs a QGuiApplication. The tests are
 # headless: never require a Wayland session to run them.
-set_tests_properties(grid config board todo shortcuts usage platform snippet
+set_tests_properties(grid config board notes todo shortcuts usage platform snippet
     settings clock kernel a11y
     PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
