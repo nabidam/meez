@@ -12,14 +12,18 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QtTest>
 
+#include <cmath>
+
 // R1/R3 with a local fake: an in-process QTcpServer serves the committed JSON
-// under tests/fixtures/weather/. ctest never reaches a real host, and the same
-// parser runs against it. The canary of PLAN §7 is a later unit; this binary has
-// no network path to Open-Meteo.
+// under tests/fixtures/weather/. ctest never reaches a real host. The same parser
+// suite (expectCurrent) runs against the fake in every ctest run and against the
+// real Open-Meteo host only when `canary` is passed on the command line, which
+// main() routes to a separate object; ctest passes no arguments.
 class TestWeather : public QObject
 {
     Q_OBJECT
@@ -32,6 +36,8 @@ private slots:
     void noCacheFailureThenRetryAfterRecovery();
     void malformedResponseIsAnError();
     void timeoutIsAnErrorLineNotAHang();
+    void totalTimeoutCoversATricklingServer();
+    void labelOnlyChangeDoesNotPublishAnAbort();
     void invalidCoordinatesIssueNoRequest();
     void conditionKeysFollowTheWmoGroups();
 };
@@ -39,7 +45,7 @@ private slots:
 namespace {
 
 // The one fake. Each request is answered according to `mode`; the recorded
-// request line, query and User-Agent are what the wire-contract test inspects.
+// request line, query and User-Agent are what the wire-contract checks inspect.
 class FixtureServer : public QTcpServer
 {
 public:
@@ -48,6 +54,7 @@ public:
         HttpError,
         Malformed,
         Hang,
+        Trickle,
     };
 
     Mode mode = Mode::Json;
@@ -104,7 +111,12 @@ private:
 
         switch (mode) {
         case Mode::Hang:
-            // Accept and never answer: the service's own 10 s timeout decides.
+            // Accept and never answer: the service's own 10 s budget decides.
+            return;
+        case Mode::Trickle:
+            // Headers, then one byte at a time forever. An inactivity timeout is
+            // reset by every byte; only a total deadline can end this request.
+            trickle(socket);
             return;
         case Mode::HttpError:
             respond(socket, 500, "text/plain", QByteArrayLiteral("nope"));
@@ -116,6 +128,16 @@ private:
             respond(socket, 200, "application/json", body);
             return;
         }
+    }
+
+    static void trickle(QTcpSocket *socket)
+    {
+        socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                      "Content-Length: 512\r\nConnection: close\r\n\r\n");
+        auto *timer = new QTimer(socket);
+        timer->setInterval(250);
+        connect(timer, &QTimer::timeout, socket, [socket] { socket->write(" "); });
+        timer->start();
     }
 
     static void respond(QTcpSocket *socket, int status, const char *type, const QByteArray &payload)
@@ -172,6 +194,84 @@ void removeCache(const QString &cardId, double latitude, double longitude)
     QFile::remove(cacheFile(cardId, latitude, longitude));
 }
 
+// R1/PLAN §7: the one parser suite. The local fake in ctest and the real host in
+// the opt-in canary run exactly these assertions. `fake` is null for the live
+// host, which cannot answer the transport questions; everything about the parsed
+// reading and the cache is asserted identically on both sides.
+void expectCurrent(WeatherService &weather, const QString &cardId, const QString &label,
+                   double latitude, double longitude, int waitMs, FixtureServer *fake)
+{
+    removeCache(cardId, latitude, longitude);
+    weather.setLocation(cardId, label, latitude, longitude);
+
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(cardId).value(QStringLiteral("hasData")).toBool()
+                                 || !weather.readingFor(cardId)
+                                         .value(QStringLiteral("error"))
+                                         .toString()
+                                         .isEmpty(),
+                             waitMs);
+
+    const QVariantMap reading = weather.readingFor(cardId);
+    const QString error = reading.value(QStringLiteral("error")).toString();
+    QVERIFY2(error.isEmpty(),
+             qPrintable(QStringLiteral("fetch failed: ") + error));
+    QCOMPARE(reading.value(QStringLiteral("hasData")).toBool(), true);
+    QCOMPARE(reading.value(QStringLiteral("label")).toString(), label);
+    QCOMPARE(reading.value(QStringLiteral("stale")).toBool(), false);
+
+    // The parser's contract: a real number, a WMO integer and its key.
+    const double temperature = reading.value(QStringLiteral("temperatureC")).toDouble();
+    QVERIFY(std::isfinite(temperature));
+    QVERIFY2(temperature > -90.0 && temperature < 70.0,
+             qPrintable(QStringLiteral("temperature out of range: ")
+                        + QString::number(temperature)));
+    const int code = reading.value(QStringLiteral("code")).toInt();
+    QVERIFY(code >= 0 && code <= 99);
+    QCOMPARE(reading.value(QStringLiteral("conditionKey")).toString(),
+             WeatherService::conditionKeyFor(code));
+
+    // Fetch time is this machine's clock and must be a fresh, parseable stamp.
+    const QDateTime fetched =
+        QDateTime::fromString(reading.value(QStringLiteral("fetchedAtIso")).toString(),
+                              Qt::ISODate);
+    QVERIFY(fetched.isValid());
+    QVERIFY(qAbs(fetched.secsTo(QDateTime::currentDateTime())) < 300);
+
+    // The documented cache file exists and keeps data, not a rendering (R4).
+    const QString path = cacheFile(cardId, latitude, longitude);
+    QVERIFY2(QFileInfo::exists(path), qPrintable(path));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QJsonObject cached = QJsonDocument::fromJson(file.readAll()).object();
+    QVERIFY(qFuzzyCompare(cached.value(QStringLiteral("temperatureC")).toDouble(), temperature));
+    QCOMPARE(cached.value(QStringLiteral("code")).toInt(), code);
+    QVERIFY(!cached.value(QStringLiteral("fetchedAtIso")).toString().isEmpty());
+
+    if (!fake)
+        return;
+
+    // Exactly the four documented parameters and a meez/<version> agent.
+    QCOMPARE(fake->requestCount, 1);
+    const QUrlQuery query = fake->queries.constFirst();
+    QStringList names;
+    for (const auto &item : query.queryItems(QUrl::FullyDecoded))
+        names.append(item.first);
+    QCOMPARE(names, (QStringList{QStringLiteral("latitude"), QStringLiteral("longitude"),
+                                 QStringLiteral("current"), QStringLiteral("timezone")}));
+    QVERIFY(qFuzzyCompare(query.queryItemValue(QStringLiteral("latitude"), QUrl::FullyDecoded)
+                              .toDouble(),
+                          latitude));
+    QVERIFY(qFuzzyCompare(query.queryItemValue(QStringLiteral("longitude"), QUrl::FullyDecoded)
+                              .toDouble(),
+                          longitude));
+    QCOMPARE(query.queryItemValue(QStringLiteral("current"), QUrl::FullyDecoded),
+             QStringLiteral("temperature_2m,weather_code"));
+    QCOMPARE(query.queryItemValue(QStringLiteral("timezone"), QUrl::FullyDecoded),
+             QStringLiteral("auto"));
+    QCOMPARE(fake->userAgents.size(), 1);
+    QVERIFY(fake->userAgents.constFirst().startsWith(QStringLiteral("meez/")));
+}
+
 } // namespace
 
 void TestWeather::freshFetchParsesWritesCacheAndUsesTheWireContract()
@@ -181,56 +281,23 @@ void TestWeather::freshFetchParsesWritesCacheAndUsesTheWireContract()
     server.body = fixture(QStringLiteral("current-tehran.json"));
     QVERIFY(!server.body.isEmpty());
 
-    // The sandbox cache is empty, so this test owns the file it asserts on.
-    removeCache(QStringLiteral("fresh"), 35.70, 51.42);
-
     WeatherService weather;
     weather.setApiBase(server.baseUrl());
-    weather.setLocation(QStringLiteral("fresh"), QStringLiteral("Tehran"), 35.70, 51.42);
 
-    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("fresh"))
-                                 .value(QStringLiteral("hasData"))
-                                 .toBool(),
-                             5000);
+    // R1/PLAN §7: the shared parser suite, here against the local fake.
+    expectCurrent(weather, QStringLiteral("fresh"), QStringLiteral("Tehran"), 35.70, 51.42,
+                  5000, &server);
 
+    // The committed fixture's own values, so a fixture that silently stopped
+    // parsing is caught even when the generic contract above still holds.
     const QVariantMap reading = weather.readingFor(QStringLiteral("fresh"));
-    QCOMPARE(reading.value(QStringLiteral("label")).toString(), QStringLiteral("Tehran"));
     QVERIFY(qFuzzyCompare(reading.value(QStringLiteral("temperatureC")).toDouble(), 4.3));
     QCOMPARE(reading.value(QStringLiteral("code")).toInt(), 3);
     QCOMPARE(reading.value(QStringLiteral("conditionKey")).toString(), QStringLiteral("cloudy"));
-    QCOMPARE(reading.value(QStringLiteral("stale")).toBool(), false);
-    QVERIFY(!reading.value(QStringLiteral("fetchedAtIso")).toString().isEmpty());
 
-    // Exactly the four documented parameters and a meez/<version> agent.
-    QCOMPARE(server.requestCount, 1);
-    const QUrlQuery query = server.queries.constFirst();
-    QStringList names;
-    for (const auto &item : query.queryItems(QUrl::FullyDecoded))
-        names.append(item.first);
-    QCOMPARE(names, (QStringList{QStringLiteral("latitude"), QStringLiteral("longitude"),
-                                 QStringLiteral("current"), QStringLiteral("timezone")}));
-    QVERIFY(qFuzzyCompare(query.queryItemValue(QStringLiteral("latitude"), QUrl::FullyDecoded)
-                              .toDouble(),
-                          35.70));
-    QVERIFY(qFuzzyCompare(query.queryItemValue(QStringLiteral("longitude"), QUrl::FullyDecoded)
-                              .toDouble(),
-                          51.42));
-    QCOMPARE(query.queryItemValue(QStringLiteral("current"), QUrl::FullyDecoded),
-             QStringLiteral("temperature_2m,weather_code"));
-    QCOMPARE(query.queryItemValue(QStringLiteral("timezone"), QUrl::FullyDecoded),
-             QStringLiteral("auto"));
-    QCOMPARE(server.userAgents.size(), 1);
-    QVERIFY(server.userAgents.constFirst().startsWith(QStringLiteral("meez/")));
-
-    // The cache name is the documented one, and the file keeps the data, not a
-    // rendered number (no Persian digits can leak in here).
-    const QString path = cacheFile(QStringLiteral("fresh"), 35.70, 51.42);
-    QVERIFY2(QFileInfo::exists(path), qPrintable(path));
-    QFile file(path);
+    QFile file(cacheFile(QStringLiteral("fresh"), 35.70, 51.42));
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QJsonObject cached = QJsonDocument::fromJson(file.readAll()).object();
-    QVERIFY(qFuzzyCompare(cached.value(QStringLiteral("temperatureC")).toDouble(), 4.3));
-    QCOMPARE(cached.value(QStringLiteral("code")).toInt(), 3);
     QCOMPARE(cached.value(QStringLiteral("observedAtIso")).toString(),
              QStringLiteral("2026-12-24T12:00"));
 }
@@ -392,7 +459,7 @@ void TestWeather::timeoutIsAnErrorLineNotAHang()
     elapsed.start();
     weather.setLocation(QStringLiteral("timeout"), QStringLiteral("Tehran"), 35.70, 51.42);
 
-    // The request's own 10 s timeout turns into a line, not an endless wait.
+    // The total 10 s budget turns into a line, not an endless wait.
     QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("timeout"))
                                  .value(QStringLiteral("error"))
                                  .toString()
@@ -408,6 +475,95 @@ void TestWeather::timeoutIsAnErrorLineNotAHang()
                  .value(QStringLiteral("hasData"))
                  .toBool(),
              false);
+}
+
+void TestWeather::totalTimeoutCoversATricklingServer()
+{
+    // Qt's transfer timeout is an inactivity timeout: a server that sends one byte
+    // every 250 ms resets it forever. R1's ten seconds is a total budget, so the
+    // service's own deadline must end the request. The shipped number is pinned
+    // here; the seam below only shortens the test's wall clock.
+    QCOMPARE(WeatherService::requestTimeoutMs(), 10000);
+
+    FixtureServer server;
+    QVERIFY(server.start());
+    server.mode = FixtureServer::Mode::Trickle;
+    removeCache(QStringLiteral("trickle"), 35.70, 51.42);
+
+    WeatherService weather;
+    weather.setApiBase(server.baseUrl());
+    weather.setRequestTimeoutMs(2500);
+
+    QElapsedTimer elapsed;
+    elapsed.start();
+    weather.setLocation(QStringLiteral("trickle"), QStringLiteral("Tehran"), 35.70, 51.42);
+
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("trickle"))
+                                 .value(QStringLiteral("error"))
+                                 .toString()
+                                 .size()
+                                 > 0,
+                             6000);
+    // Past the deadline, and not before it: a bytes-arrived timeout would have
+    // fired later, an inactivity timeout never.
+    QVERIFY2(elapsed.elapsed() >= 2000, qPrintable(QString::number(elapsed.elapsed())));
+    QCOMPARE(weather.readingFor(QStringLiteral("trickle"))
+                 .value(QStringLiteral("error"))
+                 .toString(),
+             QStringLiteral("The weather request timed out."));
+    QCOMPARE(weather.readingFor(QStringLiteral("trickle"))
+                 .value(QStringLiteral("hasData"))
+                 .toBool(),
+             false);
+
+    // The timeout clears the pending reply, so refresh is a real retry, not a
+    // no-op for the rest of the session.
+    server.mode = FixtureServer::Mode::Json;
+    server.body = fixture(QStringLiteral("current-tehran.json"));
+    weather.refresh(QStringLiteral("trickle"));
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("trickle"))
+                                 .value(QStringLiteral("hasData"))
+                                 .toBool(),
+                             5000);
+    QCOMPARE(weather.readingFor(QStringLiteral("trickle"))
+                 .value(QStringLiteral("error"))
+                 .toString(),
+             QString());
+    QCOMPARE(server.requestCount, 2);
+}
+
+void TestWeather::labelOnlyChangeDoesNotPublishAnAbort()
+{
+    FixtureServer server;
+    QVERIFY(server.start());
+    server.body = fixture(QStringLiteral("current-tehran.json"));
+
+    WeatherService weather;
+    weather.setApiBase(server.baseUrl());
+    weather.setLocation(QStringLiteral("label"), QStringLiteral("Tehran"), 35.70, 51.42);
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("label"))
+                                 .value(QStringLiteral("hasData"))
+                                 .toBool(),
+                             5000);
+
+    // Refresh against a server that hangs, then rename the card while the request
+    // is still open. The service's own abort is not a fetch failure: the fresh
+    // reading must stay current, not stale/offline.
+    server.mode = FixtureServer::Mode::Hang;
+    weather.refresh(QStringLiteral("label"));
+    QTRY_COMPARE_WITH_TIMEOUT(server.requestCount, 2, 5000);
+    QTest::qWait(200);
+
+    weather.setLocation(QStringLiteral("label"), QStringLiteral("Tehran — home"), 35.70, 51.42);
+    QTest::qWait(500);
+
+    const QVariantMap reading = weather.readingFor(QStringLiteral("label"));
+    QCOMPARE(reading.value(QStringLiteral("label")).toString(),
+             QStringLiteral("Tehran — home"));
+    QCOMPARE(reading.value(QStringLiteral("hasData")).toBool(), true);
+    QCOMPARE(reading.value(QStringLiteral("stale")).toBool(), false);
+    QCOMPARE(reading.value(QStringLiteral("error")).toString(), QString());
+    QCOMPARE(weather.lastError(), QString());
 }
 
 void TestWeather::invalidCoordinatesIssueNoRequest()
@@ -447,6 +603,26 @@ void TestWeather::conditionKeysFollowTheWmoGroups()
     QCOMPARE(WeatherService::conditionKeyFor(42), QStringLiteral("unknown"));
 }
 
+// PLAN §7: the canary is opt-in by argument only (`tst_weather canary`). It is a
+// separate object, so ctest's argument-free run never constructs it and the live
+// host stays unreachable from a normal test run. It uses the shipped base URL and
+// the same expectCurrent() suite the fake runs.
+class WeatherCanary : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void openMeteoCurrent();
+};
+
+void WeatherCanary::openMeteoCurrent()
+{
+    qInfo("canary: requesting current conditions from the live Open-Meteo host");
+    WeatherService weather; // no setApiBase(): the real endpoint is the default.
+    expectCurrent(weather, QStringLiteral("canary"), QStringLiteral("Tehran"), 35.70, 51.42,
+                  30000, nullptr);
+}
+
 int main(int argc, char *argv[])
 {
     QTemporaryDir sandbox;
@@ -456,10 +632,28 @@ int main(int argc, char *argv[])
     qputenv("XDG_DATA_HOME", sandbox.filePath(QStringLiteral("data")).toUtf8());
     qputenv("XDG_CACHE_HOME", sandbox.filePath(QStringLiteral("cache")).toUtf8());
 
+    // The canary token is removed before QtTest sees it, which would otherwise treat
+    // it as an unknown test function name.
+    bool canary = false;
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], "canary") == 0) {
+            for (int j = i; j < argc - 1; ++j)
+                argv[j] = argv[j + 1];
+            --argc;
+            canary = true;
+            break;
+        }
+    }
+
     QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("meez"));
     QCoreApplication::setOrganizationName(QString());
     QCoreApplication::setApplicationVersion(QStringLiteral("weather-test"));
+
+    if (canary) {
+        WeatherCanary live;
+        return QTest::qExec(&live, argc, argv);
+    }
 
     TestWeather test;
     return QTest::qExec(&test, argc, argv);

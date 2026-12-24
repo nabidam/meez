@@ -12,6 +12,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QUrlQuery>
 
 #include <cmath>
@@ -19,7 +20,7 @@
 namespace {
 
 // R1: a reading younger than ten minutes is reused without a request, and the
-// wire timeout is ten seconds.
+// whole request has ten seconds, not merely ten idle seconds.
 constexpr int kTtlSeconds = 600;
 constexpr int kTimeoutMs = 10000;
 
@@ -29,6 +30,11 @@ QString isoNow()
 }
 
 } // namespace
+
+int WeatherService::requestTimeoutMs()
+{
+    return kTimeoutMs;
+}
 
 WeatherService::WeatherService(QObject *parent)
     : QObject(parent)
@@ -43,6 +49,12 @@ void WeatherService::setApiBase(const QUrl &base)
 {
     if (base.isValid())
         m_base = base;
+}
+
+void WeatherService::setRequestTimeoutMs(int milliseconds)
+{
+    if (milliseconds > 0)
+        m_timeoutMs = milliseconds;
 }
 
 QString WeatherService::cacheDirectory()
@@ -135,12 +147,10 @@ void WeatherService::setLocation(const QString &cardId, const QString &label, do
         return;
     }
 
-    // Cancel an in-flight request for the previous location; its reply is dropped
-    // in handleFinished() because it no longer matches the entry.
-    if (entry.pending) {
-        entry.pending->abort();
-        entry.pending = nullptr;
-    }
+    // Cancel an in-flight request for the previous location (or label) before
+    // touching the entry: a superseded request is not a fetch failure, so its
+    // reply is disconnected and dropped instead of publishing an error.
+    cancelPending(entry);
 
     entry.label = label;
 
@@ -259,14 +269,10 @@ void WeatherService::setActive(bool active)
     m_active = active;
 
     if (!active) {
-        // R1/R12: nothing runs while the board is hidden. The reply's late
-        // finished() is ignored because the entry no longer points at it.
-        for (Entry &entry : m_cards) {
-            if (entry.pending) {
-                entry.pending->abort();
-                entry.pending = nullptr;
-            }
-        }
+        // R1/R12: nothing runs while the board is hidden. The abort is intentional,
+        // so the reply is disconnected first and can never mark the reading stale.
+        for (Entry &entry : m_cards)
+            cancelPending(entry);
         return;
     }
 
@@ -294,12 +300,47 @@ void WeatherService::startRequest(const QString &cardId)
 
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader, userAgent());
-    request.setTransferTimeout(kTimeoutMs);
+    // Inactivity timeout kept as a cheap first line of defence; the total budget
+    // below is what R1's "Timeout 10 s" actually means.
+    request.setTransferTimeout(m_timeoutMs);
 
     QNetworkReply *reply = m_manager->get(request);
     entry.pending = reply;
+
+    // R1: the request has ten seconds in total, from start to finish. A server that
+    // trickles one byte at a time resets every inactivity timeout, so this timer
+    // aborts the reply regardless of how much has arrived. The reply owns the timer:
+    // a finished or cancelled reply takes it away with itself.
+    auto *deadline = new QTimer(reply);
+    deadline->setSingleShot(true);
+    deadline->setInterval(m_timeoutMs);
+    connect(deadline, &QTimer::timeout, this, [this, cardId, reply] {
+        const auto hit = m_cards.find(cardId);
+        if (hit == m_cards.end() || hit->pending != reply)
+            return;
+        // abort() emits finished(); handleFinished() reports the timeout against a
+        // still-active entry and clears the pending reply, so refresh() works again.
+        reply->abort();
+    });
+    deadline->start();
+
     connect(reply, &QNetworkReply::finished, this,
             [this, cardId, reply] { handleFinished(cardId, reply); });
+}
+
+void WeatherService::cancelPending(Entry &entry)
+{
+    if (!entry.pending)
+        return;
+
+    QNetworkReply *reply = entry.pending;
+    entry.pending = nullptr;
+    // Disconnect before abort(): abort() emits finished() synchronously, and a
+    // superseded request must never publish an error or a stale flag for a fetch
+    // the card is no longer showing.
+    reply->disconnect(this);
+    reply->abort();
+    reply->deleteLater();
 }
 
 void WeatherService::handleFinished(const QString &cardId, QNetworkReply *reply)
@@ -323,8 +364,12 @@ void WeatherService::handleFinished(const QString &cardId, QNetworkReply *reply)
     QJsonObject current;
 
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    // A transfer timeout closes the device; reading it then only warns.
-    const QByteArray body = status > 0 ? reply->readAll() : QByteArray();
+    // The body is only read for a successful answer; an aborted or failed device is
+    // closed, and reading it then only warns. Error bodies are never shown.
+    const QByteArray body =
+        (status >= 200 && status < 300 && reply->error() == QNetworkReply::NoError)
+            ? reply->readAll()
+            : QByteArray();
 
     // Qt reports an HTTP error page as a network error too, so the status code is
     // checked first: a 500 is the service's answer, not an unreachable host.

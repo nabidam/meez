@@ -51,6 +51,17 @@ public:
     // Tests and the canary only. The default is Open-Meteo's forecast endpoint.
     void setApiBase(const QUrl &base);
 
+    // R1's total request budget: ten seconds from the moment the request starts,
+    // regardless of how slowly the server drips bytes. Qt's transfer timeout is an
+    // inactivity timeout and a trickling server can reset it forever, so the budget
+    // is enforced by the service's own timer.
+    static int requestTimeoutMs();
+
+    // Tests only: a trickle test should not spend ten real seconds to prove the
+    // budget. The shipped value is always requestTimeoutMs(); nothing in the app
+    // calls this.
+    void setRequestTimeoutMs(int milliseconds);
+
     // The cache directory and the WMO mapping are exposed so the unit tests can
     // pin the documented file name and condition keys without a second copy.
     static QString cacheDirectory();
@@ -87,6 +98,10 @@ private:
     void hydrate(Entry &entry, const QString &cardId) const;
     void maybeRefresh(const QString &cardId);
     void startRequest(const QString &cardId);
+    // Drops a request on purpose (superseded, hidden board): the reply is
+    // disconnected before abort() so its finished() can never publish an error or
+    // a stale flag for a fetch nobody is waiting on any more.
+    void cancelPending(Entry &entry);
     void handleFinished(const QString &cardId, QNetworkReply *reply);
     void writeCache(const Entry &entry, const QString &cardId) const;
 
@@ -95,4 +110,5 @@ private:
     QUrl m_base;
     QString m_lastError;
     bool m_active = true;
+    int m_timeoutMs = requestTimeoutMs();
 };
