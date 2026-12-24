@@ -32,7 +32,7 @@
         <translation>جای خالی برای رونوشت نیست.</translation>
     </message>
     <message>
-        <location line="+356"/>
+        <location line="+382"/>
         <source>Widget settings</source>
         <translation>تنظیمات ویجت</translation>
     </message>
@@ -82,7 +82,7 @@
         <translation>کلیدهای جهت جابه‌جا می‌کنند · Alt+جهت اندازه را تغییر می‌دهد · Delete حذف می‌کند · Esc خارج می‌شود</translation>
     </message>
     <message>
-        <location line="+131"/>
+        <location line="+136"/>
         <source>Unknown widget</source>
         <translation>ویجت ناشناس</translation>
     </message>
@@ -181,6 +181,93 @@
         <location filename="../qml/widgets/ClockCard.qml" line="+64"/>
         <source>Jalali</source>
         <translation>شمسی</translation>
+    </message>
+</context>
+<context>
+    <name>CommandCard</name>
+    <message>
+        <location filename="../qml/widgets/CommandCard.qml" line="+58"/>
+        <source>Last run %1</source>
+        <translation>آخرین اجرا %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <location line="+27"/>
+        <source>Command</source>
+        <translation>فرمان</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Run the command now</source>
+        <translation>اکنون فرمان را اجرا کن</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <source>Set a command in settings.</source>
+        <translation>در تنظیمات فرمانی تعیین کنید.</translation>
+    </message>
+    <message>
+        <location line="+91"/>
+        <source>Running…</source>
+        <translation>در حال اجرا…</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Succeeded</source>
+        <translation>موفق</translation>
+    </message>
+    <message>
+        <location line="+26"/>
+        <source>Output truncated at 64 KiB.</source>
+        <translation>خروجی در 64 کیلوبایت بریده شد.</translation>
+    </message>
+</context>
+<context>
+    <name>CommandService</name>
+    <message>
+        <location filename="../src/services/CommandService.cpp" line="+54"/>
+        <source>The command must be a single line.</source>
+        <translation>فرمان باید یک خط باشد.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The command cannot contain a NUL character.</source>
+        <translation>فرمان نمی‌تواند نویسهٔ NUL داشته باشد.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The command must be at most 1024 bytes.</source>
+        <translation>فرمان باید حداکثر 1024 بایت باشد.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Enter a command to run.</source>
+        <translation>فرمانی برای اجرا وارد کنید.</translation>
+    </message>
+    <message>
+        <location line="+330"/>
+        <source>The command timed out after 5 seconds.</source>
+        <translation>فرمان پس از 5 ثانیه زمانش به پایان رسید.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Could not start the command.</source>
+        <translation>اجرای فرمان ممکن نشد.</translation>
+    </message>
+    <message>
+        <location line="+34"/>
+        <source>The command crashed.</source>
+        <translation>فرمان از کار افتاد.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Exited with code %1.</source>
+        <translation>با کد %1 خارج شد.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The output is not one JSON object with an output field.</source>
+        <translation>خروجی یک شیء JSON با فیلد output نیست.</translation>
     </message>
 </context>
 <context>
@@ -725,7 +812,7 @@
         <translation>به‌روزرسانی هوا</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+22"/>
         <source>Set a location in settings.</source>
         <translation>در تنظیمات مکان را تعیین کنید.</translation>
     </message>
@@ -794,12 +881,12 @@
     </message>
     <message>
         <location line="+5"/>
-        <location line="+168"/>
+        <location line="+207"/>
         <source>Calendar</source>
         <translation>تقویم</translation>
     </message>
     <message>
-        <location line="-154"/>
+        <location line="-193"/>
         <location line="+18"/>
         <location line="+25"/>
         <location line="+35"/>
@@ -808,12 +895,12 @@
     </message>
     <message>
         <location line="-76"/>
-        <location line="+143"/>
+        <location line="+182"/>
         <source>Todo</source>
         <translation>کارها</translation>
     </message>
     <message>
-        <location line="-138"/>
+        <location line="-177"/>
         <source>Show completed tasks</source>
         <translation>نمایش کارهای انجام‌شده</translation>
     </message>
@@ -834,12 +921,12 @@
     </message>
     <message>
         <location line="+15"/>
-        <location line="+105"/>
+        <location line="+144"/>
         <source>Notes</source>
         <translation>یادداشت</translation>
     </message>
     <message>
-        <location line="-89"/>
+        <location line="-128"/>
         <source>Calendar system</source>
         <translation>سیستم تقویم</translation>
     </message>
@@ -850,12 +937,12 @@
     </message>
     <message>
         <location line="+16"/>
-        <location line="+77"/>
+        <location line="+116"/>
         <source>Agenda</source>
         <translation>برنامه</translation>
     </message>
     <message>
-        <location line="-72"/>
+        <location line="-111"/>
         <source>Days</source>
         <translation>روزها</translation>
     </message>
@@ -895,13 +982,44 @@
         <translation>درجهٔ اعشاری، از -180 تا 180.</translation>
     </message>
     <message>
-        <location line="+20"/>
-        <location line="+29"/>
+        <location line="+16"/>
+        <location line="+66"/>
+        <source>Command</source>
+        <translation>فرمان</translation>
+    </message>
+    <message>
+        <location line="-63"/>
+        <source>Runs as you, with your privileges.</source>
+        <translation>با دسترسی‌های شما و به‌عنوان شما اجرا می‌شود.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Interval (seconds)</source>
+        <translation>فاصله (ثانیه)</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>How often to run it. At least 30 seconds.</source>
+        <translation>هر چند وقت اجرا شود. دست‌کم 30 ثانیه.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Output format</source>
+        <translation>قالب خروجی</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Text, or one JSON object with an output field.</source>
+        <translation>متن، یا یک شیء JSON با فیلد output.</translation>
+    </message>
+    <message>
+        <location line="+22"/>
+        <location line="+34"/>
         <source>Clock</source>
         <translation>ساعت</translation>
     </message>
     <message>
-        <location line="-25"/>
+        <location line="-30"/>
         <source>Shortcuts</source>
         <translation>میانبرها</translation>
     </message>

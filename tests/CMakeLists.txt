@@ -81,6 +81,12 @@ target_compile_definitions(tst_weather PRIVATE
     MEEZ_WEATHER_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/weather")
 add_test(NAME weather COMMAND tst_weather)
 
+# U2: the command service against real child processes. Every scratch path is a
+# QTemporaryDir, and ctest never needs a display.
+add_executable(tst_command tst_command.cpp)
+target_link_libraries(tst_command PRIVATE meez_core Qt6::Test)
+add_test(NAME command COMMAND tst_command)
+
 add_executable(tst_doctor tst_doctor.cpp)
 target_link_libraries(tst_doctor PRIVATE meez_core Qt6::Test)
 add_test(NAME doctor COMMAND tst_doctor)
@@ -103,5 +109,5 @@ add_test(NAME a11y COMMAND tst_a11y)
 # meez_core links QtGui, so QTEST_MAIN constructs a QGuiApplication. The tests are
 # headless: never require a Wayland session to run them.
 set_tests_properties(grid config board notes todo shortcuts usage platform snippet
-    settings clock locale kernel a11y calendar weather doctor
+    settings clock locale kernel a11y calendar weather command doctor
     PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

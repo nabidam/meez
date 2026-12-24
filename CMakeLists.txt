@@ -32,6 +32,8 @@ add_library(meez_core STATIC
     src/services/CalendarService.h
     src/services/ClockService.cpp
     src/services/ClockService.h
+    src/services/CommandService.cpp
+    src/services/CommandService.h
     src/services/IconProvider.cpp
     src/services/IconProvider.h
     src/services/Locale.cpp
@@ -84,6 +86,7 @@ set(MEEZ_QML_SOURCES
     qml/widgets/AgendaCard.qml
     qml/widgets/CalendarCard.qml
     qml/widgets/ClockCard.qml
+    qml/widgets/CommandCard.qml
     qml/widgets/NotesCard.qml
     qml/widgets/ShortcutsCard.qml
     qml/widgets/TodoCard.qml

@@ -8,3 +8,4 @@ subject carries `[002-m4/Ux]`. Branch: `002-m4`. Units with no row have not star
 | Unit | Status | Date | Outcome |
 | --- | --- | --- | --- |
 | U1 | done | 2026-12-24 | Walking skeleton: live weather card and doctor verdict |
+| U2 | done | 2026-12-24 | Command card and service |

@@ -4,6 +4,7 @@
 #include "platform/Platform.h"
 #include "services/CalendarService.h"
 #include "services/ClockService.h"
+#include "services/CommandService.h"
 #include "services/IconProvider.h"
 #include "services/Locale.h"
 #include "services/MarkdownRenderer.h"
@@ -83,6 +84,7 @@ private slots:
     void persianDragResizeAndArrowsFollowTheVisualDirection();
     void englishContentsSitAtTheInlineStart();
     void weatherCardNeedsALocation();
+    void commandCardShowsPromptWithoutACommand();
     void cleanup();
 
 private:
@@ -115,6 +117,7 @@ private:
         std::unique_ptr<GridGeometry> grid;
         std::unique_ptr<Platform> platform;
         std::unique_ptr<WeatherService> weather;
+        std::unique_ptr<CommandService> command;
 
         QQmlApplicationEngine engine;
         QQuickWindow *window = nullptr;
@@ -167,6 +170,7 @@ TestKernel::Harness::Harness(const QString &localeCode)
     grid = std::make_unique<GridGeometry>();
     platform = std::make_unique<Platform>(shortcuts.get());
     weather = std::make_unique<WeatherService>();
+    command = std::make_unique<CommandService>();
 
     // Direction has one owner per layer: GridGeometry mirrors the logical columns
     // and each card, panel, toolbar and editor mirrors itself with
@@ -226,6 +230,7 @@ bool TestKernel::Harness::load()
     context->setContextProperty(QStringLiteral("markdown"), markdown.get());
     context->setContextProperty(QStringLiteral("calendar"), calendar.get());
     context->setContextProperty(QStringLiteral("weather"), weather.get());
+    context->setContextProperty(QStringLiteral("command"), command.get());
     context->setContextProperty(QStringLiteral("theme"), theme);
 
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, [this](const QList<QQmlError> &errors) {
@@ -1485,6 +1490,7 @@ void TestKernel::persianMirrorsAndRendersJalali()
         QStringLiteral("\u062A\u0642\u0648\u06CC\u0645"),     // تقویم
         QStringLiteral("\u0628\u0631\u0646\u0627\u0645\u0647"), // برنامه
         QStringLiteral("\u0622\u0628\u0648\u0647\u0648\u0627"), // آب‌وهوا
+        QStringLiteral("\u0641\u0631\u0645\u0627\u0646"),     // فرمان
     };
     QStringList pickerNames;
     for (const QVariant &entry : fa.board->catalog())
@@ -1840,7 +1846,7 @@ void TestKernel::englishContentsSitAtTheInlineStart()
              (QStringList{QStringLiteral("Clock"), QStringLiteral("Todo"),
                           QStringLiteral("Shortcuts"), QStringLiteral("Notes"),
                           QStringLiteral("Calendar"), QStringLiteral("Agenda"),
-                          QStringLiteral("Weather")}));
+                          QStringLiteral("Weather"), QStringLiteral("Command")}));
 
     // The restarted board still holds KJ4's agenda: the same events under English
     // day labels, with no Persian text left in a row.
@@ -2093,6 +2099,39 @@ void TestKernel::weatherCardNeedsALocation()
 
     // No location means no reading; R3 promises no request at all.
     QCOMPARE(en.weather->readingFor(id).value(QStringLiteral("hasData")).toBool(), false);
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::commandCardShowsPromptWithoutACommand()
+{
+    // U2/R5: a fresh Command card has no command, so it shows the settings
+    // sentence and starts no process. This is the QML load check for the card:
+    // the engine's warning list must stay empty.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50); // let the Loader delete the three default cards first
+
+    const int index = en.board->addWidget(QStringLiteral("command"));
+    QVERIFY(index >= 0);
+    const QString id = en.board->widgetAt(index).value(QStringLiteral("id")).toString();
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("commandCard")) != nullptr);
+    QCOMPARE(card->property("widgetId").toString(), id);
+
+    QObject *hint = nullptr;
+    QTRY_VERIFY((hint = en.child("commandNeedsCommand")) != nullptr);
+    QVERIFY(hint->property("visible").toBool());
+
+    // No command means nothing runnable, and the service never invents state.
+    QCOMPARE(en.command->stateFor(id).value(QStringLiteral("status")).toString(),
+             QStringLiteral("empty"));
+    QCOMPARE(en.command->stateFor(QStringLiteral("missing")).value(QStringLiteral("status"))
+                 .toString(),
+             QStringLiteral("empty"));
     QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
 }
 

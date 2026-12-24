@@ -271,6 +271,7 @@ Item {
                     case "calendar": return calendarCard
                     case "agenda": return agendaCard
                     case "weather": return weatherCard
+                    case "command": return commandCard
                     default: return unknownCard
                     }
                 }
@@ -286,13 +287,15 @@ Item {
             }
 
             // The Notes card owns one file, named after this card's id, and the
-            // Weather card identifies its service entry and cache by the same id.
+            // Weather and Command cards identify their service entry by the same
+            // id.
             Binding {
                 target: cardLoader.item
                 property: "widgetId"
                 value: card.widgetId
                 when: cardLoader.item !== null
-                      && (card.widgetType === "notes" || card.widgetType === "weather")
+                      && (card.widgetType === "notes" || card.widgetType === "weather"
+                          || card.widgetType === "command")
             }
 
             // Weather: one board-level service, one location per card. R1 says the
@@ -307,9 +310,32 @@ Item {
                                     values.latitude === undefined ? NaN : Number(values.latitude),
                                     values.longitude === undefined ? NaN : Number(values.longitude))
             }
-            Component.onCompleted: syncWeather()
-            onSettingsChanged: syncWeather()
-            onWidgetIdChanged: syncWeather()
+
+            // Command: one board-level service, one command per card. R5 says the
+            // board calls configure() on creation and whenever settings change;
+            // the service validates, clamps and owns every timer and process.
+            function syncCommand() {
+                if (card.widgetType !== "command" || cardLoader.item === null)
+                    return
+                const values = card.settings
+                command.configure(card.widgetId,
+                                  typeof values.command === "string" ? values.command : "",
+                                  values.interval === undefined ? 300 : Number(values.interval),
+                                  typeof values.format === "string" ? values.format : "text")
+            }
+
+            Component.onCompleted: {
+                syncWeather()
+                syncCommand()
+            }
+            onSettingsChanged: {
+                syncWeather()
+                syncCommand()
+            }
+            onWidgetIdChanged: {
+                syncWeather()
+                syncCommand()
+            }
 
             // The card asks; the board opens the modal editor above everything.
             Connections {
@@ -898,6 +924,11 @@ Item {
     Component {
         id: weatherCard
         WeatherCard {}
+    }
+
+    Component {
+        id: commandCard
+        CommandCard {}
     }
 
     Component {

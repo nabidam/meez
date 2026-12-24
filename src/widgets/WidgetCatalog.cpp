@@ -174,6 +174,45 @@ QJsonObject weatherSchema()
     };
 }
 
+QJsonObject commandSchema()
+{
+    // R5/R6: one user-authored command per card, on its own interval, rendered as
+    // text or as one JSON object. The command runs with the user's privileges and
+    // Meez adds no shell; the interval floor and the format choices exist here,
+    // so neither the card nor the service keeps a second copy.
+    return QJsonObject{
+        {QStringLiteral("command"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Command")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate("WidgetCatalog",
+                                                  "Runs as you, with your privileges.")},
+                     {QStringLiteral("maxLength"), 1024}}},
+        {QStringLiteral("interval"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")},
+                     {QStringLiteral("title"),
+                      QCoreApplication::translate("WidgetCatalog", "Interval (seconds)")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate("WidgetCatalog",
+                                                  "How often to run it. At least 30 seconds.")},
+                     {QStringLiteral("minimum"), 30},
+                     {QStringLiteral("maximum"), 86400},
+                     {QStringLiteral("default"), 300}}},
+        {QStringLiteral("format"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("enum")},
+                     {QStringLiteral("title"),
+                      QCoreApplication::translate("WidgetCatalog", "Output format")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate(
+                          "WidgetCatalog",
+                          "Text, or one JSON object with an output field.")},
+                     {QStringLiteral("values"), QJsonArray{QStringLiteral("text"),
+                                                           QStringLiteral("json")}},
+                     {QStringLiteral("default"), QStringLiteral("text")}}},
+    };
+}
+
 } // namespace
 
 namespace WidgetCatalog {
@@ -207,6 +246,11 @@ QVector<WidgetDescriptor> buildAll()
         {QStringLiteral("weather"),
          QCoreApplication::translate("WidgetCatalog", "Weather"), 3, 2, 4, 3,
          weatherSchema()},
+        // Command (U2): the output area needs a header, a readable monospace body
+        // and a footer, so it starts wider than the weather card's reading.
+        {QStringLiteral("command"),
+         QCoreApplication::translate("WidgetCatalog", "Command"), 3, 2, 4, 3,
+         commandSchema()},
     };
 }
 

@@ -7,6 +7,7 @@
 #include "platform/Platform.h"
 #include "services/CalendarService.h"
 #include "services/ClockService.h"
+#include "services/CommandService.h"
 #include "services/IconProvider.h"
 #include "services/Locale.h"
 #include "services/MarkdownRenderer.h"
@@ -194,6 +195,7 @@ int main(int argc, char *argv[])
     ShortcutModel shortcuts;
     TodoModel todo(config.todoPath());
     WeatherService weather;
+    CommandService commandService;
     GridGeometry grid;
     Platform platform(&shortcuts);
     UsageLog usage;
@@ -266,6 +268,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("markdown"), &markdown);
     engine.rootContext()->setContextProperty(QStringLiteral("calendar"), &calendar);
     engine.rootContext()->setContextProperty(QStringLiteral("weather"), &weather);
+    engine.rootContext()->setContextProperty(QStringLiteral("command"), &commandService);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), theme);
 
     // The QML qrc lives in the static meez_core library, whose resource object

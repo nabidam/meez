@@ -19,10 +19,12 @@ Window {
     onServicesActiveChanged: {
         clock.setActive(servicesActive)
         weather.setActive(servicesActive)
+        command.setActive(servicesActive)
     }
     Component.onCompleted: {
         clock.setActive(servicesActive)
         weather.setActive(servicesActive)
+        command.setActive(servicesActive)
     }
 
     // RTL mirrors the logical columns once, inside GridGeometry; each card, panel,
