@@ -270,6 +270,7 @@ Item {
                     case "notes": return notesCard
                     case "calendar": return calendarCard
                     case "agenda": return agendaCard
+                    case "weather": return weatherCard
                     default: return unknownCard
                     }
                 }
@@ -284,13 +285,31 @@ Item {
                 when: cardLoader.item !== null
             }
 
-            // The Notes card owns one file, named after this card's id.
+            // The Notes card owns one file, named after this card's id, and the
+            // Weather card identifies its service entry and cache by the same id.
             Binding {
                 target: cardLoader.item
                 property: "widgetId"
                 value: card.widgetId
-                when: cardLoader.item !== null && card.widgetType === "notes"
+                when: cardLoader.item !== null
+                      && (card.widgetType === "notes" || card.widgetType === "weather")
             }
+
+            // Weather: one board-level service, one location per card. R1 says the
+            // board calls setLocation() on creation and whenever settings change;
+            // the service is the only thing that hydrates the cache or fetches.
+            function syncWeather() {
+                if (card.widgetType !== "weather" || cardLoader.item === null)
+                    return
+                const values = card.settings
+                weather.setLocation(card.widgetId,
+                                    typeof values.label === "string" ? values.label : "",
+                                    values.latitude === undefined ? NaN : Number(values.latitude),
+                                    values.longitude === undefined ? NaN : Number(values.longitude))
+            }
+            Component.onCompleted: syncWeather()
+            onSettingsChanged: syncWeather()
+            onWidgetIdChanged: syncWeather()
 
             // The card asks; the board opens the modal editor above everything.
             Connections {
@@ -874,6 +893,11 @@ Item {
     Component {
         id: agendaCard
         AgendaCard {}
+    }
+
+    Component {
+        id: weatherCard
+        WeatherCard {}
     }
 
     Component {

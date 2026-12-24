@@ -139,6 +139,41 @@ QJsonObject agendaSchema()
     };
 }
 
+QJsonObject weatherSchema()
+{
+    // R3: one location per card, typed in settings; defaults are empty and an
+    // absent or invalid pair issues no request. Metric only, so there is no unit
+    // field and no global key.
+    return QJsonObject{
+        {QStringLiteral("label"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Label")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate("WidgetCatalog",
+                                                  "A short name for this place.")},
+                     {QStringLiteral("maxLength"), 40}}},
+        {QStringLiteral("latitude"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("number")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Latitude")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate("WidgetCatalog",
+                                                  "Decimal degrees, -90 to 90.")},
+                     {QStringLiteral("minimum"), -90.0},
+                     {QStringLiteral("maximum"), 90.0}}},
+        {QStringLiteral("longitude"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("number")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Longitude")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate("WidgetCatalog",
+                                                  "Decimal degrees, -180 to 180.")},
+                     {QStringLiteral("minimum"), -180.0},
+                     {QStringLiteral("maximum"), 180.0}}},
+    };
+}
+
 } // namespace
 
 namespace WidgetCatalog {
@@ -167,6 +202,11 @@ QVector<WidgetDescriptor> buildAll()
          calendarSchema()},
         {QStringLiteral("agenda"),
          QCoreApplication::translate("WidgetCatalog", "Agenda"), 3, 3, 3, 6, agendaSchema()},
+        // Weather (U1): one location and a reading; the body needs room for the
+        // largest type in the card plus its condition and footer.
+        {QStringLiteral("weather"),
+         QCoreApplication::translate("WidgetCatalog", "Weather"), 3, 2, 4, 3,
+         weatherSchema()},
     };
 }
 

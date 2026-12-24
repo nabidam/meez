@@ -1,0 +1,10 @@
+{
+  "latitude": 35.7,
+  "longitude": 51.42,
+  "timezone": "Asia/Tehran",
+  "current": {
+    "time": "2026-12-24T12:00",
+    "temperature_2m": 4.3,
+    "weather_code": 3
+  }
+}

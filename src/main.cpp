@@ -1,3 +1,4 @@
+#include "app/Doctor.h"
 #include "app/HyprlandSnippet.h"
 #include "app/SingleInstance.h"
 #include "board/BoardModel.h"
@@ -14,6 +15,7 @@
 #include "services/TodoModel.h"
 #include "services/TodoFilterModel.h"
 #include "services/UsageLog.h"
+#include "services/WeatherService.h"
 
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -121,8 +123,20 @@ int main(int argc, char *argv[])
     }
 
     if (command == QLatin1String("doctor")) {
-        std::fprintf(stderr, "meez doctor lands in M4; setup --print is available now.\n");
-        return 2;
+        QCoreApplication cli(argc, argv);
+        QCoreApplication::setApplicationName(QStringLiteral("meez"));
+        QCoreApplication::setApplicationVersion(QStringLiteral(MEEZ_VERSION));
+
+        // R8: doctor is read-only. loadReadOnly() reports a missing or broken
+        // file instead of seeding one, so running doctor changes nothing.
+        Config config;
+        config.loadReadOnly();
+
+        DoctorProbe probe;
+        const QVector<DoctorResult> results = runChecks(probe, config, DoctorPaths{});
+        const QByteArray text = renderText(results).toUtf8();
+        std::fwrite(text.constData(), 1, text.size(), stdout);
+        return exitCode(results);
     }
 
     QGuiApplication app(argc, argv);
@@ -179,6 +193,7 @@ int main(int argc, char *argv[])
     clock.setLanguage(locale.code());
     ShortcutModel shortcuts;
     TodoModel todo(config.todoPath());
+    WeatherService weather;
     GridGeometry grid;
     Platform platform(&shortcuts);
     UsageLog usage;
@@ -250,6 +265,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("notesLibrary"), &notes);
     engine.rootContext()->setContextProperty(QStringLiteral("markdown"), &markdown);
     engine.rootContext()->setContextProperty(QStringLiteral("calendar"), &calendar);
+    engine.rootContext()->setContextProperty(QStringLiteral("weather"), &weather);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), theme);
 
     // The QML qrc lives in the static meez_core library, whose resource object

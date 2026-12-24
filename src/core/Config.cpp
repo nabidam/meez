@@ -212,6 +212,42 @@ bool Config::load()
     return true;
 }
 
+bool Config::loadReadOnly()
+{
+    // Never seeds, never saves, and never changes m_loaded for a file it could not
+    // read: doctor reports the truth and leaves the bytes alone (R8).
+    m_root = defaults();
+    m_loaded = false;
+
+    QFile file(configPath());
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+
+    QJsonParseError error{};
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &error);
+    if (error.error != QJsonParseError::NoError || !doc.isObject())
+        return false;
+
+    m_root = doc.object();
+    m_loaded = true;
+
+    // The same in-memory migration load() performs, minus the write. A parsed file
+    // without layouts is still readable; only the key is defaulted here.
+    if (!m_root.value(QStringLiteral("layouts")).isObject()) {
+        const QJsonArray legacy = m_root.value(QStringLiteral("layout")).toArray();
+        if (legacy.isEmpty())
+            m_root.insert(QStringLiteral("layouts"), defaults().value(QStringLiteral("layouts")));
+        else
+            m_root.insert(QStringLiteral("layouts"),
+                          QJsonObject{{QStringLiteral("12x8"), legacy}});
+    }
+    m_root.remove(QStringLiteral("layout"));
+    if (m_root.value(QStringLiteral("layouts")).toObject().isEmpty())
+        m_root.insert(QStringLiteral("layouts"), defaults().value(QStringLiteral("layouts")));
+
+    return true;
+}
+
 bool Config::save()
 {
     if (!m_loaded)

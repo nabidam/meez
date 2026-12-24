@@ -8,12 +8,14 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # 6.8 is the floor: it is the LTS Qt that ships on current distros. Do not raise
 # it for a convenience feature without updating docs/06-architecture.md.
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 LinguistTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Network LinguistTools)
 find_package(KF6CalendarCore 6.8 REQUIRED)
 
 qt_standard_project_setup()
 
 add_library(meez_core STATIC
+    src/app/Doctor.cpp
+    src/app/Doctor.h
     src/app/HyprlandSnippet.cpp
     src/app/HyprlandSnippet.h
     src/app/SingleInstance.cpp
@@ -46,6 +48,8 @@ add_library(meez_core STATIC
     src/services/TodoFilterModel.h
     src/services/UsageLog.cpp
     src/services/UsageLog.h
+    src/services/WeatherService.cpp
+    src/services/WeatherService.h
     src/widgets/SettingsSchema.cpp
     src/widgets/SettingsSchema.h
     src/widgets/WidgetCatalog.cpp
@@ -54,7 +58,7 @@ add_library(meez_core STATIC
 
 target_include_directories(meez_core PUBLIC src)
 target_link_libraries(meez_core PUBLIC Qt6::Core Qt6::Gui Qt6::Qml
-    PRIVATE Qt6::Quick KF6::CalendarCore)
+    PRIVATE Qt6::Quick Qt6::Network KF6::CalendarCore)
 
 qt_add_executable(meez
     src/main.cpp
@@ -83,6 +87,7 @@ set(MEEZ_QML_SOURCES
     qml/widgets/NotesCard.qml
     qml/widgets/ShortcutsCard.qml
     qml/widgets/TodoCard.qml
+    qml/widgets/WeatherCard.qml
 )
 
 qt_add_resources(meez_core "qml"

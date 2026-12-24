@@ -205,6 +205,7 @@ void TestLocale::pickerNamesArePersian()
         QStringLiteral("ساعت"),     QStringLiteral("کارها"),
         QStringLiteral("میانبرها"), QStringLiteral("یادداشت"),
         QStringLiteral("تقویم"),    QStringLiteral("برنامه"),
+        QStringLiteral("آبوهوا"),
     };
     QStringList actual;
     for (const WidgetDescriptor &descriptor : WidgetCatalog::all())

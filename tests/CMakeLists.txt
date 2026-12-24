@@ -73,6 +73,18 @@ target_compile_definitions(tst_calendar PRIVATE
     MEEZ_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/calendar")
 add_test(NAME calendar COMMAND tst_calendar)
 
+# U1: the weather parser against an in-process fake server, and the doctor check
+# model. The fake serves committed JSON, so ctest never reaches Open-Meteo.
+add_executable(tst_weather tst_weather.cpp)
+target_link_libraries(tst_weather PRIVATE meez_core Qt6::Network Qt6::Test)
+target_compile_definitions(tst_weather PRIVATE
+    MEEZ_WEATHER_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/weather")
+add_test(NAME weather COMMAND tst_weather)
+
+add_executable(tst_doctor tst_doctor.cpp)
+target_link_libraries(tst_doctor PRIVATE meez_core Qt6::Test)
+add_test(NAME doctor COMMAND tst_doctor)
+
 # The offscreen kernel journey loads the real qrc QML, so it needs the Quick
 # runtime, not only the core library.
 add_executable(tst_kernel tst_kernel.cpp)
@@ -91,5 +103,5 @@ add_test(NAME a11y COMMAND tst_a11y)
 # meez_core links QtGui, so QTEST_MAIN constructs a QGuiApplication. The tests are
 # headless: never require a Wayland session to run them.
 set_tests_properties(grid config board notes todo shortcuts usage platform snippet
-    settings clock locale kernel a11y calendar
+    settings clock locale kernel a11y calendar weather doctor
     PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -10,6 +10,7 @@
 #include "services/NotesLibrary.h"
 #include "services/ShortcutModel.h"
 #include "services/TodoFilterModel.h"
+#include "services/WeatherService.h"
 #include "services/TodoModel.h"
 #include "widgets/WidgetCatalog.h"
 
@@ -81,6 +82,7 @@ private slots:
     void persianMirrorsContentsOnce();
     void persianDragResizeAndArrowsFollowTheVisualDirection();
     void englishContentsSitAtTheInlineStart();
+    void weatherCardNeedsALocation();
     void cleanup();
 
 private:
@@ -112,6 +114,7 @@ private:
         std::unique_ptr<TodoModel> todo;
         std::unique_ptr<GridGeometry> grid;
         std::unique_ptr<Platform> platform;
+        std::unique_ptr<WeatherService> weather;
 
         QQmlApplicationEngine engine;
         QQuickWindow *window = nullptr;
@@ -163,6 +166,7 @@ TestKernel::Harness::Harness(const QString &localeCode)
     todo = std::make_unique<TodoModel>(config->todoPath());
     grid = std::make_unique<GridGeometry>();
     platform = std::make_unique<Platform>(shortcuts.get());
+    weather = std::make_unique<WeatherService>();
 
     // Direction has one owner per layer: GridGeometry mirrors the logical columns
     // and each card, panel, toolbar and editor mirrors itself with
@@ -221,6 +225,7 @@ bool TestKernel::Harness::load()
     context->setContextProperty(QStringLiteral("notesLibrary"), notes.get());
     context->setContextProperty(QStringLiteral("markdown"), markdown.get());
     context->setContextProperty(QStringLiteral("calendar"), calendar.get());
+    context->setContextProperty(QStringLiteral("weather"), weather.get());
     context->setContextProperty(QStringLiteral("theme"), theme);
 
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, [this](const QList<QQmlError> &errors) {
@@ -1479,6 +1484,7 @@ void TestKernel::persianMirrorsAndRendersJalali()
         QStringLiteral("\u06CC\u0627\u062F\u062F\u0627\u0634\u062A"), // یادداشت
         QStringLiteral("\u062A\u0642\u0648\u06CC\u0645"),     // تقویم
         QStringLiteral("\u0628\u0631\u0646\u0627\u0645\u0647"), // برنامه
+        QStringLiteral("\u0622\u0628\u0648\u0647\u0648\u0627"), // آب‌وهوا
     };
     QStringList pickerNames;
     for (const QVariant &entry : fa.board->catalog())
@@ -1833,7 +1839,8 @@ void TestKernel::englishContentsSitAtTheInlineStart()
     QCOMPARE(catalogNames,
              (QStringList{QStringLiteral("Clock"), QStringLiteral("Todo"),
                           QStringLiteral("Shortcuts"), QStringLiteral("Notes"),
-                          QStringLiteral("Calendar"), QStringLiteral("Agenda")}));
+                          QStringLiteral("Calendar"), QStringLiteral("Agenda"),
+                          QStringLiteral("Weather")}));
 
     // The restarted board still holds KJ4's agenda: the same events under English
     // day labels, with no Persian text left in a row.
@@ -2055,6 +2062,38 @@ void TestKernel::persianDragResizeAndArrowsFollowTheVisualDirection()
 
     QVERIFY(fa.board->removeWidget(0));
     QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::weatherCardNeedsALocation()
+{
+    // U1/R3: a fresh Weather card has no coordinates, shows the settings
+    // sentence and issues no request. This is the QML load check for the card:
+    // the engine's warning list must stay empty.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    // A scratch board, so the saved layout of the journey cannot decide whether
+    // this card has room.
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50); // let the Loader delete the three default cards first
+
+    const int index = en.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(index >= 0);
+    const QString id = en.board->widgetAt(index).value(QStringLiteral("id")).toString();
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("weatherCard")) != nullptr);
+    QCOMPARE(card->property("widgetId").toString(), id);
+    QCOMPARE(card->property("hasLocation").toBool(), false);
+
+    QObject *hint = nullptr;
+    QTRY_VERIFY((hint = en.child("weatherNeedsLocation")) != nullptr);
+    QVERIFY(hint->property("visible").toBool());
+
+    // No location means no reading; R3 promises no request at all.
+    QCOMPARE(en.weather->readingFor(id).value(QStringLiteral("hasData")).toBool(), false);
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
 }
 
 void TestKernel::cleanup()

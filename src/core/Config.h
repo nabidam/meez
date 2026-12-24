@@ -28,6 +28,11 @@ public:
     // defaults only that key in memory and returns false, which is the M1/M2
     // contract tests rely on.
     bool load();
+    // Parses the same file without seeding or saving anything. Returns false when
+    // the file is missing or unparseable; a parsed file without `layouts` is true
+    // (the key is defaulted in memory). Doctor uses this so a missing config is
+    // reported instead of created (R8).
+    bool loadReadOnly();
     // Writes version 3 and the in-memory root. Refuses while isLoaded() is false,
     // so a config that could not be read or parsed is never overwritten.
     bool save();
@@ -78,6 +83,7 @@ private:
 
     QJsonObject m_root;
     // Fail closed: a Config that has not read the file must never save over it.
-    // Only load() sets this true (on a first run, after seeding the defaults).
+    // load() sets this true on a parsed file or after seeding the defaults;
+    // loadReadOnly() sets it only for a parsed file and never writes.
     bool m_loaded = false;
 };

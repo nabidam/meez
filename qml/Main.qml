@@ -11,8 +11,19 @@ Window {
     color: theme.bg
     title: qsTr("Meez")
 
-    onVisibleChanged: clock.setActive(visible)
-    Component.onCompleted: clock.setActive(visible)
+    // Services follow the window, not focus: hiding the board stops the clock's
+    // tick and aborts any weather request without discarding a good reading. A
+    // minimized window keeps visible true on some compositors, so the contract
+    // is visible && not minimized.
+    readonly property bool servicesActive: visible && visibility !== Window.Minimized
+    onServicesActiveChanged: {
+        clock.setActive(servicesActive)
+        weather.setActive(servicesActive)
+    }
+    Component.onCompleted: {
+        clock.setActive(servicesActive)
+        weather.setActive(servicesActive)
+    }
 
     // RTL mirrors the logical columns once, inside GridGeometry; each card, panel,
     // toolbar and editor then mirrors itself with LayoutMirroring. The board root

@@ -26,6 +26,7 @@ private slots:
     void builtInDefaultsReproduceTodaysOutput();
     void notesAndAgendaSchemasMatchThePlan();
     void calendarSchemaMatchesThePlan();
+    void weatherSchemaMatchesThePlan();
 };
 
 namespace {
@@ -414,6 +415,70 @@ void TestSettings::notesAndAgendaSchemasMatchThePlan()
     QCOMPARE(notesTitle->defaultValue.toString(), QStringLiteral("Notes"));
     QCOMPARE(notes->defaults().value(QStringLiteral("title")).toString(),
              QStringLiteral("Notes"));
+}
+
+void TestSettings::weatherSchemaMatchesThePlan()
+{
+    // R3 and PLAN §4 "Weather card": one location per card and nothing global.
+    // Metric only, so there is no unit field; the label is a 40-character name
+    // and both coordinates are bounded, with the empty defaults meaning "no
+    // location configured yet".
+    const SettingsSchema *weather = WidgetCatalog::schemaFor(QStringLiteral("weather"));
+    QVERIFY(weather);
+
+    QStringList keys;
+    for (const SettingsField &field : weather->fields())
+        keys.append(field.key);
+    keys.sort();
+    QCOMPARE(keys, (QStringList{QStringLiteral("label"), QStringLiteral("latitude"),
+                                QStringLiteral("longitude")}));
+    QCOMPARE(weather->fields().size(), 3);
+
+    const SettingsField *label = weather->field(QStringLiteral("label"));
+    QVERIFY(label);
+    QCOMPARE(label->type, SettingsField::String);
+    QCOMPARE(label->title, QStringLiteral("Label"));
+    QCOMPARE(label->maxLength, 40);
+    QVERIFY(!label->required);
+    QVERIFY(label->defaultValue.isUndefined());
+
+    const SettingsField *latitude = weather->field(QStringLiteral("latitude"));
+    QVERIFY(latitude);
+    QCOMPARE(latitude->type, SettingsField::Number);
+    QCOMPARE(latitude->title, QStringLiteral("Latitude"));
+    QVERIFY(latitude->hasMinimum);
+    QCOMPARE(latitude->minimum, -90.0);
+    QVERIFY(latitude->hasMaximum);
+    QCOMPARE(latitude->maximum, 90.0);
+    QVERIFY(latitude->defaultValue.isUndefined());
+
+    const SettingsField *longitude = weather->field(QStringLiteral("longitude"));
+    QVERIFY(longitude);
+    QCOMPARE(longitude->type, SettingsField::Number);
+    QCOMPARE(longitude->title, QStringLiteral("Longitude"));
+    QVERIFY(longitude->hasMinimum);
+    QCOMPARE(longitude->minimum, -180.0);
+    QVERIFY(longitude->hasMaximum);
+    QCOMPARE(longitude->maximum, 180.0);
+    QVERIFY(longitude->defaultValue.isUndefined());
+
+    // The bounds are enforced by the generated form, not just documented.
+    QVERIFY(weather->errorFor(QStringLiteral("latitude"), -90).isEmpty());
+    QVERIFY(weather->errorFor(QStringLiteral("latitude"), 90).isEmpty());
+    QVERIFY(!weather->errorFor(QStringLiteral("latitude"), 91).isEmpty());
+    QVERIFY(!weather->errorFor(QStringLiteral("latitude"), -91).isEmpty());
+    QVERIFY(weather->errorFor(QStringLiteral("longitude"), -180).isEmpty());
+    QVERIFY(weather->errorFor(QStringLiteral("longitude"), 180).isEmpty());
+    QVERIFY(!weather->errorFor(QStringLiteral("longitude"), 181).isEmpty());
+    QVERIFY(!weather->errorFor(QStringLiteral("longitude"), -181).isEmpty());
+    QVERIFY(!weather->errorFor(QStringLiteral("label"),
+                               QString(41, QLatin1Char('x'))).isEmpty());
+    QVERIFY(weather->errorFor(QStringLiteral("label"),
+                              QString(40, QLatin1Char('x'))).isEmpty());
+
+    // A fresh card has no location and therefore resolves to empty settings.
+    const QJsonObject defaults = weather->defaults();
+    QVERIFY(defaults.isEmpty());
 }
 
 void TestSettings::calendarSchemaMatchesThePlan()

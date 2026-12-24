@@ -32,7 +32,7 @@
         <translation>جای خالی برای رونوشت نیست.</translation>
     </message>
     <message>
-        <location line="+337"/>
+        <location line="+356"/>
         <source>Widget settings</source>
         <translation>تنظیمات ویجت</translation>
     </message>
@@ -82,7 +82,7 @@
         <translation>کلیدهای جهت جابه‌جا می‌کنند · Alt+جهت اندازه را تغییر می‌دهد · Delete حذف می‌کند · Esc خارج می‌شود</translation>
     </message>
     <message>
-        <location line="+126"/>
+        <location line="+131"/>
         <source>Unknown widget</source>
         <translation>ویجت ناشناس</translation>
     </message>
@@ -181,6 +181,92 @@
         <location filename="../qml/widgets/ClockCard.qml" line="+64"/>
         <source>Jalali</source>
         <translation>شمسی</translation>
+    </message>
+</context>
+<context>
+    <name>Doctor</name>
+    <message>
+        <location filename="../src/app/Doctor.cpp" line="+37"/>
+        <source>Not checked yet; lands in a later unit.</source>
+        <translation>هنوز بررسی نشده؛ در واحد بعدی می‌آید.</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>No Hyprland answer; skipping the check.</source>
+        <translation>پاسخ هایپرلند نیامد؛ بررسی رد می‌شود.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <location line="+12"/>
+        <source>No Hyprland session; compositor checks are skipped.</source>
+        <translation>نشست هایپرلند نیست؛ بررسی‌های مدیر پنجره رد می‌شوند.</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <source>Hyprland is running.</source>
+        <translation>هایپرلند در حال اجراست.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <location line="+6"/>
+        <location line="+6"/>
+        <source>Could not read the monitor list.</source>
+        <translation>فهرست نمایشگرها خوانده نشد.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>No monitors reported by the compositor.</source>
+        <translation>مدیر پنجره هیچ نمایشگری گزارش نکرد.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>%1 monitor(s) detected.</source>
+        <translation>%1 نمایشگر شناسایی شد.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>No config file yet; Meez creates it on first launch.</source>
+        <translation>هنوز پروندهٔ تنظیمات نیست؛ میز در نخستین اجرا آن را می‌سازد.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Could not read %1; fix the JSON or remove the file.</source>
+        <translation>%1 خوانده نشد؛ JSON را درست کنید یا پرونده را بردارید.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Config loaded from %1.</source>
+        <translation>تنظیمات از %1 بارگذاری شد.</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>%1 is not a usable path.</source>
+        <translation>%1 مسیر قابل استفاده نیست.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>%1 does not exist yet; Meez creates it when needed.</source>
+        <translation>%1 هنوز نیست؛ میز هنگام نیاز آن را می‌سازد.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>%1 is not writable.</source>
+        <translation>%1 قابل نوشتن نیست.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Data directories are writable.</source>
+        <translation>پوشه‌های داده قابل نوشتن‌اند.</translation>
+    </message>
+    <message>
+        <location line="+69"/>
+        <source>config: %1</source>
+        <translation>تنظیمات: %1</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>summary: %1 ok, %2 warn, %3 fail, %4 skip</source>
+        <translation>خلاصه: %1 سالم، %2 هشدار، %3 ناموفق، %4 ردشده</translation>
     </message>
 </context>
 <context>
@@ -576,6 +662,125 @@
     </message>
 </context>
 <context>
+    <name>WeatherCard</name>
+    <message>
+        <location filename="../qml/widgets/WeatherCard.qml" line="+59"/>
+        <source>Clear</source>
+        <translation>صاف</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Mostly clear</source>
+        <translation>بیشتر صاف</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Cloudy</source>
+        <translation>ابری</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Fog</source>
+        <translation>مه</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Drizzle</source>
+        <translation>نم‌نم باران</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Rain</source>
+        <translation>باران</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Snow</source>
+        <translation>برف</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Thunderstorm</source>
+        <translation>رعد و برق</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown conditions</source>
+        <translation>وضعیت نامعلوم</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Fetched %1</source>
+        <translation>%1 دریافت شد</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <location line="+27"/>
+        <source>Weather</source>
+        <translation>آب‌وهوا</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Refresh the weather</source>
+        <translation>به‌روزرسانی هوا</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>Set a location in settings.</source>
+        <translation>در تنظیمات مکان را تعیین کنید.</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Retry</source>
+        <translation>تلاش دوباره</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Retry fetching the weather</source>
+        <translation>تلاش دوباره برای دریافت هوا</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Loading…</source>
+        <translation>در حال بارگذاری…</translation>
+    </message>
+    <message>
+        <location line="+72"/>
+        <source>Offline — showing the last reading.</source>
+        <translation>بی‌اتصال — آخرین خوانش نمایش داده می‌شود.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Weather data by Open-Meteo</source>
+        <translation>داده‌های هوا از Open-Meteo</translation>
+    </message>
+</context>
+<context>
+    <name>WeatherService</name>
+    <message>
+        <location filename="../src/services/WeatherService.cpp" line="+332"/>
+        <location line="+9"/>
+        <source>The weather service returned an error.</source>
+        <translation>سرویس هوا خطا برگرداند.</translation>
+    </message>
+    <message>
+        <location line="-3"/>
+        <source>The weather request timed out.</source>
+        <translation>درخواست هوا زمانش به پایان رسید.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Could not reach the weather service.</source>
+        <translation>دسترسی به سرویس هوا ممکن نشد.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <location line="+3"/>
+        <source>The weather service returned an unexpected response.</source>
+        <translation>سرویس هوا پاسخ غیرمنتظره برگرداند.</translation>
+    </message>
+</context>
+<context>
     <name>WidgetCatalog</name>
     <message>
         <location filename="../src/widgets/WidgetCatalog.cpp" line="+21"/>
@@ -589,12 +794,12 @@
     </message>
     <message>
         <location line="+5"/>
-        <location line="+133"/>
+        <location line="+168"/>
         <source>Calendar</source>
         <translation>تقویم</translation>
     </message>
     <message>
-        <location line="-119"/>
+        <location line="-154"/>
         <location line="+18"/>
         <location line="+25"/>
         <location line="+35"/>
@@ -603,12 +808,12 @@
     </message>
     <message>
         <location line="-76"/>
-        <location line="+108"/>
+        <location line="+143"/>
         <source>Todo</source>
         <translation>کارها</translation>
     </message>
     <message>
-        <location line="-103"/>
+        <location line="-138"/>
         <source>Show completed tasks</source>
         <translation>نمایش کارهای انجام‌شده</translation>
     </message>
@@ -629,12 +834,12 @@
     </message>
     <message>
         <location line="+15"/>
-        <location line="+70"/>
+        <location line="+105"/>
         <source>Notes</source>
         <translation>یادداشت</translation>
     </message>
     <message>
-        <location line="-54"/>
+        <location line="-89"/>
         <source>Calendar system</source>
         <translation>سیستم تقویم</translation>
     </message>
@@ -645,12 +850,12 @@
     </message>
     <message>
         <location line="+16"/>
-        <location line="+42"/>
+        <location line="+77"/>
         <source>Agenda</source>
         <translation>برنامه</translation>
     </message>
     <message>
-        <location line="-37"/>
+        <location line="-72"/>
         <source>Days</source>
         <translation>روزها</translation>
     </message>
@@ -660,15 +865,50 @@
         <translation>چند روز فهرست شود.</translation>
     </message>
     <message>
+        <location line="+15"/>
+        <source>Label</source>
+        <translation>برچسب</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>A short name for this place.</source>
+        <translation>نامی کوتاه برای این مکان.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Latitude</source>
+        <translation>عرض جغرافیایی</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Decimal degrees, -90 to 90.</source>
+        <translation>درجهٔ اعشاری، از -90 تا 90.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Longitude</source>
+        <translation>طول جغرافیایی</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Decimal degrees, -180 to 180.</source>
+        <translation>درجهٔ اعشاری، از -180 تا 180.</translation>
+    </message>
+    <message>
         <location line="+20"/>
-        <location line="+24"/>
+        <location line="+29"/>
         <source>Clock</source>
         <translation>ساعت</translation>
     </message>
     <message>
-        <location line="-20"/>
+        <location line="-25"/>
         <source>Shortcuts</source>
         <translation>میانبرها</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Weather</source>
+        <translation>آبوهوا</translation>
     </message>
 </context>
 </TS>
