@@ -15,7 +15,7 @@ how it was verified, and what remains for the owner. Version stays `0.1.0`; U9's
   before any request, and a failed refresh keeps the reading with an offline line instead of a blank
   card. Only the configured coordinates and a `meez/<version>` User-Agent leave the machine.
 - **Command.** One user-authored command per card under the `06 §7.1` limits: 1024 UTF-8 bytes, one
-  line, no NUL, a 30 s interval floor, a 10 s timeout, a process-group kill and an output cap. The
+  line, no NUL, a 30 s interval floor, a 5 s timeout, a process-group kill and an output cap. The
   board adds no shell. Hiding the window stops every interval and kills a run in flight; showing it
   runs a card that has never run.
 - **Calendar expansion.** A far month is expanded on demand instead of showing the old range
