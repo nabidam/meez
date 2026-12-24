@@ -10,6 +10,7 @@ import QtQuick
 Item {
     id: root
 
+    objectName: "clockCard"
     property var cardSettings: ({})
 
     readonly property string timeFormat: cardSettings.format === "12h" ? "12h" : "24h"
@@ -17,6 +18,9 @@ Item {
     readonly property string calendar: cardSettings.calendar || "both"
     readonly property bool showsGregorian: calendar !== "jalali"
     readonly property bool showsJalali: calendar !== "gregorian"
+
+    Accessible.role: Accessible.Grouping
+    Accessible.name: qsTr("Clock")
 
     // Contents mirror once, here: the board root never mirrors, and the clock's
     // three lines should start on the right in fa (R5, DESIGN "Direction").

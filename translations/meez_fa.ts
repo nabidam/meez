@@ -14,7 +14,7 @@
         <translation>رویداد بدون نام</translation>
     </message>
     <message>
-        <location line="+82"/>
+        <location line="+85"/>
         <source>No calendar events yet.</source>
         <translation>هنوز رویدادی در تقویم نیست.</translation>
     </message>
@@ -23,16 +23,26 @@
         <source>Nothing coming up in the next days.</source>
         <translation>در روزهای پیشِ رو چیزی نیست.</translation>
     </message>
+    <message>
+        <location line="+33"/>
+        <source>Upcoming events</source>
+        <translation>رویدادهای پیش‌رو</translation>
+    </message>
 </context>
 <context>
     <name>Board</name>
     <message>
-        <location filename="../qml/Board.qml" line="+177"/>
+        <location filename="../qml/Board.qml" line="+203"/>
         <source>No free space for a copy.</source>
         <translation>جای خالی برای رونوشت نیست.</translation>
     </message>
     <message>
-        <location line="+382"/>
+        <location line="+354"/>
+        <source>Remove widget</source>
+        <translation>حذف ویجت</translation>
+    </message>
+    <message>
+        <location line="+36"/>
         <source>Widget settings</source>
         <translation>تنظیمات ویجت</translation>
     </message>
@@ -72,12 +82,17 @@
         <translation>افزودن ویجت</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="-704"/>
         <source>No free space for this widget.</source>
         <translation>جای خالی برای این ویجت نیست.</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="-61"/>
+        <source>Board</source>
+        <translation>تخته</translation>
+    </message>
+    <message>
+        <location line="+808"/>
         <source>Arrows move · Alt+arrows resize · Delete removes · Esc exits</source>
         <translation>کلیدهای جهت جابه‌جا می‌کنند · Alt+جهت اندازه را تغییر می‌دهد · Delete حذف می‌کند · Esc خارج می‌شود</translation>
     </message>
@@ -90,7 +105,7 @@
 <context>
     <name>CalendarCard</name>
     <message>
-        <location filename="../qml/widgets/CalendarCard.qml" line="+86"/>
+        <location filename="../qml/widgets/CalendarCard.qml" line="+91"/>
         <source>No calendar configured.</source>
         <translation>تقویمی تنظیم نشده است.</translation>
     </message>
@@ -122,7 +137,7 @@
         </translation>
     </message>
     <message>
-        <location line="+119"/>
+        <location line="+207"/>
         <source>Previous month</source>
         <translation>ماه پیش</translation>
     </message>
@@ -142,7 +157,7 @@
         <translation>ماه بعد</translation>
     </message>
     <message>
-        <location line="+249"/>
+        <location line="+248"/>
         <source>+%1 more</source>
         <translation>%1 مورد دیگر</translation>
     </message>
@@ -173,7 +188,12 @@
 <context>
     <name>ClockCard</name>
     <message>
-        <location filename="../qml/widgets/ClockCard.qml" line="+64"/>
+        <location filename="../qml/widgets/ClockCard.qml" line="+23"/>
+        <source>Clock</source>
+        <translation>ساعت</translation>
+    </message>
+    <message>
+        <location line="+45"/>
         <source>Jalali</source>
         <translation>شمسی</translation>
     </message>
@@ -202,7 +222,12 @@
         <translation>در تنظیمات فرمانی تعیین کنید.</translation>
     </message>
     <message>
-        <location line="+106"/>
+        <location line="+42"/>
+        <source>Command output</source>
+        <translation>خروجی فرمان</translation>
+    </message>
+    <message>
+        <location line="+67"/>
         <source>Running…</source>
         <translation>در حال اجرا…</translation>
     </message>
@@ -682,7 +707,8 @@
 <context>
     <name>SettingsPanel</name>
     <message>
-        <location filename="../qml/SettingsPanel.qml" line="+148"/>
+        <location filename="../qml/SettingsPanel.qml" line="+189"/>
+        <location line="+13"/>
         <source>Settings</source>
         <translation>تنظیمات</translation>
     </message>
@@ -707,7 +733,7 @@
         <translation>ذخیره</translation>
     </message>
     <message>
-        <location line="+179"/>
+        <location line="+190"/>
         <source>On</source>
         <translation>روشن</translation>
     </message>
@@ -876,14 +902,19 @@
         <translation>کارها</translation>
     </message>
     <message>
-        <location line="+45"/>
+        <location line="+48"/>
         <source>empty</source>
         <translation>خالی</translation>
     </message>
     <message>
-        <location line="+88"/>
+        <location line="+96"/>
         <source>Add a task and press Enter</source>
         <translation>یک کار بنویسید و Enter بزنید</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>New task</source>
+        <translation>کار جدید</translation>
     </message>
 </context>
 <context>

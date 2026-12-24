@@ -82,6 +82,9 @@ Item {
     LayoutMirroring.enabled: locale.rtl
     LayoutMirroring.childrenInherit: true
 
+    Accessible.role: Accessible.Grouping
+    Accessible.name: root.heading
+
     Column {
         id: content
 
@@ -174,6 +177,9 @@ Item {
             // the keyboard while the card is being moved or resized.
             activeFocusOnTab: false
             keyNavigationEnabled: false
+
+            Accessible.role: Accessible.List
+            Accessible.name: qsTr("Upcoming events")
 
             Keys.onUpPressed: function(event) {
                 list.contentY = Math.max(list.originY, list.contentY - list.height * 0.25)

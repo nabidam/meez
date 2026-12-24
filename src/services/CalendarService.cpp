@@ -480,3 +480,11 @@ QVariantMap CalendarService::monthView(const QString &anchorIso, const QString &
         {QStringLiteral("cells"), cells},
     };
 }
+
+QString CalendarService::dateStep(const QString &isoDate, int days) const
+{
+    const QDate date = QDate::fromString(isoDate, Qt::ISODate);
+    if (!date.isValid())
+        return {};
+    return date.addDays(days).toString(Qt::ISODate);
+}

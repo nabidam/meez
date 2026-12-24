@@ -186,9 +186,108 @@ Item {
         root.selectedIso = iso
     }
 
+    // A delegate may not drop its tab stop while it is the active focus item
+    // (Qt refuses and the grid would keep two), so a month move parks the
+    // keyboard on the card for the length of one call. The card is not a focus
+    // item otherwise: a persistent `focus: true` would steal the window's first
+    // focus at launch and shift the whole tab order (KJ7).
+    function parkFocusFromCell() {
+        const item = root.cellForIso(root.selectedIso)
+        if (!item || !item.activeFocus)
+            return
+        root.focus = true
+        root.forceActiveFocus()
+        root.focus = false
+    }
+
+    // The delegate for one ISO day, or null while the grid has not built it.
+    function cellForIso(iso) {
+        for (let index = 0; index < cellsRepeater.count; ++index) {
+            const item = cellsRepeater.itemAt(index)
+            if (item && item.modelData !== undefined && item.modelData.iso === iso)
+                return item
+        }
+        return null
+    }
+
+    // Selection always moves the focus first, then the value: the newly selected
+    // cell is the one tab stop, and the old one stops being a tab stop only after
+    // the focus has left it (R11).
     function selectDay(iso) {
-        if (iso.length > 0)
-            root.selectedIso = iso
+        if (iso.length === 0)
+            return
+        const item = root.cellForIso(iso)
+        if (item)
+            item.forceActiveFocus()
+        root.selectedIso = iso
+    }
+
+    // Roving focus (R11, DESIGN "Focus and access"): the grid is one tab stop on
+    // the selected day. After a move the newly selected cell takes the active
+    // focus, so the next arrow lands there and a screen reader reads that day.
+    function focusSelectedDay() {
+        const item = root.cellForIso(root.selectedIso)
+        if (item)
+            item.forceActiveFocus()
+    }
+
+    // One arrow step. The day offset is a visual step converted by
+    // GridGeometry::logicalStep(), the same mirror the drag and the board arrows
+    // use, so the mirrored grid moves with the arrow and never twice. The month
+    // label follows only when the target leaves the visible six weeks.
+    function stepSelection(days) {
+        if (days === 0 || root.selectedIso.length === 0)
+            return
+        const target = calendar.dateStep(root.selectedIso, days)
+        if (target.length === 0)
+            return
+        const item = root.cellForIso(target)
+        if (item) {
+            item.forceActiveFocus()
+            root.selectedIso = target
+            return
+        }
+        // The target is off the visible six weeks: leave the grid, then let the
+        // rebuilt month take the focus on its selected cell.
+        root.parkFocusFromCell()
+        root.selectedIso = target
+        root.anchorIso = target
+        Qt.callLater(root.focusSelectedDay)
+    }
+
+    function handleDayKey(event) {
+        switch (event.key) {
+        // Left and Right are visual steps: GridGeometry turns one into the day
+        // delta the calendar needs (R11, KJ7).
+        case Qt.Key_Left: root.stepSelection(grid.logicalStep(-1)); break
+        case Qt.Key_Right: root.stepSelection(grid.logicalStep(1)); break
+        case Qt.Key_Up: root.stepSelection(-7); break
+        case Qt.Key_Down: root.stepSelection(7); break
+        case Qt.Key_PageUp:
+            root.parkFocusFromCell()
+            root.goPrevious()
+            Qt.callLater(root.focusSelectedDay)
+            break
+        case Qt.Key_PageDown:
+            root.parkFocusFromCell()
+            root.goNext()
+            Qt.callLater(root.focusSelectedDay)
+            break
+        case Qt.Key_Home:
+            root.parkFocusFromCell()
+            root.goToday()
+            Qt.callLater(root.focusSelectedDay)
+            break
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+        case Qt.Key_Space:
+            root.selectDay(root.selectedIso)
+            break
+        default:
+            event.accepted = false
+            return
+        }
+        event.accepted = true
     }
 
     Accessible.role: Accessible.Grouping
@@ -348,6 +447,8 @@ Item {
                 columns: 7
 
                 Repeater {
+                    id: cellsRepeater
+
                     model: root.cells
 
                     delegate: Rectangle {
@@ -373,7 +474,10 @@ Item {
                                                        : ((cell.isToday || cell.isSelected) ? 1 : 0)
                         border.color: theme.accent
 
-                        activeFocusOnTab: true
+                        // One tab stop, on the selected day (R11). The other 41
+                        // cells stay pointer targets and screen-reader children,
+                        // not tab stops; arrows rove the focus.
+                        activeFocusOnTab: cell.isSelected
                         Accessible.role: Accessible.Button
                         Accessible.name: root.cellName(cell.modelData)
                         Accessible.onPressAction: root.selectDay(cell.modelData.iso)
@@ -436,13 +540,7 @@ Item {
                             }
                         }
 
-                        Keys.onPressed: (event) => {
-                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
-                                || event.key === Qt.Key_Space) {
-                                root.selectDay(cell.modelData.iso)
-                                event.accepted = true
-                            }
-                        }
+                        Keys.onPressed: (event) => root.handleDayKey(event)
                     }
                 }
             }

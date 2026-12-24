@@ -9,6 +9,7 @@ import QtQuick.Controls
 FocusScope {
     id: root
 
+    objectName: "settingsPanel"
     property int index: -1
     property var fields: []
     // The form's working copy. `seed` keeps the values the form opened with, so
@@ -97,6 +98,56 @@ FocusScope {
         event.accepted = true
     }
 
+    // R11: while the form is open it owns the keyboard. Tab and Shift+Tab wrap
+    // inside the panel instead of walking the window's tab chain to the toolbar
+    // and cards behind the dim; Enter submits the form.
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+            root.handleTab(event)
+            return
+        }
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            root.save()
+            event.accepted = true
+        }
+    }
+
+    // Every focusable control in the panel, in declaration order. Walking the
+    // visual children keeps the chain correct for a form whose fields are
+    // generated from a schema, and a Loader's item is one of its children.
+    function collectTabChain(item, chain) {
+        const children = item.children
+        for (let index = 0; index < children.length; ++index) {
+            const child = children[index]
+            if (!child)
+                continue
+            if (child.visible && child.enabled && child.activeFocusOnTab)
+                chain.push(child)
+            root.collectTabChain(child, chain)
+        }
+        return chain
+    }
+
+    // Wraps Tab/Shift+Tab inside the form. Returns true when it consumed the key,
+    // so every editor's Keys handler can delegate here and never let Qt run its
+    // own focus chain out of the panel.
+    function handleTab(event) {
+        if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
+            return false
+        const chain = root.collectTabChain(panel, [])
+        if (chain.length === 0)
+            return true
+        const back = event.key === Qt.Key_Backtab
+                      || (event.modifiers & Qt.ShiftModifier) !== 0
+        let index = chain.indexOf(root.Window.activeFocusItem)
+        if (index < 0)
+            index = back ? 0 : chain.length - 1
+        const next = (index + (back ? -1 : 1) + chain.length) % chain.length
+        chain[next].forceActiveFocus()
+        event.accepted = true
+        return true
+    }
+
     // Arrow keys scroll a tall form instead of reaching the board underneath.
     Keys.onUpPressed: (event) => {
         if (scroller.contentY > 0)
@@ -133,6 +184,9 @@ FocusScope {
         color: theme.cardAlt
         border.width: 1
         border.color: theme.line
+
+        Accessible.role: Accessible.Dialog
+        Accessible.name: qsTr("Settings")
 
         Column {
             id: body
@@ -317,6 +371,7 @@ FocusScope {
     component TextEditor: TextField {
         id: editor
 
+        objectName: "settingsField"
         property var field
 
         function load(fieldData, initial) {
@@ -352,7 +407,12 @@ FocusScope {
             border.width: 1
             border.color: editor.activeFocus ? theme.accent : theme.line
         }
+        Accessible.role: Accessible.EditableText
         Accessible.name: editor.field !== undefined ? editor.field.title : ""
+        // Tab wraps inside the form and Enter submits it, even while a field has
+        // the keyboard (R11).
+        Keys.onPressed: (event) => root.handleTab(event)
+        onAccepted: root.save()
         onTextChanged: commit()
     }
 
@@ -371,6 +431,7 @@ FocusScope {
         TextField {
             id: hexInput
 
+            objectName: "settingsColorField"
             width: editor.width - 52
             color: theme.text
             placeholderText: "#rrggbb"
@@ -384,7 +445,10 @@ FocusScope {
                 border.width: 1
                 border.color: hexInput.activeFocus ? theme.accent : theme.line
             }
+            Accessible.role: Accessible.EditableText
             Accessible.name: editor.field !== undefined ? editor.field.title : ""
+            Keys.onPressed: (event) => root.handleTab(event)
+            onAccepted: root.save()
             onTextChanged: {
                 if (!editor.field)
                     return
@@ -409,6 +473,7 @@ FocusScope {
     component BooleanEditor: Item {
         id: editor
 
+        objectName: "settingsBoolean"
         property var field
         property bool checked: false
 
@@ -470,6 +535,8 @@ FocusScope {
         }
 
         Keys.onPressed: (event) => {
+            if (root.handleTab(event))
+                return
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
                 || event.key === Qt.Key_Space) {
                 editor.toggle()
@@ -504,6 +571,7 @@ FocusScope {
             delegate: Rectangle {
                 id: choice
 
+                objectName: "settingsChoice"
                 required property string modelData
                 required property int index
 
@@ -539,6 +607,8 @@ FocusScope {
                 }
 
                 Keys.onPressed: (event) => {
+                    if (root.handleTab(event))
+                        return
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
                         || event.key === Qt.Key_Space) {
                         editor.choose(choice.modelData)
@@ -591,6 +661,8 @@ FocusScope {
         }
 
         Keys.onPressed: (event) => {
+            if (root.handleTab(event))
+                return
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
                 || event.key === Qt.Key_Space) {
                 if (button.enabled)

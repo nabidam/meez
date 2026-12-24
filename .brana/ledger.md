@@ -16,3 +16,4 @@ subject carries `[002-m4/Ux]`. Branch: `002-m4`. Units with no row have not star
 | F3 | done | 2026-12-24 | Doctor fixtures re-derived from scrubbed live hyprctl captures (U4) |
 | U5 | done | 2026-12-24 | Calendar on-demand expansion with cache and invalidation |
 | U6 | done | 2026-12-24 | Complete install set, CPack TGZ, AUR template, embedded Vazirmatn, fonts check |
+| U7 | done | 2026-12-24 | Accessibility: named controls, roving day grid, settings focus trap, accessible-tree test |

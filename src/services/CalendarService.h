@@ -59,6 +59,11 @@ public:
     Q_INVOKABLE QVariantMap monthView(const QString &anchorIso, const QString &system,
                                       int weekStart, const QString &todayIso) const;
 
+    // Calendar arithmetic for the day grid's roving focus: the ISO date `days`
+    // after `isoDate` (negative goes back). QML never constructs a date, and an
+    // invalid input returns an empty string rather than a guessed day (R11).
+    Q_INVOKABLE QString dateStep(const QString &isoDate, int days) const;
+
     // Re-reads every configured path. Broken files are isolated: their error is
     // reported and the good files still load.
     Q_INVOKABLE void refresh();

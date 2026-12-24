@@ -16,6 +16,8 @@
 #include "widgets/WidgetCatalog.h"
 
 #include <QCryptographicHash>
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -89,6 +91,9 @@ private slots:
     void commandCardShowsARefusal();
     void weatherCardShowsAnHonestStaleReading();
     void weatherCardCacheSurvivesTheLocaleSwitch();
+    void accessibleTreeNamesCardsAndControls();
+    void calendarGridIsOneTabStopAndRovesWithArrows();
+    void settingsFormTrapsTab();
     void cleanup();
 
 private:
@@ -570,6 +575,39 @@ void dragPointer(QQuickWindow *window, const QPointF &from, const QPointF &to)
     for (int step = 1; step <= 4; ++step)
         QTest::mouseMove(window, (from + (to - from) * (step / 4.0)).toPoint());
     QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to.toPoint());
+}
+
+// R11: the name QAccessible reads for one QML object, exactly as a screen reader
+// gets it. Empty when the object carries no interface or no name.
+QString accessibleNameOf(QObject *object)
+{
+    if (!object)
+        return {};
+    QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(object);
+    return iface ? iface->text(QAccessible::Name) : QString();
+}
+
+// Every name in the accessible tree that starts at `iface`. QQuickWindow exposes
+// its visible item tree this way; the walk is the same one an assistive client
+// performs.
+void collectAccessibleNames(QAccessibleInterface *iface, QStringList *names, int depth = 0)
+{
+    if (!iface || depth > 12)
+        return;
+    const QString name = iface->text(QAccessible::Name);
+    if (!name.isEmpty())
+        names->append(name);
+    for (int index = 0; index < iface->childCount(); ++index)
+        collectAccessibleNames(iface->child(index), names, depth + 1);
+}
+
+bool isInside(QQuickItem *item, const QQuickItem *ancestor)
+{
+    for (QQuickItem *current = item; current != nullptr; current = current->parentItem()) {
+        if (current == ancestor)
+            return true;
+    }
+    return false;
 }
 
 } // namespace
@@ -2455,6 +2493,302 @@ void TestKernel::weatherCardCacheSurvivesTheLocaleSwitch()
     }
 
     QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::accessibleTreeNamesCardsAndControls()
+{
+    // R11/KJ7: the real offscreen board, walked through QAccessible exactly as an
+    // assistive client sees it. tst_a11y owns the source check; this is the tree.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50); // let the Loader delete the previous cards
+
+    QVERIFY(en.board->addWidget(QStringLiteral("clock")) >= 0);
+    QVERIFY(en.board->addWidget(QStringLiteral("todo")) >= 0);
+    en.todo->add(QStringLiteral("read the board"));
+    const int notesIndex = en.board->addWidget(QStringLiteral("notes"));
+    QVERIFY(notesIndex >= 0);
+    const QString notesId =
+        en.board->widgetAt(notesIndex).value(QStringLiteral("id")).toString();
+    QTRY_VERIFY(QFileInfo::exists(en.notes->pathFor(notesId)));
+
+    QVERIFY(en.child("clockCard") != nullptr);
+    QVERIFY(en.child("todoCard") != nullptr);
+    QVERIFY(en.child("notesCard") != nullptr);
+    QVERIFY(en.child("notesEditButton") != nullptr);
+
+    // Every visible, enabled item that is a tab stop carries a name. An unnamed
+    // control is the one thing a screen reader cannot announce.
+    QStringList unnamed;
+    std::function<void(QQuickItem *)> walk = [&](QQuickItem *item) {
+        if (item->activeFocusOnTab() && item->isVisible() && item->isEnabled()) {
+            const QString name = accessibleNameOf(item);
+            if (name.isEmpty()) {
+                unnamed.append(QString::fromLatin1(item->metaObject()->className())
+                               + QLatin1Char('/') + item->objectName());
+            }
+        }
+        for (QQuickItem *kid : item->childItems())
+            walk(kid);
+    };
+    walk(en.window->contentItem());
+    QVERIFY2(unnamed.isEmpty(), qPrintable(unnamed.join(QLatin1Char('\n'))));
+
+    // The window's accessible tree names every card and the controls on them.
+    QAccessibleInterface *rootIface = QAccessible::queryAccessibleInterface(en.window);
+    QVERIFY(rootIface != nullptr);
+    QStringList names;
+    collectAccessibleNames(rootIface, &names);
+    for (const char *expected : {"Board", "Clock", "Todo", "Notes", "Edit note", "New task"}) {
+        QVERIFY2(names.contains(QString::fromLatin1(expected)),
+                 qPrintable(QStringLiteral("the accessible tree has no \"%1\": %2")
+                                .arg(QString::fromLatin1(expected), names.join(QLatin1String(", ")))));
+    }
+
+    // Edit mode exposes the board chrome by name too; both badges are real
+    // buttons in the tree, not unnamed hit areas.
+    QObject *board = en.child("board");
+    QVERIFY(board != nullptr);
+    board->setProperty("editing", true);
+    QTRY_VERIFY(board->property("editing").toBool());
+
+    QObject *removeBadge = nullptr;
+    QObject *settingsBadge = nullptr;
+    QTRY_VERIFY((removeBadge = en.child("removeBadge")) != nullptr);
+    QCOMPARE(accessibleNameOf(removeBadge), QStringLiteral("Remove widget"));
+    settingsBadge = findByObjectName(en.window->contentItem(), "settingsBadge");
+    QVERIFY(settingsBadge != nullptr);
+    QCOMPARE(accessibleNameOf(settingsBadge), QStringLiteral("Widget settings"));
+
+    board->setProperty("editing", false);
+    QTRY_VERIFY(!board->property("editing").toBool());
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::calendarGridIsOneTabStopAndRovesWithArrows()
+{
+    // R11/P.4 "Calendar roving focus": one tab stop on the selected day, arrows in
+    // the visual direction, PageUp/PageDown a month, Home today, Enter selects.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+    QVERIFY(en.board->addWidget(QStringLiteral("calendar")) >= 0);
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("calendarCard")) != nullptr);
+    QTRY_COMPARE(en.children("calendarDayCell").size(), 42);
+
+    const auto tabStops = [&]() {
+        QList<QObject *> stops;
+        for (QObject *cell : en.children("calendarDayCell")) {
+            if (cell->property("activeFocusOnTab").toBool())
+                stops.append(cell);
+        }
+        return stops;
+    };
+    const auto focusSelectedCell = [&]() -> QQuickItem * {
+        for (QObject *cell : en.children("calendarDayCell")) {
+            if (cell->property("isSelected").toBool())
+                return qobject_cast<QQuickItem *>(cell);
+        }
+        return nullptr;
+    };
+
+    // The 42-tab-stop deferral is closed: exactly one, and it is the selection.
+    QCOMPARE(tabStops().size(), 1);
+    QVERIFY(tabStops().first()->property("isSelected").toBool());
+
+    card->setProperty("anchorIso", QStringLiteral("2026-12-22"));
+    card->setProperty("selectedIso", QStringLiteral("2026-12-22"));
+    QObject *label = en.child("calendarMonthLabel");
+    QVERIFY(label != nullptr);
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("December 2026"));
+
+    QQuickItem *cellItem = focusSelectedCell();
+    QVERIFY(cellItem != nullptr);
+    cellItem->forceActiveFocus();
+    QTRY_VERIFY(cellItem->hasActiveFocus());
+
+    // One day: the arrow is a visual step converted by GridGeometry.
+    QTest::keyClick(en.window, Qt::Key_Right);
+    QTRY_COMPARE(card->property("selectedIso").toString(), QStringLiteral("2026-12-23"));
+    QCOMPARE(tabStops().size(), 1);
+    QTRY_VERIFY(en.window->activeFocusItem() != nullptr
+                && en.window->activeFocusItem()->property("isSelected").toBool());
+
+    // One week down, back up, one day back to where the slot started.
+    QTest::keyClick(en.window, Qt::Key_Down);
+    QTRY_COMPARE(card->property("selectedIso").toString(), QStringLiteral("2026-12-30"));
+    QTest::keyClick(en.window, Qt::Key_Up);
+    QTRY_COMPARE(card->property("selectedIso").toString(), QStringLiteral("2026-12-23"));
+    QTest::keyClick(en.window, Qt::Key_Left);
+    QTRY_COMPARE(card->property("selectedIso").toString(), QStringLiteral("2026-12-22"));
+
+    // PageDown/PageUp move a month and keep the day number; the footer follows the
+    // selection through the card's existing binding.
+    QTest::keyClick(en.window, Qt::Key_PageDown);
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("January 2027"));
+    QCOMPARE(card->property("selectedIso").toString(), QStringLiteral("2027-01-22"));
+    QTest::keyClick(en.window, Qt::Key_PageUp);
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("December 2026"));
+    QCOMPARE(card->property("selectedIso").toString(), QStringLiteral("2026-12-22"));
+
+    // Enter selects the focused day and keeps the one tab stop.
+    QTest::keyClick(en.window, Qt::Key_Return);
+    QCOMPARE(tabStops().size(), 1);
+    QCOMPARE(card->property("selectedIso").toString(), QStringLiteral("2026-12-22"));
+
+    // Home is today, through Locale's one clock.
+    QTest::keyClick(en.window, Qt::Key_Home);
+    const QString todayIso = en.locale->todayIso();
+    QTRY_COMPARE(card->property("selectedIso").toString(), todayIso);
+    QTRY_COMPARE(card->property("anchorIso").toString(), todayIso);
+
+    // Stepping off the visible six weeks re-anchors the month, so the selection
+    // never becomes an invisible cell. December's grid ends on 2027-01-09.
+    qobject_cast<QQuickItem *>(card)->forceActiveFocus();
+    card->setProperty("anchorIso", QStringLiteral("2026-12-22"));
+    card->setProperty("selectedIso", QStringLiteral("2027-01-09"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("December 2026"));
+    cellItem = focusSelectedCell();
+    QVERIFY(cellItem != nullptr);
+    cellItem->forceActiveFocus();
+    QTest::keyClick(en.window, Qt::Key_Right);
+    QTRY_COMPARE(card->property("selectedIso").toString(), QStringLiteral("2027-01-10"));
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("January 2027"));
+
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+
+    // fa: the grid mirrors, so the right arrow steps to the earlier day. The
+    // conversion is GridGeometry::logicalStep(1), the same call the board uses.
+    QVERIFY(en.config->setLocale(QStringLiteral("fa")));
+    Harness fa(QStringLiteral("fa"));
+    QVERIFY(fa.load());
+    QCOMPARE(fa.grid->logicalStep(1), -1);
+
+    while (fa.board->rowCount() > 0)
+        QVERIFY(fa.board->removeWidget(0));
+    QTest::qWait(50);
+    QVERIFY(fa.board->addWidget(QStringLiteral("calendar")) >= 0);
+    QObject *faCard = nullptr;
+    QTRY_VERIFY((faCard = fa.child("calendarCard")) != nullptr);
+    QTRY_COMPARE(fa.children("calendarDayCell").size(), 42);
+    faCard->setProperty("anchorIso", QStringLiteral("2026-12-22"));
+    faCard->setProperty("selectedIso", QStringLiteral("2026-12-22"));
+
+    QQuickItem *faCell = nullptr;
+    for (QObject *cell : fa.children("calendarDayCell")) {
+        if (cell->property("isSelected").toBool())
+            faCell = qobject_cast<QQuickItem *>(cell);
+    }
+    QVERIFY(faCell != nullptr);
+    faCell->forceActiveFocus();
+    QTRY_VERIFY(faCell->hasActiveFocus());
+
+    QTest::keyClick(fa.window, Qt::Key_Right);
+    QTRY_COMPARE(faCard->property("selectedIso").toString(), QStringLiteral("2026-12-21"));
+    QTest::keyClick(fa.window, Qt::Key_Left);
+    QTRY_COMPARE(faCard->property("selectedIso").toString(), QStringLiteral("2026-12-22"));
+    // Rows are not mirrored: Down is still the next week.
+    QTest::keyClick(fa.window, Qt::Key_Down);
+    QTRY_COMPARE(faCard->property("selectedIso").toString(), QStringLiteral("2026-12-29"));
+
+    QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::settingsFormTrapsTab()
+{
+    // R11/section 4 "Settings form focus trap": while open the form owns the
+    // keyboard — Tab/Shift+Tab wrap, Esc cancels, Enter submits, and no board
+    // control behind the dim is reachable or activatable.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+    const int index = en.board->addWidget(QStringLiteral("todo"));
+    QVERIFY(index >= 0);
+    QTRY_VERIFY(en.child("todoCard") != nullptr);
+
+    QObject *board = en.child("board");
+    QVERIFY(board != nullptr);
+    board->setProperty("editing", true);
+    QTRY_VERIFY(board->property("editing").toBool());
+    QVERIFY(QMetaObject::invokeMethod(board, "openSettings", Q_ARG(QVariant, index)));
+
+    QObject *panel = nullptr;
+    QTRY_VERIFY((panel = en.child("settingsPanel")) != nullptr);
+    QQuickItem *panelItem = qobject_cast<QQuickItem *>(panel);
+    QVERIFY(panelItem != nullptr);
+
+    const auto focusInside = [&]() {
+        QQuickItem *item = en.window->activeFocusItem();
+        return item != nullptr && isInside(item, panelItem);
+    };
+    QTRY_VERIFY(focusInside());
+
+    // Ten tabs and five backtabs never leave the form: the M3 "Tab reaches behind
+    // the dim" deferral is closed.
+    for (int step = 0; step < 10; ++step) {
+        QTest::keyClick(en.window, Qt::Key_Tab);
+        QQuickItem *item = en.window->activeFocusItem();
+        QVERIFY2(focusInside(),
+                 qPrintable(item ? item->objectName() : QStringLiteral("<null focus>")));
+    }
+    for (int step = 0; step < 5; ++step) {
+        QTest::keyClick(en.window, Qt::Key_Backtab);
+        QVERIFY2(focusInside(), "Shift+Tab left the settings form");
+    }
+    QTest::keyClick(en.window, Qt::Key_Tab, Qt::ShiftModifier);
+    QVERIFY(focusInside());
+
+    // The global F2 shortcut is off while the form is open: the form cannot be
+    // closed out from under the keyboard (R11).
+    QTest::keyClick(en.window, Qt::Key_F2);
+    QTest::qWait(50);
+    QVERIFY(en.child("settingsPanel") != nullptr);
+    QVERIFY(board->property("editing").toBool());
+
+    // The board is still in edit mode with the form open: nothing behind it was
+    // activated by the tab walk.
+    QCOMPARE(board->property("settingsIndex").toInt(), index);
+    QVERIFY(board->property("editing").toBool());
+    QCOMPARE(en.board->rowCount(), 1);
+
+    // Enter submits, from a field that has the keyboard.
+    QObject *field = nullptr;
+    QTRY_VERIFY((field = en.child("settingsField")) != nullptr);
+    QQuickItem *fieldItem = qobject_cast<QQuickItem *>(field);
+    QVERIFY(fieldItem != nullptr);
+    fieldItem->forceActiveFocus();
+    QTRY_VERIFY(fieldItem->hasActiveFocus());
+    field->setProperty("text", QStringLiteral("Screen reader"));
+    QTest::keyClick(en.window, Qt::Key_Return);
+    QTRY_VERIFY(en.child("settingsPanel") == nullptr);
+    QCOMPARE(en.board->settingsValues(index).value(QStringLiteral("title")).toString(),
+             QStringLiteral("Screen reader"));
+
+    // Esc cancels: a reopened form throws its edits away.
+    QVERIFY(QMetaObject::invokeMethod(board, "openSettings", Q_ARG(QVariant, index)));
+    QTRY_VERIFY((panel = en.child("settingsPanel")) != nullptr);
+    QTRY_VERIFY((field = en.child("settingsField")) != nullptr);
+    field->setProperty("text", QStringLiteral("Discarded"));
+    QTRY_COMPARE(field->property("text").toString(), QStringLiteral("Discarded"));
+    QTest::keyClick(en.window, Qt::Key_Escape);
+    QTRY_VERIFY(en.child("settingsPanel") == nullptr);
+    QCOMPARE(en.board->settingsValues(index).value(QStringLiteral("title")).toString(),
+             QStringLiteral("Screen reader"));
+
+    board->setProperty("editing", false);
+    QTRY_VERIFY(!board->property("editing").toBool());
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
 }
 
 void TestKernel::cleanup()

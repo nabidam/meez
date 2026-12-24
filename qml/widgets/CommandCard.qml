@@ -170,6 +170,9 @@ Item {
                 // agenda list).
                 activeFocusOnTab: false
 
+                Accessible.role: Accessible.Pane
+                Accessible.name: qsTr("Command output")
+
                 Keys.onUpPressed: (event) => {
                     outputArea.contentY = Math.max(0, outputArea.contentY - outputArea.height * 0.25)
                     event.accepted = true

@@ -15,6 +15,7 @@ private slots:
     void newControlsDeclareRoleAndName();
     void notesCardHasNoUnnamedFocusableItem();
     void noteEditorHasNoUnnamedFocusableItem();
+    void everySurfaceHasNoUnnamedFocusableItem();
 
 private:
     struct Expectation
@@ -117,8 +118,13 @@ QStringList directProperties(const QStringList &lines, int start, int end, int o
 {
     QStringList properties;
     for (int i = start + 1; i < end; ++i) {
-        if (indentOf(lines.at(i)) == objectIndent + 4)
+        // A nested object at the property indent is a child, not a property of
+        // this block; it is checked by its own iteration. Counting it here made
+        // a plain chrome Item look like it owned the TapHandler inside it.
+        if (indentOf(lines.at(i)) == objectIndent + 4
+            && !lines.at(i).trimmed().endsWith(QLatin1Char('{'))) {
             properties.append(lines.at(i).trimmed());
+        }
     }
     return properties;
 }
@@ -253,6 +259,17 @@ void TestA11y::newControlsDeclareRoleAndName()
         {QStringLiteral("qml/widgets/CalendarCard.qml"), QStringLiteral("calendarTodayButton")},
         {QStringLiteral("qml/widgets/CalendarCard.qml"), QStringLiteral("calendarNextButton")},
         {QStringLiteral("qml/widgets/CalendarCard.qml"), QStringLiteral("calendarDayCell")},
+        // U7: the board chrome, the picker rows, the form's generated editors and
+        // the read-only surfaces that still take key input are named too.
+        {QStringLiteral("qml/Board.qml"), QStringLiteral("removeBadge")},
+        {QStringLiteral("qml/Board.qml"), QStringLiteral("pickerRow")},
+        {QStringLiteral("qml/SettingsPanel.qml"), QStringLiteral("settingsField")},
+        {QStringLiteral("qml/SettingsPanel.qml"), QStringLiteral("settingsColorField")},
+        {QStringLiteral("qml/SettingsPanel.qml"), QStringLiteral("settingsBoolean")},
+        {QStringLiteral("qml/SettingsPanel.qml"), QStringLiteral("settingsChoice")},
+        {QStringLiteral("qml/widgets/TodoCard.qml"), QStringLiteral("todoInput")},
+        {QStringLiteral("qml/widgets/CommandCard.qml"), QStringLiteral("commandOutputArea")},
+        {QStringLiteral("qml/widgets/AgendaCard.qml"), QStringLiteral("agendaList")},
     };
 
     QStringList lines;
@@ -360,6 +377,71 @@ void TestA11y::noteEditorHasNoUnnamedFocusableItem()
                  qPrintable(QStringLiteral("interactive block at line %1 has no "
                                            "Accessible.role/name")
                                 .arg(i + 1)));
+    }
+}
+
+void TestA11y::everySurfaceHasNoUnnamedFocusableItem()
+{
+    const QStringList files{
+        QStringLiteral("qml/Board.qml"),
+        QStringLiteral("qml/SettingsPanel.qml"),
+        QStringLiteral("qml/Main.qml"),
+        QStringLiteral("qml/widgets/AgendaCard.qml"),
+        QStringLiteral("qml/widgets/CalendarCard.qml"),
+        QStringLiteral("qml/widgets/ClockCard.qml"),
+        QStringLiteral("qml/widgets/CommandCard.qml"),
+        QStringLiteral("qml/widgets/NotesCard.qml"),
+        QStringLiteral("qml/widgets/ShortcutsCard.qml"),
+        QStringLiteral("qml/widgets/TodoCard.qml"),
+        QStringLiteral("qml/widgets/WeatherCard.qml"),
+    };
+
+    // R11: the pass is not a list of known controls. Every block in every shipped
+    // surface that takes focus, keys or a tap declares the role/name pair; a
+    // component that owns the declaration in its `component` block still passes
+    // through that block.
+    for (const QString &file : files) {
+        const QStringList lines = readLines(file);
+        QVERIFY2(!lines.isEmpty(), qPrintable(file));
+        for (int i = 0; i < lines.size(); ++i) {
+            if (!lines.at(i).trimmed().endsWith(QLatin1Char('{')))
+                continue;
+            int end = -1;
+            int depth = 0;
+            for (int j = i; j < lines.size(); ++j) {
+                depth += braceDelta(lines.at(j));
+                if (depth == 0) {
+                    end = j;
+                    break;
+                }
+            }
+            if (end < 0)
+                continue;
+            const int objectIndent = indentOf(lines.at(i));
+            if (!blockIsInteractive(lines, i, end, objectIndent))
+                continue;
+
+            const QStringList properties = directProperties(lines, i, end, objectIndent);
+            bool hasRole = false;
+            bool hasName = false;
+            for (const QString &property : properties) {
+                if (property.startsWith(QLatin1String("Accessible.role:")))
+                    hasRole = propertyIsNonEmpty(property);
+                if (property.startsWith(QLatin1String("Accessible.name:")))
+                    hasName = propertyIsNonEmpty(property);
+            }
+            const QString declaration = lines.at(i).trimmed();
+            const QString type = declaration.section(QLatin1Char('{'), 0, 0).trimmed();
+            const bool component = !type.isEmpty() && type.at(0).isUpper()
+                                   && componentDeclaresRoleAndName(lines, type);
+            if (component)
+                continue;
+
+            QVERIFY2(hasRole && hasName,
+                     qPrintable(file + QStringLiteral(": interactive block at line %1 has "
+                                                      "no Accessible.role/name")
+                                              .arg(i + 1)));
+        }
     }
 }
 

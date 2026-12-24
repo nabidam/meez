@@ -31,6 +31,9 @@ Item {
     LayoutMirroring.enabled: locale.rtl
     LayoutMirroring.childrenInherit: true
 
+    Accessible.role: Accessible.Grouping
+    Accessible.name: root.heading
+
     Column {
         anchors.fill: parent
         anchors.margins: root.pad
@@ -73,6 +76,10 @@ Item {
 
                 width: gridView.cellWidth
                 height: gridView.cellHeight
+
+                Accessible.role: Accessible.Button
+                Accessible.name: tile.name
+                Accessible.onPressAction: platform.openApp(tile.shortcutId)
 
                 Rectangle {
                     id: surface

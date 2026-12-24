@@ -26,6 +26,11 @@ Item {
     focus: editing
     Keys.onPressed: (event) => handleKey(event)
 
+    // The board is one named group in the accessible tree; its cards and their
+    // controls carry their own names (R11).
+    Accessible.role: Accessible.Pane
+    Accessible.name: qsTr("Board")
+
     onEditingChanged: {
         pickerOpen = false
         settingsIndex = -1
@@ -77,6 +82,18 @@ Item {
         forceActiveFocus()
     }
 
+    // The picker's one add path, shared by the pointer and the screen reader.
+    function addWidget(type) {
+        const added = boardModel.addWidget(type)
+        if (added >= 0) {
+            pickerOpen = false
+            selectedIndex = added
+            forceActiveFocus()
+        } else {
+            root.notice(qsTr("No free space for this widget."))
+        }
+    }
+
     function cellWidth() {
         return (grid.width - 2 * grid.margin - (grid.columns - 1) * grid.gap) / grid.columns
     }
@@ -105,6 +122,15 @@ Item {
     function selectCard(index) {
         selectedIndex = index
         forceActiveFocus()
+    }
+
+    // One removal path for the pointer and the screen reader: both must leave the
+    // selection on a real card and the board holding the keyboard (R11).
+    function removeCard(index) {
+        if (boardModel.removeWidget(index)) {
+            selectedIndex = Math.min(selectedIndex, boardModel.count - 1)
+            forceActiveFocus()
+        }
     }
 
     function handleKey(event) {
@@ -205,7 +231,9 @@ Item {
     // Disabled while the note editor is open, so the modal really is modal.
     Shortcut {
         sequence: "F2"
-        enabled: !root.noteEditorOpen
+        // The settings form owns the keyboard while it is open: F2 must not drop
+        // out of edit mode (and close the form) underneath it (R11).
+        enabled: !root.noteEditorOpen && root.settingsIndex < 0
         onActivated: root.editing = !root.editing
     }
 
@@ -368,6 +396,10 @@ Item {
                 visible: root.editing && !root.noteEditorOpen
                 z: 10
 
+                // Board chrome around the card; the badges inside carry their own
+                // names, so a screen reader reaches remove and settings in edit
+                // mode as well as through the board's own keys (R11).
+
                 Rectangle {
                     anchors.fill: parent
                     radius: card.radius
@@ -500,6 +532,7 @@ Item {
                 Rectangle {
                     id: removeBadge
 
+                    objectName: "removeBadge"
                     width: 26
                     height: 26
                     radius: 13
@@ -518,14 +551,12 @@ Item {
                         font.pixelSize: 16
                     }
 
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Remove widget")
+                    Accessible.onPressAction: root.removeCard(card.index)
+
                     TapHandler {
-                        onTapped: {
-                            if (boardModel.removeWidget(card.index)) {
-                                root.selectedIndex = Math.min(root.selectedIndex,
-                                                              boardModel.count - 1)
-                                root.forceActiveFocus()
-                            }
-                        }
+                        onTapped: root.removeCard(card.index)
                     }
                 }
 
@@ -536,6 +567,7 @@ Item {
                 Rectangle {
                     id: settingsBadge
 
+                    objectName: "settingsBadge"
                     width: 26
                     height: 26
                     radius: 13
@@ -771,6 +803,8 @@ Item {
                 model: boardModel.catalog()
 
                 delegate: Rectangle {
+                    objectName: "pickerRow"
+
                     required property var modelData
 
                     width: pickerColumn.width
@@ -789,17 +823,12 @@ Item {
                         font.pixelSize: 15
                     }
 
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.name
+                    Accessible.onPressAction: root.addWidget(modelData.type)
+
                     TapHandler {
-                        onTapped: {
-                            const added = boardModel.addWidget(modelData.type)
-                            if (added >= 0) {
-                                root.pickerOpen = false
-                                root.selectedIndex = added
-                                root.forceActiveFocus()
-                            } else {
-                                root.notice(qsTr("No free space for this widget."))
-                            }
-                        }
+                        onTapped: root.addWidget(modelData.type)
                     }
                 }
             }

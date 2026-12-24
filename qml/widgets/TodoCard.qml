@@ -28,6 +28,9 @@ Item {
     LayoutMirroring.enabled: locale.rtl
     LayoutMirroring.childrenInherit: true
 
+    Accessible.role: Accessible.Grouping
+    Accessible.name: root.heading
+
     TodoFilterModel {
         id: visibleTodos
         sourceModel: todoModel
@@ -92,6 +95,12 @@ Item {
                 width: list.width
                 height: 34
 
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: rowItem.text
+                Accessible.checkable: true
+                Accessible.checked: rowItem.done
+                Accessible.onPressAction: visibleTodos.toggle(rowItem.index)
+
                 Rectangle {
                     id: hover
                     anchors.fill: parent
@@ -148,6 +157,8 @@ Item {
 
         TextField {
             id: input
+
+            objectName: "todoInput"
             width: parent.width
             placeholderText: qsTr("Add a task and press Enter")
             placeholderTextColor: theme.muted
@@ -155,6 +166,9 @@ Item {
             font.pixelSize: 14
             leftPadding: 12
             rightPadding: 12
+
+            Accessible.role: Accessible.EditableText
+            Accessible.name: qsTr("New task")
             background: Rectangle {
                 radius: 10
                 color: theme.cardAlt
