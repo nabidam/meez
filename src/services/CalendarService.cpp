@@ -417,36 +417,75 @@ QVariantMap CalendarService::monthView(const QString &anchorIso, const QString &
     const QDate next = monthLength > 0 ? first.addDays(monthLength) : first.addMonths(1);
     const QDate lastInMonth = next.addDays(-1);
 
-    // Padding covers the six leading/trailing out-of-month cells for any week
-    // start, so the cached month does not depend on the week-start argument.
-    const QDate expansionFrom = first.addDays(-7);
-    const QDate expansionTo = lastInMonth.addDays(7);
-
-    // R9: a month beyond the materialized window is read from the same files once,
-    // cached by system/year/month, and answered with real cells. A month inside
-    // the window never re-reads anything. outsideRange is reserved for a month
-    // whose files could not be read at all; an expanded empty month is empty.
-    const bool outsideWindow = !m_windowFrom.isValid() || !m_windowTo.isValid()
-                               || lastInMonth < m_windowFrom || first > m_windowTo;
-    bool outsideRange = false;
-    if (outsideWindow) {
-        const QString key = resolvedSystem + QLatin1Char(':') + QString::number(year)
-                            + QLatin1Char(':') + QString::number(month);
-        if (!m_expandedMonths.contains(key)) {
-            QVector<Occurrence> materialized;
-            QStringList ignoredErrors; // load() already owns the reported error state
-            const bool readable = readRange(expansionFrom, expansionTo, materialized,
-                                            &ignoredErrors);
-            for (const Occurrence &occurrence : materialized) {
-                const QString identity = occurrenceKey(occurrence);
-                if (m_identities.contains(identity))
-                    continue;
-                m_identities.insert(identity);
-                m_expandedEvents.append(occurrence);
-            }
-            m_expandedMonths.insert(key, !readable);
+    // R9: expansion follows the 42-cell grid, not the requested month alone. A
+    // grid that straddles the window edge renders out-of-window cells, so every
+    // month the grid covers is checked: one wholly inside the materialized window
+    // is already answered by m_events, and one that is not is read from the same
+    // files, cached by system/year/month, and answered with real cells. A single
+    // union read serves every month this grid still needs, so a view costs at most
+    // one parse and a cached month never re-reads. outsideRange is reserved for the
+    // months whose files could not be read; an expanded empty month is empty.
+    QVector<QCalendar::YearMonthDay> gridMonths;
+    gridMonths.reserve(3);
+    for (int index = 0; index < 42; ++index) {
+        const QCalendar::YearMonthDay covered =
+            calendar.partsFromDate(gridStart.addDays(index));
+        if (gridMonths.isEmpty() || gridMonths.last().year != covered.year
+            || gridMonths.last().month != covered.month) {
+            gridMonths.append(covered);
         }
-        outsideRange = m_expandedMonths.value(key);
+    }
+
+    bool outsideRange = false;
+    QStringList pendingKeys;
+    QDate expansionFrom;
+    QDate expansionTo;
+    for (const QCalendar::YearMonthDay &covered : gridMonths) {
+        QDate monthFirst = calendar.dateFromParts(covered.year, covered.month, 1);
+        if (!monthFirst.isValid())
+            monthFirst = gridStart;
+        const int length = calendar.daysInMonth(covered.month, covered.year);
+        const QDate monthLast = length > 0 ? monthFirst.addDays(length - 1)
+                                           : monthFirst.addMonths(1).addDays(-1);
+
+        if (m_windowFrom.isValid() && m_windowTo.isValid()
+            && monthFirst >= m_windowFrom && monthLast <= m_windowTo) {
+            continue; // wholly inside the window: m_events already covers it
+        }
+
+        const QString key = resolvedSystem + QLatin1Char(':')
+                            + QString::number(covered.year) + QLatin1Char(':')
+                            + QString::number(covered.month);
+        const auto expanded = m_expandedMonths.constFind(key);
+        if (expanded != m_expandedMonths.constEnd()) {
+            outsideRange = outsideRange || expanded.value();
+            continue;
+        }
+
+        pendingKeys.append(key);
+        // Padding covers the six leading/trailing out-of-month cells for any week
+        // start, so the cached month does not depend on the week-start argument.
+        const QDate from = monthFirst.addDays(-7);
+        const QDate to = monthLast.addDays(7);
+        expansionFrom = expansionFrom.isValid() && expansionFrom < from ? expansionFrom : from;
+        expansionTo = expansionTo.isValid() && expansionTo > to ? expansionTo : to;
+    }
+
+    if (!pendingKeys.isEmpty()) {
+        QVector<Occurrence> materialized;
+        QStringList ignoredErrors; // load() already owns the reported error state
+        const bool readable = readRange(expansionFrom, expansionTo, materialized,
+                                        &ignoredErrors);
+        for (const Occurrence &occurrence : materialized) {
+            const QString identity = occurrenceKey(occurrence);
+            if (m_identities.contains(identity))
+                continue;
+            m_identities.insert(identity);
+            m_expandedEvents.append(occurrence);
+        }
+        for (const QString &key : pendingKeys)
+            m_expandedMonths.insert(key, !readable);
+        outsideRange = outsideRange || !readable;
     }
 
     QVariantList cells;

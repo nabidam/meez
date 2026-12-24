@@ -90,10 +90,12 @@ cmake --build build --target package   # build/meez-0.1.0.tar.gz
 ```
 
 Both produce the same `bin/meez` and `share/` set: the desktop entry, AppStream metainfo, hicolor
-icon, the MIT/Apache texts and the Vazirmatn OFL text. The tarball root is the install prefix, so
-extracting it into a clean directory gives `bin/meez` directly. The AUR release template lives in
-`packaging/aur/PKGBUILD`; it is a template, not a published package, and its source comment notes
-that the repository URL arrives when the project is public. No Flatpak or Nix channel is built.
+icon, the MIT/Apache texts and the Vazirmatn OFL text. The tarball keeps CPack's toplevel directory,
+so it extracts to `meez-0.1.0/` and the binary is `meez-0.1.0/bin/meez`, not `bin/meez` at the
+archive root; check the listing with `tar -tzf build/meez-0.1.0.tar.gz`. The AUR release template in
+`packaging/aur/PKGBUILD` copies from `"$srcdir/$pkgname-$pkgver/bin"` and `share` for the same
+reason; it is a template, not a published package, and its source comment notes that the repository
+URL arrives when the project is public. No Flatpak or Nix channel is built.
 
 The printed rule follows `~/.config/meez/config.json` (`window.mode`). Change the mode, then re-print
 and re-paste: the rule and the app have to agree.

@@ -45,6 +45,7 @@ private slots:
     void monthNavigationChainsAcrossYearBoundaries();
     void monthViewCountsEventsPerLocalDay();
     void monthViewExpandsFarMonthOnDemand();
+    void monthViewExpandsBoundaryGridMonth();
     void monthViewExpansionCachesUntilReload();
     void monthViewOutsideRangeOnlyWhenUnreadable();
     void exdateIsExcluded();
@@ -68,7 +69,7 @@ private slots:
     void activationStopsTimerAndCatchesUp();
     void restoringAConfiguredFilePathIsNoticed();
 
-    // R11: parse 2,000 events, build one month view and one 7-day agenda.
+    // R9: parse 2,000 events, build one month view and one 7-day agenda.
     void perfBudget();
 };
 
@@ -167,7 +168,7 @@ bool corpusInsideWindow()
 }
 
 // 2,000 single timed events spread over the two months around today: the shape
-// R11 budgets for. The generated file is a scratch input, not a corpus fixture.
+// R9 budgets for. The generated file is a scratch input, not a corpus fixture.
 bool writeLargeCalendar(const QString &directory, int count)
 {
     QFile file(QDir(directory).filePath(QStringLiteral("large.ics")));
@@ -841,6 +842,88 @@ void TestCalendar::monthViewExpandsFarMonthOnDemand()
     QCOMPARE(countOn(back, far), -1);
 }
 
+void TestCalendar::monthViewExpandsBoundaryGridMonth()
+{
+    // R9: expansion is decided by the months the 42-cell grid covers, not by the
+    // requested month alone. The month holding the window's last day straddles the
+    // edge: its grid reaches past today+730, and those cells used to render 0
+    // events with outsideRange false. Both the month and the event are derived from
+    // today, so no committed fixture pins a date the moving window can outrun.
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    const QDate today = QDate::currentDate();
+    const QDate windowEnd = today.addDays(730);
+    const QDate boundaryAnchor(windowEnd.year(), windowEnd.month(), 1);
+
+    // Monday week start, the same grid the service builds: the first cell past the
+    // window edge is an out-of-window grid day of a month that is only partly
+    // inside the window.
+    const int offset = (boundaryAnchor.dayOfWeek() - 1 + 7) % 7;
+    const QDate gridStart = boundaryAnchor.addDays(-offset);
+    QDate boundaryDay;
+    for (int index = 0; index < 42; ++index) {
+        const QDate date = gridStart.addDays(index);
+        if (date > windowEnd) {
+            boundaryDay = date;
+            break;
+        }
+    }
+    QVERIFY(boundaryDay.isValid());
+    QVERIFY(boundaryDay <= gridStart.addDays(41));
+    QVERIFY(boundaryAnchor <= windowEnd); // the requested month is not wholly outside
+
+    const QString firstTitle = QStringLiteral("Boundary grid event");
+    const QString rewrittenTitle = QStringLiteral("Boundary grid rewritten");
+    const auto writeBoundary = [&temp, boundaryDay](const QString &title) {
+        return writeCalendar(
+            temp.path(), QStringLiteral("boundary.ics"),
+            eventBlock(QStringLiteral("boundary-uid"),
+                       QStringLiteral("DTSTART:%1\r\n").arg(stampUtc(boundaryDay, QTime(9, 0))),
+                       QStringLiteral("DTEND:%1\r\n").arg(stampUtc(boundaryDay, QTime(10, 0))),
+                       title));
+    };
+    QVERIFY(!writeBoundary(firstTitle).isEmpty());
+
+    CalendarService service({temp.path()});
+    QVERIFY(service.lastError().isEmpty());
+    QCOMPARE(service.eventCount(), 0); // the materialized window does not reach it
+
+    const QString todayIso = today.toString(Qt::ISODate);
+    const QString boundaryIso = boundaryAnchor.toString(Qt::ISODate);
+    const int baseRevision = service.revision();
+    const auto countOn = [](const QVariantMap &view, const QDate &date) {
+        for (const QVariant &value : cellsOf(view)) {
+            const QVariantMap cell = value.toMap();
+            if (cell.value(QStringLiteral("iso")).toString() == date.toString(Qt::ISODate))
+                return cell.value(QStringLiteral("eventCount")).toInt();
+        }
+        return -1;
+    };
+
+    // The first view of the boundary month already marks the edge day: waiting for
+    // the next month to expand would be the bug.
+    const QVariantMap firstView =
+        service.monthView(boundaryIso, QStringLiteral("gregorian"), 1, todayIso);
+    QCOMPARE(firstView.value(QStringLiteral("month")).toInt(), boundaryAnchor.month());
+    QCOMPARE(firstView.value(QStringLiteral("outsideRange")).toBool(), false);
+    QCOMPARE(cellsOf(firstView).size(), 42);
+    QCOMPARE(countOn(firstView, boundaryDay), 1);
+    QCOMPARE(titles(service.eventsForDay(boundaryDay.toString(Qt::ISODate))),
+             QStringList{firstTitle});
+    QCOMPARE(service.eventCount(), 1); // one occurrence, deduplicated across months
+
+    // A second identical view answers from the cached expansion: the rewrite with
+    // no event loop in between is invisible, so no parse ran for the second view.
+    QVERIFY(!writeBoundary(rewrittenTitle).isEmpty());
+    const QVariantMap secondView =
+        service.monthView(boundaryIso, QStringLiteral("gregorian"), 1, todayIso);
+    QCOMPARE(countOn(secondView, boundaryDay), 1);
+    QCOMPARE(titles(service.eventsForDay(boundaryDay.toString(Qt::ISODate))),
+             QStringList{firstTitle});
+    QCOMPARE(service.revision(), baseRevision); // asking for a month is not a reload
+}
+
 void TestCalendar::monthViewExpansionCachesUntilReload()
 {
     // R9: one bounded expansion per requested month, invalidated by the existing
@@ -1406,7 +1489,7 @@ void TestCalendar::restoringAConfiguredFilePathIsNoticed()
     QTRY_VERIFY_WITH_TIMEOUT(service.lastError().isEmpty(), 5000);
 }
 
-// ---- R11 ----------------------------------------------------------------
+// ---- R9 (perfBudget) ----------------------------------------------------
 
 void TestCalendar::perfBudget()
 {
@@ -1419,7 +1502,7 @@ void TestCalendar::perfBudget()
     QList<qint64> samples;
     bool sane = true;
 
-    // R11/R9 measure the whole path: parse the 2,000 events, one month view, a
+    // R9 measures the whole path: parse the 2,000 events, one month view, a
     // far month that must be expanded on demand, and one 7-day agenda.
     auto measureOnce = [&]() -> qint64 {
         QElapsedTimer timer;
@@ -1463,7 +1546,7 @@ void TestCalendar::perfBudget()
     qInfo("perfBudget: median %lld ms over %d runs (parse + month views incl. expansion + agenda)",
           median, int(sorted.size()));
     QVERIFY2(median < 250,
-             qPrintable(QStringLiteral("median %1 ms exceeds R11's 250 ms budget").arg(median)));
+             qPrintable(QStringLiteral("median %1 ms exceeds R9's 250 ms budget").arg(median)));
 }
 
 int main(int argc, char *argv[])

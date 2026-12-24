@@ -20,12 +20,13 @@ class QTimer;
 //
 // There is no second clock in the queries: the caller supplies "today" to
 // monthView(), and the agenda starts from the date it is given. Recurrences are
-// materialized once, in load(), across today-365 … today+730. A month beyond that
-// window is expanded on demand from the same files, cached until the next reload,
-// and answered with real cells (R9). outsideRange is set only when those files
-// could not be read, so a month the service truly cannot see is never presented
-// as an empty one. The five-minute timer only reloads the files, and stops while
-// the window is inactive.
+// materialized once, in load(), across today-365 … today+730. Every month a 42-day
+// grid covers that the window does not is expanded on demand from the same files,
+// cached until the next reload, and answered with real cells (R9), so a grid that
+// straddles the window edge still shows its out-of-window days. outsideRange is set
+// only when those files could not be read, so a month the service truly cannot see
+// is never presented as an empty one. The five-minute timer only reloads the files,
+// and stops while the window is inactive.
 class CalendarService : public QObject
 {
     Q_OBJECT
@@ -101,7 +102,8 @@ private:
     // Months expanded on demand (R9), keyed by resolved system/year/month. The
     // value is true when the sources for that month could not be read. Both are
     // cleared on every load(), so the existing revision/watcher path invalidates
-    // them with the window.
+    // them with the window. monthView() fills these for every month its 42-cell
+    // grid covers beyond the window, not only the requested one.
     mutable QHash<QString, bool> m_expandedMonths;
     mutable QVector<Occurrence> m_expandedEvents;
     // uid + start identity across the window and every expanded month, so an
