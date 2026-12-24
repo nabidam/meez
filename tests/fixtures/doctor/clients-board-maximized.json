@@ -3,11 +3,17 @@
     "address": "0x0000000000000001",
     "mapped": true,
     "hidden": false,
-    "at": [0, 34],
-    "size": [2560, 1406],
-    "workspace": { "id": 1, "name": "home" },
+    "visible": true,
+    "acceptsInput": true,
+    "at": [6, 48],
+    "size": [2548, 1386],
+    "workspace": {
+      "address": "6",
+      "id": 6,
+      "type": "normal",
+      "name": "home"
+    },
     "floating": false,
-    "pseudo": false,
     "monitor": 0,
     "class": "meez",
     "title": "Meez",
@@ -16,12 +22,20 @@
     "pid": 4242,
     "xwayland": false,
     "pinned": false,
+    "pinFullscreened": false,
     "fullscreen": 1,
     "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
     "grouped": [],
     "tags": [],
     "swallowing": "0x0",
     "focusHistoryID": 0,
-    "inhibitingIdle": false
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000001"
   }
 ]

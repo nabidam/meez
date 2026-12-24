@@ -388,9 +388,9 @@ void TestDoctor::twoMonitorsWarnButDoNotFail()
     QCOMPARE(results.at(1).status, Status::Warn);
     QVERIFY2(results.at(1).message.contains(QStringLiteral("v1")),
              qPrintable(results.at(1).message));
-    // Placement still names the board's real monitor.
+    // Placement still names the board's monitor as the compositor reports it.
     QCOMPARE(results.at(2).status, Status::Ok);
-    QVERIFY2(results.at(2).message.contains(QStringLiteral("HDMI-A-1")),
+    QVERIFY2(results.at(2).message.contains(QStringLiteral("MONITOR-2")),
              qPrintable(results.at(2).message));
     QCOMPARE(exitCode(results), 0);
 }
@@ -488,7 +488,7 @@ void TestDoctor::zeroReservedAreaWarns()
         const QVector<DoctorResult> results =
             healthyRun(probe, config, paths, QStringLiteral("monitors-one.json"));
         QCOMPARE(results.at(7).status, Status::Ok);
-        QVERIFY2(results.at(7).message.contains(QStringLiteral("34")),
+        QVERIFY2(results.at(7).message.contains(QStringLiteral("42")),
                  qPrintable(results.at(7).message));
     }
 

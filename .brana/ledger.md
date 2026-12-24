@@ -13,3 +13,4 @@ subject carries `[002-m4/Ux]`. Branch: `002-m4`. Units with no row have not star
 | F2 | done | 2026-12-24 | Command: hidden board kills the running group; byte-capped validation is visible (U2 review) |
 | U3 | done | 2026-12-24 | Weather hardening, aging, honest states, per-card cache ownership |
 | U4 | done | 2026-12-24 | Doctor complete: live checks, probe deadline, read-only config |
+| F3 | done | 2026-12-24 | Doctor fixtures re-derived from scrubbed live hyprctl captures (U4) |
