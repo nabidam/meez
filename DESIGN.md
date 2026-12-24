@@ -59,6 +59,15 @@ out-of-month day uses `muted` at full strength and loses emphasis through weight
   picker mirror their row order.
 - English stays LTR even when the system language is Persian. The app's `locale` is the only switch.
 
+## Focus and access
+
+- The calendar day grid is one tab stop on the selected day. Arrows move one day or one week in the
+  visual direction, `PageUp`/`PageDown` change month, `Home` returns to today, `Enter` selects.
+- The settings form and the note editor trap `Tab` while open; no card behind them is reachable.
+- Every interactive item has an `Accessible.role` and a non-empty `Accessible.name`; names are
+  translated, never built by concatenating a value and a label.
+- Decorative text (temperature, condition, output) is readable but not focusable.
+
 ## Components and states
 
 **Notes card.** Header with title and an **Edit** button; scrollable Markdown preview. Empty: one
@@ -80,10 +89,25 @@ three titles for the selected day, then a
 timed rows. Timed rows show a 24-hour time and title; all-day rows show only the title. No event
 location, attendees or editing.
 
+**Weather.** Header: title and a refresh button. Body: the temperature at the card's largest type,
+the translated condition beneath it at body size, and the location label in `muted`. Footer: the
+fetch time and a one-line Open-Meteo attribution in `muted`. No icon, no forecast, no coloured sky.
+A missing location is one sentence pointing at settings. A stale reading stays at full strength with
+an `accent` offline line; an error is a `danger` message (the line, not the colour alone) and a
+**Retry** button. Temperature and time use `Locale` digits; the condition uses the active language.
+
+**Command.** Header: title and a refresh button. Body: a scrollable, left-aligned plain-text output
+area in the monospace face, wrapping, never rich text and never digit-converted. Footer: the last run
+time and the exit state in `muted`, or the exit code / timeout / truncation line in `danger`. An
+empty command is one sentence pointing at settings. The previous output stays visible while a new
+run is in flight; a running run is a footer line, not a spinner over the text.
+
 **Toolbar, picker and settings.** The existing glass-like toolbar gains a Language button. The picker
-lists Clock, task list, Shortcuts, Notes, Calendar, Agenda with the same rows and spacing as M2. Settings
-forms are generated; the only new shapes are an enum (calendar system) and an integer (agenda days).
-Focus rings are `accent`, 2 px, always visible when keyboard-focused.
+lists Clock, task list, Shortcuts, Notes, Calendar, Agenda, Weather and Command with the same rows and
+spacing as M2. Settings forms are generated; the shapes are the M2 string/boolean fields, an enum
+(calendar system), integers (agenda days, command interval) and two ranged numbers (weather latitude
+and longitude), plus the command string and its output-format choice. Focus rings are `accent`, 2 px,
+always visible when keyboard-focused.
 
 **Motion.** Geometry changes use 180 ms `OutCubic`; selection and hover use 120 ms. No looping
 animation. Respect reduced motion by keeping the final state and shortening transitions to 0 ms when

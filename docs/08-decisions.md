@@ -420,6 +420,14 @@ The gate remains **soft**: its verdict is still due on 2027-01-05, M3 is not blo
 failed gate pauses M4 and any further new milestone scope. This is the same trade as the M2
 amendment, extended one milestone; the log is not replaced by M3's walkthrough.
 
+**Amendment, 2026-12-24.** M4 is planned and built before the verdict, at the owner's direction. The
+gate stays **soft** and the verdict date stays 2027-01-05. What changes is the consequence: a failed
+verdict pauses new milestone scope **after** M4 and does not revert M4, which is judged with the
+evidence like M2 and M3. M4's plan carries the verdict as its own final unit (`002-m4/U9`), which may
+not run before 2027-01-05 and is a hard stop when the gate fails. The log is not replaced by M4's
+walkthrough. This is the third and last extension of the same trade: v0.1 scope is completed first,
+then the gate decides whether the project adds features.
+
 ---
 
 ## ADR-012: Bar-visible maximize is the default window mode

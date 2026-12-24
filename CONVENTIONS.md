@@ -37,6 +37,35 @@ mirror their own contents with `LayoutMirroring`, and the application layout dir
 nothing is flipped twice. Drag, resize and arrow keys convert visual to logical through
 `GridGeometry::logicalColumn()`/`logicalStep()`.
 
+**Network.** A runtime third-party boundary goes behind one service with an injectable base URL and a
+committed fixture for the same parser; `ctest` never calls the live host, and live calls exist only
+as an opt-in `canary` argument. Requests carry an identifying `meez/<version>` User-Agent and no more
+data than the feature needs. Every response is cached last-good and a failed refresh shows the cached
+value with its age, never a blank surface. Timeouts are finite; no retry tighter than the refresh
+interval.
+
+**Processes.** The command card is the only user-authored execution path: no shell is added, one
+command string per card, newline and NUL refused, `QProcess` in its own process group with a 5 s
+timeout and a group kill, 64 KiB stdout cap, stderr captured and never rendered, 30 s interval floor,
+and nothing runs while the board is hidden. Output is plain text, never markup and never
+digit-converted.
+
+**CLI.** `meez doctor` prints one `<status> <id> <message>` line per check and a summary; status is
+`ok|warn|fail|skip`; exit 0 when no check fails, 1 when any does, 2 on a bad invocation. It is
+read-only, never parses compositor configuration, and runs without a display by skipping compositor
+checks.
+
+**Packaging.** An install ships the binary, desktop entry, AppStream metainfo, icon, the MIT/Apache
+texts and the bundled font's OFL text. The desktop file and window class stay `meez` because the
+shipped compositor rule matches them. Fonts load from `qrc:/fonts` before the QML engine starts. No
+channel is advertised that has not been built: AUR template and CPack tarball only; Flatpak and Nix
+stay deferred (ADR-006).
+
+**Accessibility.** Every interactive item declares `Accessible.role` and a non-empty translated
+`Accessible.name`. A composite widget is one tab stop with arrow-key roving focus that follows the
+visual direction; overlays trap `Tab`. `ctest -R a11y` is the source check, `tst_kernel` walks the
+in-process accessible tree, and the live Orca pass is walkthrough evidence.
+
 **Tests.** One binary per unit. Pure math and formatting are static functions so they can be pinned
 without a window. File services use temporary directories and QSignalSpy for watcher signals. The
 kernel e2e is `tst_kernel` and uses the real QML resources offscreen. The full accessibility pass is

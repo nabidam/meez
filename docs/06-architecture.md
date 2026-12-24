@@ -51,7 +51,7 @@ Two hard limits follow, and the architecture is built around them rather than pr
 | Services | KF6 optional: `KCoreAddons` (`KDBusService`), `KCalendarCore` | `KIdleTime` only if ambient is admitted post-v1 |
 | Persistence | JSON layout/settings; SQLite for notes, todo and event cache | Config hand-editable and diffable; user data queryable |
 | Calendar | `KCalendarCore` over local `.ics`; `vdirsyncer` for sync | No OAuth, no provider backends in v1 |
-| Weather | Open-Meteo + Nominatim geocoding | No key, cache last good response |
+| Weather | Open-Meteo, fixed per-card coordinates | No key; cached last good reading, no geocoding |
 | Build | CMake + `qt_add_qml_module` | Gives `qmllint`, `qmlcachegen`, standard 6.x tooling |
 | Packaging | AUR, tarball, Nix flake, Flatpak | See §13 |
 
@@ -555,7 +555,7 @@ v1.0 still ships built-ins only.
 | Widget | Source | Refresh | Notes |
 | --- | --- | --- | --- |
 | Clock | `QDateTime` | 1 s while visible | Digital/analog, Persian digits, Jalali + Gregorian |
-| Weather | Open-Meteo + Nominatim | 10 min; cache 60 min | No key; show "updated X min ago" |
+| Weather | Open-Meteo | 10 min while visible; cache last good | No key, no geocoding; show the fetch time |
 | Shortcuts | `.desktop` parsing | on directory change | `QFileSystemWatcher`; icon from theme |
 | Todo | JSON/Markdown, SQLite later | on write | `- [ ]` lines; no sync |
 | Notes | Markdown files | on write | Preview via Qt Markdown; no WYSIWYG |
