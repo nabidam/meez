@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.meez.Board</id>
+  <name>Meez</name>
+  <summary>A home board of widgets on a dedicated workspace</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <description>
+    <p>
+      Meez is a normal Wayland application that owns a workspace and holds a board of
+      user-placed widgets: clock, weather, calendar, agenda, todo, notes and application
+      shortcuts. Launch from it and the board stays put while the app opens elsewhere.
+    </p>
+    <p>
+      Persian is a first-class mode with RTL layout, Persian digits and the Jalali
+      calendar. The bundled Vazirmatn fonts make Persian render without a system font.
+    </p>
+    <p>
+      Weather data is provided by Open-Meteo (open-meteo.com) under the Creative
+      Commons Attribution 4.0 licence; the weather card names the source.
+    </p>
+  </description>
+  <launchable type="desktop-id">meez.desktop</launchable>
+  <url type="homepage">https://github.com/nabidam/meez</url>
+  <developer id="org.meez">
+    <name>Meez</name>
+  </developer>
+  <provides>
+    <binary>meez</binary>
+  </provides>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-24"/>
+  </releases>
+</component>

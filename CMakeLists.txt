@@ -16,6 +16,8 @@ qt_standard_project_setup()
 add_library(meez_core STATIC
     src/app/Doctor.cpp
     src/app/Doctor.h
+    src/app/Fonts.cpp
+    src/app/Fonts.h
     src/app/HyprlandSnippet.cpp
     src/app/HyprlandSnippet.h
     src/app/SingleInstance.cpp
@@ -99,6 +101,17 @@ qt_add_resources(meez_core "qml"
     FILES ${MEEZ_QML_SOURCES}
 )
 
+# Vazirmatn Regular and Bold ride inside the binary, so Persian renders without a
+# system font. The OFL text is installed beside the binary, not embedded; the
+# doctor fonts check proves both halves. The system font remains the fallback.
+qt_add_resources(meez_core "fonts"
+    PREFIX "/fonts"
+    BASE packaging/fonts
+    FILES
+        packaging/fonts/Vazirmatn-Regular.ttf
+        packaging/fonts/Vazirmatn-Bold.ttf
+)
+
 # The Persian catalogue is built, not shipped pre-compiled. lupdate extracts the
 # QML pages and the meez_core sources into translations/meez_fa.ts (a manual
 # target: a normal build never rewrites a reviewed file); lrelease builds
@@ -144,9 +157,30 @@ endforeach()
 string(REPLACE ";" "\n" _meez_lupdate_list "${_meez_lupdate_files}")
 file(WRITE "${CMAKE_BINARY_DIR}/lupdate-sources.txt" "${_meez_lupdate_list}\n")
 
+# The complete install set R10 names. The desktop file and window class stay
+# `meez` because the shipped Hyprland rule matches them; only the AppStream id is
+# org.meez.Board.
 install(TARGETS meez RUNTIME DESTINATION bin)
 install(FILES packaging/meez.desktop DESTINATION share/applications)
+install(FILES data/org.meez.Board.metainfo.xml DESTINATION share/metainfo)
 install(FILES packaging/meez.svg DESTINATION share/icons/hicolor/scalable/apps)
+install(FILES LICENSE-MIT DESTINATION share/licenses/meez RENAME MIT)
+install(FILES LICENSE-APACHE DESTINATION share/licenses/meez RENAME Apache-2.0)
+install(FILES packaging/fonts/Vazirmatn-OFL-1.1 DESTINATION share/licenses/meez)
+
+# Release tarball through CMake's own packaging entry point: `cpack` or the
+# `package` target. The archive root is the install prefix, so extracting it into
+# a clean directory gives bin/meez and share/ directly. Nix and Flatpak are not
+# built and are not advertised.
+set(CPACK_PACKAGE_NAME "meez")
+set(CPACK_PACKAGE_VENDOR "Meez")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A home board of widgets on a dedicated workspace")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_FILE_NAME "meez-${PROJECT_VERSION}")
+set(CPACK_GENERATOR "TGZ")
+set(CPACK_PACKAGING_INSTALL_PREFIX "/")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-MIT")
+include(CPack)
 
 include(CTest)
 if(BUILD_TESTING)

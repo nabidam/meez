@@ -273,7 +273,7 @@
 <context>
     <name>Doctor</name>
     <message>
-        <location filename="../src/app/Doctor.cpp" line="+100"/>
+        <location filename="../src/app/Doctor.cpp" line="+102"/>
         <source>No Hyprland answer; skipping the check.</source>
         <translation>پاسخ هایپرلند نیامد؛ بررسی رد می‌شود.</translation>
     </message>
@@ -434,7 +434,22 @@
         <translation>هیچ فضای کنارگذاشته‌ای برای نوار نیست؛ میز بزرگ‌شده تمام نمایشگر را پر می‌کند. در نوار فضا کنار بگذارید یا `window.mode` را تمام‌صفحه کنید.</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+17"/>
+        <source>Bundled Vazirmatn Regular/Bold is missing; reinstall meez.</source>
+        <translation>قلم وزیرمتن معمولی/ضخیم همراه برنامه نیست؛ میز را دوباره نصب کنید.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>The Vazirmatn OFL licence is missing from %1; reinstall meez.</source>
+        <translation>پروانهٔ OFL قلم وزیرمتن در %1 نیست؛ میز را دوباره نصب کنید.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Bundled Vazirmatn Regular/Bold and the OFL licence are installed.</source>
+        <translation>قلم وزیرمتن معمولی/ضخیم و پروانهٔ OFL نصب شده‌اند.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>No loaded config; the interface locale falls back to English.</source>
         <translation>تنظیمات بارگذاری‌شده نیست؛ زبان رابط به انگلیسی برمی‌گردد.</translation>
     </message>
@@ -454,12 +469,7 @@
         <translation>زبان رابط: fa (کاتالوگ فارسی موجود است).</translation>
     </message>
     <message>
-        <location line="+69"/>
-        <source>Font packaging is checked from the install tree in a later unit.</source>
-        <translation>بسته‌بندی قلم در واحد بعدی از درخت نصب بررسی می‌شود.</translation>
-    </message>
-    <message>
-        <location line="+19"/>
+        <location line="+83"/>
         <source>config: %1</source>
         <translation>تنظیمات: %1</translation>
     </message>

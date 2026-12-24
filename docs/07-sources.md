@@ -155,6 +155,25 @@ current guarantees.
 | khal | <https://khal.readthedocs.io/> | Installed on the target machine |
 | Material You / matugen | <https://github.com/InioX/matugen> | Palette generation |
 | Vazirmatn | <https://github.com/rastikerdar/vazirmatn> | OFL Persian UI font |
+| Vazirmatn latest release | <https://github.com/rastikerdar/vazirmatn/releases/latest> | v33.003; `vazirmatn-v33.003.zip` |
+
+### Bundled assets
+
+Meez embeds Vazirmatn Regular and Bold in the binary under `qrc:/fonts` and installs the licence as
+`share/licenses/meez/Vazirmatn-OFL-1.1`. The provenance is the official v33.003 release archive
+(downloaded 2026-12-24): `https://github.com/rastikerdar/vazirmatn/releases/download/v33.003/vazirmatn-v33.003.zip`,
+SHA256 `0a9afd41967e6f57096a56a181a23f81a2b999b62f1f2a4e4b26736580854fdb`.
+
+| File in `packaging/fonts/` | SHA256 | Licence |
+| --- | --- | --- |
+| `Vazirmatn-Regular.ttf` | `b69fd4c680b8f3f225feabcc655a2c585d97627b8f5f5c0f9985e894069f3a56` | SIL OFL 1.1 |
+| `Vazirmatn-Bold.ttf` | `f635fdbea28f265de395ba83b4b1570dcf2f58d13c65469e61903b1c2d2ae723` | SIL OFL 1.1 |
+| `Vazirmatn-OFL-1.1` | `17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31` | SIL OFL 1.1 |
+
+The extracted TTFs are byte-identical to the copies at
+`/usr/share/fonts/vazirmatn/Vazirmatn-{Regular,Bold}.ttf` on the reference machine, which is the
+independent check that the archive above is the genuine upstream build. The font files are
+unmodified; `packaging/fonts/Vazirmatn-OFL-1.1` is the release archive's `OFL.txt` verbatim.
 
 ## Research artifacts in this repository
 

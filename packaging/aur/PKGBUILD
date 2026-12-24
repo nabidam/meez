@@ -1,0 +1,21 @@
+# Maintainer: Meez contributors
+# AUR release template for the CPack tarball. The published repository URL arrives
+# when the project is public; until then build `meez-$pkgver.tar.gz` with
+# `cmake --build build --target package` and place it beside this PKGBUILD.
+pkgname=meez
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="A home board of widgets on a dedicated workspace"
+arch=('x86_64' 'aarch64')
+url="https://github.com/nabidam/meez"
+license=('MIT' 'Apache-2.0' 'OFL-1.1')
+depends=('qt6-base' 'qt6-declarative' 'kcalendarcore' 'hicolor-icon-theme')
+makedepends=('cmake' 'ninja' 'qt6-tools')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    # The tarball root is the install prefix: bin/ and share/ at the top.
+    install -d "$pkgdir/usr"
+    cp -a "$srcdir/$pkgname-$pkgver/bin" "$srcdir/$pkgname-$pkgver/share" "$pkgdir/usr/"
+}

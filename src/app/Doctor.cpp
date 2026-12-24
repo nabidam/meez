@@ -1,10 +1,12 @@
 #include "app/Doctor.h"
 
+#include "app/Fonts.h"
 #include "core/Config.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -392,6 +394,41 @@ DoctorResult barSpaceCheck(LiveState *live, const Config &config)
                           "space in the bar or use `window.mode` fullscreen.")};
 }
 
+DoctorResult fontsCheck(const DoctorPaths &paths)
+{
+    const QString id = QStringLiteral("fonts");
+
+    // Registering the qrc is not a GUI font database: the check only asks whether
+    // the two faces shipped inside the binary. That is the packaging truth R7
+    // names, and it works from `meez doctor` on a headless machine.
+    MeezFonts::ensureRegistered();
+    const bool regular = QFile::exists(QStringLiteral(":/fonts/Vazirmatn-Regular.ttf"));
+    const bool bold = QFile::exists(QStringLiteral(":/fonts/Vazirmatn-Bold.ttf"));
+    if (!regular || !bold) {
+        return {id, Status::Fail,
+                QCoreApplication::translate(
+                    "Doctor", "Bundled Vazirmatn Regular/Bold is missing; reinstall meez.")};
+    }
+
+    QString licence = paths.fontLicensePath;
+    if (licence.isEmpty()) {
+        const QString prefix = QDir(QCoreApplication::applicationDirPath())
+                                   .absoluteFilePath(QStringLiteral(".."));
+        licence = QDir::cleanPath(prefix
+                                  + QStringLiteral("/share/licenses/meez/Vazirmatn-OFL-1.1"));
+    }
+    if (!QFile::exists(licence)) {
+        return {id, Status::Fail,
+                QCoreApplication::translate(
+                    "Doctor", "The Vazirmatn OFL licence is missing from %1; reinstall meez.")
+                    .arg(licence)};
+    }
+
+    return {id, Status::Ok,
+            QCoreApplication::translate(
+                "Doctor", "Bundled Vazirmatn Regular/Bold and the OFL licence are installed.")};
+}
+
 DoctorResult localeCheck(const Config &config, const DoctorPaths &paths)
 {
     const QString id = QStringLiteral("locale");
@@ -484,12 +521,7 @@ QVector<DoctorResult> runChecks(const DoctorProbe &probe, const Config &config,
     results.append(configCheck(config, paths));
     results.append(dataDirsCheck(config, paths));
 
-    // U6 owns the embedded fonts and the installed OFL licence, so this stays a
-    // skip until then; the id is already part of the fixed output.
-    results.append({QStringLiteral("fonts"), Status::Skip,
-                    QCoreApplication::translate(
-                        "Doctor", "Font packaging is checked from the install tree in a "
-                                  "later unit.")});
+    results.append(fontsCheck(paths));
 
     results.append(barSpaceCheck(&live, config));
     results.append(localeCheck(config, paths));

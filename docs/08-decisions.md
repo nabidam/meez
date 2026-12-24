@@ -175,6 +175,9 @@ Evidence: `research/product-and-demand.md` §5.3, `research/stack-survey.md`.
 - Flatpak is a reach channel, not the primary one. It sandboxes compositor IPC, idle notification
   and host app launching, so some features degrade. Do not use `flatpak-spawn --host` in v1.
 - Do not advertise a distribution matrix that has not been built.
+- As built at M4/U6 (2026-12-24): the CPack `TGZ` release tarball and an AUR release `PKGBUILD`
+  template in `packaging/aur/`. The AUR `-git` package, Nix flake and Flatpak are not built and are
+  not advertised; the AUR source URL is a comment until the repository is public.
 
 Evidence: `research/product-and-demand.md` §5.4, `research/stack-survey.md` §8.
 

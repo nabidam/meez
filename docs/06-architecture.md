@@ -134,7 +134,7 @@ prints a header and one `<status> <id> <message>` line per check in this fixed o
 | `window-mode` | The board client's fullscreen state against `window.mode` |
 | `config` | The config file parses; a missing file is a warning and is not seeded |
 | `data-dirs` | The data root and notes directory exist and are writable |
-| `fonts` | Embedded Regular/Bold and the installed OFL licence (packaging unit; skip until then) |
+| `fonts` | The embedded Vazirmatn Regular/Bold faces and the installed OFL licence beside the binary |
 | `bar-space` | Total reserved bar area across monitors; zero is a warning in maximized mode |
 | `locale` | The configured locale and, for `fa`, the Persian catalogue |
 
@@ -192,25 +192,33 @@ gate passes.
 Rule: `qml/` holds no business logic; `src/` holds no visual constants. The board model is the
 single source of truth.
 
-**Current state (2026-12-23).** The tree above is the v1 target, not what exists yet. What exists
-after M3:
+**Current state (2026-12-24, after M4/U6).** The tree above is the v1 target, not what exists yet.
+What exists after U6:
 
 ```
-src/app/{HyprlandSnippet,SingleInstance}
+src/app/{Doctor,Fonts,HyprlandSnippet,SingleInstance}
 src/board/{BoardModel,GridGeometry}     # WidgetInstance is a struct in BoardModel.h
 src/core/Config                         # load/save, defaults, per-column-count layouts, v3 keys
 src/platform/Platform                   # launch + map-then-focus (ADR-010)
-src/services/{CalendarService,ClockService,IconProvider,Locale,MarkdownRenderer,
-              NotesLibrary,ShortcutModel,TodoModel,UsageLog}
+src/services/{CalendarService,ClockService,CommandService,IconProvider,Locale,
+              MarkdownRenderer,NotesLibrary,ShortcutModel,TodoModel,UsageLog,
+              WeatherService}
 src/widgets/{WidgetCatalog,SettingsSchema}  # descriptors + schema-lite settings forms
 qml/{Main,Board,Toast,NoteEditor,SettingsPanel}.qml
-qml/widgets/{Agenda,Calendar,Clock,Notes,Shortcuts,Todo}Card.qml
+qml/widgets/{Agenda,Calendar,Clock,Command,Notes,Shortcuts,Todo,Weather}Card.qml
 translations/meez_fa.ts                 # built to meez_fa.qm by lrelease at build time
-packaging/meez.desktop                  # data/ and org.meez.Board.metainfo.xml are not written
+packaging/{meez.desktop,meez.svg}        # icons, licences, Vazirmatn and the AUR template
+packaging/{fonts/*,licenses/*,aur/PKGBUILD}
+data/org.meez.Board.metainfo.xml
 tests/tst_{grid,config,board,todo,shortcuts,usage,platform,snippet,notes,settings,
-           clock,locale,calendar,kernel,a11y}.cpp     # 15 binaries
-tests/fixtures/{calendar/*.ics,config-{v1,v2,no-layouts}.json}
+           clock,locale,calendar,kernel,a11y,weather,command,doctor,packaging}.cpp  # 19 binaries
+tests/fixtures/{calendar/*.ics,config-{v1,v2,no-layouts}.json,doctor/*.json,weather/*.json}
 ```
+
+The binary carries Vazirmatn Regular and Bold under `qrc:/fonts`; `meez doctor`'s `fonts` check
+proves both faces and the installed OFL text, without opening a GUI font database. `cmake --install`
+and the CPack TGZ tarball yield the same `bin/` and `share/` set; the AUR template in
+`packaging/aur/PKGBUILD` installs that set and passes `makepkg --printsrcinfo`.
 
 `Config` owns the whole `config.json`: the `"layouts"` object keyed by column count (`"12x8"`,
 `"6x8"`) plus version 3's `locale`, `notes.directory` and `calendar.paths`. Missing v3 keys resolve in
@@ -737,9 +745,9 @@ heavy widgets, avoid `ShaderEffect` on every card, measure with `ps_mem` and Qt 
 
 | Channel | Status | Notes |
 | --- | --- | --- |
-| AUR | primary | `-git` plus a release `PKGBUILD`; this audience is on Arch |
-| Release tarball | primary | works on any distro with Qt 6.8+ |
-| Nix flake | secondary | overlay + Home Manager module |
+| AUR | primary | release `PKGBUILD` template in `packaging/aur/`; the `-git` package is not built |
+| Release tarball | primary | CPack `TGZ` (`meez-0.1.0.tar.gz`); works on any distro with Qt 6.8+ |
+| Nix flake | **deferred, not built** | overlay + Home Manager module; no channel is advertised yet |
 | Flatpak | **deferred, not built** | Qt 6.11 inside `org.kde.Platform`; compositor IPC, host launching and `.desktop` scanning degrade |
 
 Reviewer A allows Flatpak later; Reviewer B argues it fights the app's core jobs (host `.desktop`

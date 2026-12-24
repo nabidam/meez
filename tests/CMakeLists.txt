@@ -112,8 +112,20 @@ target_link_libraries(tst_a11y PRIVATE meez_core Qt6::Test)
 target_compile_definitions(tst_a11y PRIVATE MEEZ_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME a11y COMMAND tst_a11y)
 
+# U6: the real install rules into a temporary prefix, the AppStream file, the
+# embedded Vazirmatn faces and the installed binary. The build directory is a
+# configure-time definition because the test drives `cmake --install`.
+add_executable(tst_packaging tst_packaging.cpp)
+target_link_libraries(tst_packaging PRIVATE meez_core Qt6::Test)
+target_compile_definitions(tst_packaging PRIVATE
+    MEEZ_CMAKE_COMMAND="${CMAKE_COMMAND}"
+    MEEZ_BUILD_DIR="${CMAKE_BINARY_DIR}"
+    MEEZ_PACKAGED_VERSION="${PROJECT_VERSION}")
+add_dependencies(tst_packaging meez meez_lrelease)
+add_test(NAME packaging COMMAND tst_packaging)
+
 # meez_core links QtGui, so QTEST_MAIN constructs a QGuiApplication. The tests are
 # headless: never require a Wayland session to run them.
 set_tests_properties(grid config board notes todo shortcuts usage platform snippet
-    settings clock locale kernel a11y calendar weather command doctor
+    settings clock locale kernel a11y calendar weather command doctor packaging
     PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

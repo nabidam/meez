@@ -1,4 +1,5 @@
 #include "app/Doctor.h"
+#include "app/Fonts.h"
 #include "app/HyprlandSnippet.h"
 #include "app/SingleInstance.h"
 #include "board/BoardModel.h"
@@ -18,6 +19,7 @@
 #include "services/UsageLog.h"
 #include "services/WeatherService.h"
 
+#include <QFont>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -152,6 +154,23 @@ int main(int argc, char *argv[])
     QGuiApplication::setApplicationVersion(QStringLiteral(MEEZ_VERSION));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Meez"));
     QGuiApplication::setDesktopFileName(QStringLiteral("meez"));
+
+    // The bundled faces must be in the font database before the QML engine builds
+    // its first text node. Vazirmatn is the UI face; the system families stay in
+    // the list as the fallback for any glyph it does not carry.
+    const QStringList bundledFamilies = MeezFonts::load();
+    if (bundledFamilies.isEmpty()) {
+        std::fprintf(stderr, "meez: could not load the bundled Vazirmatn fonts\n");
+    } else {
+        QFont appFont = QGuiApplication::font();
+        QStringList families{QStringLiteral("Vazirmatn")};
+        for (const QString &family : appFont.families()) {
+            if (!family.isEmpty() && !families.contains(family))
+                families.append(family);
+        }
+        appFont.setFamilies(families);
+        QGuiApplication::setFont(appFont);
+    }
 
     SingleInstance instance;
 

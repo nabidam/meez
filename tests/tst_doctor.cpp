@@ -37,6 +37,7 @@ private slots:
     void windowModeComparesConfigAndLiveState();
     void zeroReservedAreaWarns();
     void localeCheckReportsConfiguredLocale();
+    void fontsCheckRequiresTheInstalledLicence();
     void configIsWarnedMissingAndFailedWhenBroken();
     void dataDirectoriesAreCheckedForUsability();
     void exitCodeIsZeroUnlessACheckFails();
@@ -141,6 +142,17 @@ QString configPath()
            + QStringLiteral("/config.json");
 }
 
+// The fonts check wants the installed OFL text beside the binary; tests inject a
+// scratch copy so a build-tree binary is not mistaken for a broken package.
+QString fontLicense(const QTemporaryDir &sandbox)
+{
+    const QString path = sandbox.filePath(QStringLiteral("Vazirmatn-OFL-1.1"));
+    QFile file(path);
+    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        file.write("SIL Open Font License 1.1\n");
+    return path;
+}
+
 void writeConfig(const QByteArray &content)
 {
     QDir().mkpath(QFileInfo(configPath()).absolutePath());
@@ -237,7 +249,8 @@ void TestDoctor::nineIdsInTheFixedOrder()
     QVERIFY(config.loadReadOnly());
 
     FakeProbe probe;
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     prepareDataDirs(config, paths);
 
     const QVector<DoctorResult> results = healthyRun(probe, config, paths);
@@ -247,17 +260,19 @@ void TestDoctor::nineIdsInTheFixedOrder()
         ids.append(result.id);
     QCOMPARE(ids, kIds);
 
-    // U4 computes every check except fonts, which stays a skip until U6.
+    // U6 fills the last check: both embedded faces and the installed OFL text.
     QCOMPARE(results.at(0).status, Status::Ok);
     QCOMPARE(results.at(1).status, Status::Ok);
     QCOMPARE(results.at(2).status, Status::Ok);
     QCOMPARE(results.at(3).status, Status::Ok);
     QCOMPARE(results.at(4).status, Status::Ok);
     QCOMPARE(results.at(5).status, Status::Ok);
-    QCOMPARE(results.at(6).status, Status::Skip);
+    QCOMPARE(results.at(6).status, Status::Ok);
     QCOMPARE(results.at(7).status, Status::Ok);
     QCOMPARE(results.at(8).status, Status::Ok);
-    QVERIFY2(results.at(6).message.contains(QStringLiteral("later unit")),
+    QVERIFY2(results.at(6).message.contains(QStringLiteral("Vazirmatn")),
+             qPrintable(results.at(6).message));
+    QVERIFY2(results.at(6).message.contains(QStringLiteral("OFL")),
              qPrintable(results.at(6).message));
 
     // Only the live compositor's own output was read; no config parsing, and each
@@ -314,7 +329,8 @@ void TestDoctor::noHyprlandSkipsTheCompositorChecks()
     probe.answers.insert(FakeProbe::key(QStringLiteral("hyprctl"), {QStringLiteral("version")}),
                          unavailable);
 
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     QDir().mkpath(paths.dataDirectory);
     const QVector<DoctorResult> results = runChecks(probe, config, paths);
 
@@ -339,7 +355,8 @@ void TestDoctor::monitorsCountEmptyAndHanging()
     Config config;
     QVERIFY(config.loadReadOnly());
 
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     QDir().mkpath(paths.dataDirectory);
 
     {
@@ -378,7 +395,8 @@ void TestDoctor::twoMonitorsWarnButDoNotFail()
     QVERIFY(config.loadReadOnly());
 
     FakeProbe probe;
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     prepareDataDirs(config, paths);
     const QVector<DoctorResult> results =
         healthyRun(probe, config, paths, QStringLiteral("monitors-two.json"),
@@ -404,7 +422,8 @@ void TestDoctor::boardAbsentSkipsPlacementAndWindowMode()
     QVERIFY(config.loadReadOnly());
 
     FakeProbe probe;
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     prepareDataDirs(config, paths);
     const QVector<DoctorResult> results =
         healthyRun(probe, config, paths, QStringLiteral("monitors-one.json"),
@@ -423,7 +442,8 @@ void TestDoctor::windowModeComparesConfigAndLiveState()
 {
     QTemporaryDir sandbox;
     QVERIFY(sandbox.isValid());
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
 
     {
         // The default config is maximized and the fixture window is maximized.
@@ -480,7 +500,8 @@ void TestDoctor::zeroReservedAreaWarns()
     Config config;
     QVERIFY(config.loadReadOnly());
 
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     prepareDataDirs(config, paths);
 
     {
@@ -508,7 +529,7 @@ void TestDoctor::localeCheckReportsConfiguredLocale()
     QTemporaryDir sandbox;
     QVERIFY(sandbox.isValid());
     const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")),
-                            sandbox.filePath(QStringLiteral("meez_fa.qm"))};
+                            sandbox.filePath(QStringLiteral("meez_fa.qm")), fontLicense(sandbox)};
 
     {
         writeConfig("{\"version\":3,\"layouts\":{\"12x8\":[]}}");
@@ -548,12 +569,37 @@ void TestDoctor::localeCheckReportsConfiguredLocale()
     }
 }
 
+void TestDoctor::fontsCheckRequiresTheInstalledLicence()
+{
+    QTemporaryDir sandbox;
+    QVERIFY(sandbox.isValid());
+    writeConfig("{\"version\":3,\"layouts\":{\"12x8\":[]}}");
+    Config config;
+    QVERIFY(config.loadReadOnly());
+
+    const DoctorPaths missing{configPath(), sandbox.filePath(QStringLiteral("data")),
+                              QString(), sandbox.filePath(QStringLiteral("absent-ofl"))};
+    FakeProbe probe;
+    const QVector<DoctorResult> failed = healthyRun(probe, config, missing);
+    QCOMPARE(failed.at(6).status, Status::Fail);
+    QVERIFY2(failed.at(6).message.contains(QStringLiteral("OFL")),
+             qPrintable(failed.at(6).message));
+    QCOMPARE(exitCode(failed), 1);
+
+    const DoctorPaths present{configPath(), sandbox.filePath(QStringLiteral("data")),
+                              QString(), fontLicense(sandbox)};
+    FakeProbe second;
+    const QVector<DoctorResult> passed = healthyRun(second, config, present);
+    QCOMPARE(passed.at(6).status, Status::Ok);
+}
+
 void TestDoctor::configIsWarnedMissingAndFailedWhenBroken()
 {
     QTemporaryDir sandbox;
     QVERIFY(sandbox.isValid());
     const QString configFile = configPath();
-    const DoctorPaths paths{configFile, sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configFile, sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     QDir().mkpath(paths.dataDirectory);
 
     {
@@ -600,7 +646,8 @@ void TestDoctor::dataDirectoriesAreCheckedForUsability()
     // Missing working directories are a warning: Meez creates them when needed.
     {
         FakeProbe probe;
-        const DoctorPaths paths{configFile, sandbox.filePath(QStringLiteral("absent"))};
+        const DoctorPaths paths{configFile, sandbox.filePath(QStringLiteral("absent")), QString(),
+                                fontLicense(sandbox)};
         const QVector<DoctorResult> results = healthyRun(probe, config, paths);
         QCOMPARE(results.at(5).status, Status::Warn);
     }
@@ -614,7 +661,7 @@ void TestDoctor::dataDirectoriesAreCheckedForUsability()
         file.close();
 
         FakeProbe probe;
-        const DoctorPaths paths{configFile, filePath};
+        const DoctorPaths paths{configFile, filePath, QString(), fontLicense(sandbox)};
         const QVector<DoctorResult> results = healthyRun(probe, config, paths);
         QCOMPARE(results.at(5).status, Status::Fail);
         QCOMPARE(exitCode(results), 1);
@@ -627,7 +674,7 @@ void TestDoctor::dataDirectoriesAreCheckedForUsability()
         QVERIFY(QFile::setPermissions(readOnly, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
 
         FakeProbe probe;
-        const DoctorPaths paths{configFile, readOnly};
+        const DoctorPaths paths{configFile, readOnly, QString(), fontLicense(sandbox)};
         const QVector<DoctorResult> results = healthyRun(probe, config, paths);
         QCOMPARE(results.at(5).status, Status::Fail);
 
@@ -658,7 +705,8 @@ void TestDoctor::renderedTextHasTheDocumentedShape()
     QVERIFY(config.loadReadOnly());
 
     FakeProbe probe;
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     prepareDataDirs(config, paths);
     const QVector<DoctorResult> results = healthyRun(probe, config, paths);
 
@@ -681,7 +729,7 @@ void TestDoctor::renderedTextHasTheDocumentedShape()
                  qPrintable(line));
     }
 
-    QVERIFY2(text.contains(QStringLiteral("summary: 8 ok, 0 warn, 0 fail, 1 skip")),
+    QVERIFY2(text.contains(QStringLiteral("summary: 9 ok, 0 warn, 0 fail, 0 skip")),
              qPrintable(text));
 }
 
@@ -752,7 +800,8 @@ void TestDoctor::reportStaysInsideTheTimeBudget()
                                         {QStringLiteral("clients"), QStringLiteral("-j")}),
                          timedOut());
 
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     QDir().mkpath(paths.dataDirectory);
 
     QElapsedTimer elapsed;
@@ -791,7 +840,8 @@ void TestDoctor::perfBudget()
     Config config;
     QVERIFY(config.loadReadOnly());
 
-    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data"))};
+    const DoctorPaths paths{configPath(), sandbox.filePath(QStringLiteral("data")), QString(),
+                            fontLicense(sandbox)};
     QDir().mkpath(paths.dataDirectory);
 
     SleepingProbe probe;
@@ -812,12 +862,28 @@ void TestDoctor::perfBudget()
 
 void TestDoctor::doctorCliPinsExitCodesAndWritesNothing()
 {
-    // R8 end to end: the real binary, a temporary XDG root and no compositor.
-    const QString binary = QStringLiteral(MEEZ_BIN);
-    QVERIFY2(QFileInfo::exists(binary), qPrintable(binary));
+    // R8 end to end: the real binary staged in an install-shaped prefix, a
+    // temporary XDG root and no compositor. The fonts check needs the OFL text
+    // beside the binary, which only a packaged tree has.
+    const QString built = QStringLiteral(MEEZ_BIN);
+    QVERIFY2(QFileInfo::exists(built), qPrintable(built));
 
     QTemporaryDir cli;
     QVERIFY(cli.isValid());
+    const QString prefix = cli.filePath(QStringLiteral("prefix"));
+    QVERIFY(QDir().mkpath(prefix + QStringLiteral("/bin")));
+    QVERIFY(QDir().mkpath(prefix + QStringLiteral("/share/licenses/meez")));
+    const QString binary = prefix + QStringLiteral("/bin/meez");
+    QVERIFY2(QFile::copy(built, binary), qPrintable(built));
+    QVERIFY(QFile::setPermissions(binary, QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                                               | QFileDevice::ExeOwner | QFileDevice::ReadGroup
+                                               | QFileDevice::ExeGroup | QFileDevice::ReadOther
+                                               | QFileDevice::ExeOther));
+    QFile ofl(prefix + QStringLiteral("/share/licenses/meez/Vazirmatn-OFL-1.1"));
+    QVERIFY(ofl.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    ofl.write("SIL Open Font License 1.1\n");
+    ofl.close();
+
     const QString configHome = cli.filePath(QStringLiteral("config"));
     const QString dataHome = cli.filePath(QStringLiteral("data"));
     const QString cacheHome = cli.filePath(QStringLiteral("cache"));

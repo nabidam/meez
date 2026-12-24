@@ -38,8 +38,9 @@ out-of-month day uses `muted` at full strength and loses emphasis through weight
 
 ## Type and spacing
 
-- Latin: the system UI face, falling back to Inter. Persian: Vazirmatn when installed, otherwise the
-  Qt Arabic-capable fallback. M3 does not bundle font binaries; M4 packaging does.
+- Vazirmatn Regular and Bold ship inside the binary under `qrc:/fonts`; the app loads them before
+  the QML engine starts and keeps the system families as the fallback for glyphs Vazirmatn lacks.
+  M3 relied on an installed Vazirmatn; M4 packaging removed that runtime dependency.
 - Clock: light weight, tabular numerals, 20–72 px depending on card size. Card titles: 16 px
   DemiBold. Body and list rows: 14 px. Labels and counts: 12–13 px. Month day numbers: 13 px;
   weekday headers: 12 px uppercase in English, 12 px normal in Persian.

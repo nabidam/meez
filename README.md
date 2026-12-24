@@ -15,7 +15,7 @@ screen.
 > end: `F2`/`Esc`, move/resize with rejection, add/remove, both breakpoints, schema-generated settings
 > forms and restart persistence. M3 is done: one Markdown note per Notes card, a read-only `.ics`
 > calendar with a Gregorian/Jalali month card and a 1–14 day agenda, and a complete Persian UI with
-> Persian digits, Jalali dates and RTL. `ctest` (15 binaries) and the offscreen kernel journey KJ1–KJ8
+> Persian digits, Jalali dates and RTL. `ctest` (now 19 binaries) and the offscreen kernel journey KJ1–KJ8
 > are green, and the live Hyprland walkthrough passed all fourteen PLAN §8 steps on 2026-12-24,
 > including the Persian card drag and an event-day selection — see the [M3 notes](docs/14-m3-notes.md).
 > The 14-day dogfood gate runs as a soft gate (ADR-011).
@@ -82,14 +82,32 @@ ctest --test-dir build --output-on-failure
 ./build/meez                 # start or show the board
 ```
 
+Install into a prefix, or build the release tarball:
+
+```sh
+cmake --install build --prefix ~/.local
+cmake --build build --target package   # build/meez-0.1.0.tar.gz
+```
+
+Both produce the same `bin/meez` and `share/` set: the desktop entry, AppStream metainfo, hicolor
+icon, the MIT/Apache texts and the Vazirmatn OFL text. The tarball root is the install prefix, so
+extracting it into a clean directory gives `bin/meez` directly. The AUR release template lives in
+`packaging/aur/PKGBUILD`; it is a template, not a published package, and its source comment notes
+that the repository URL arrives when the project is public. No Flatpak or Nix channel is built.
+
 The printed rule follows `~/.config/meez/config.json` (`window.mode`). Change the mode, then re-print
 and re-paste: the rule and the app have to agree.
+
+Weather data comes from [Open-Meteo](https://open-meteo.com/) under the
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence; the weather card names the
+source in its footer.
 
 Current state and known gaps: [M1 notes](docs/10-m1-notes.md) and
 [M2 notes](docs/11-m2-notes.md). M3's built scope is in
 [06 §4](docs/06-architecture.md#4-repository-layout); its verification (15 `ctest` binaries plus the
 offscreen kernel journey KJ1–KJ8) is recorded in the 2026-12-23 amendment in
-[08 - Decisions](docs/08-decisions.md).
+[08 - Decisions](docs/08-decisions.md). M4 is in progress: weather, command, doctor, calendar
+expansion and packaging are green on 19 `ctest` binaries.
 
 ## Documents
 
@@ -149,5 +167,6 @@ later add-on. Jalali months are also selectable in an English UI.
 
 ## License
 
-Code: MIT OR Apache-2.0. Documentation: CC BY 4.0. Third-party assets keep their own licenses; see
+Code: MIT OR Apache-2.0. Documentation: CC BY 4.0. Weather data: Open-Meteo, CC BY 4.0. The
+bundled Vazirmatn fonts are SIL OFL 1.1. Third-party assets keep their own licenses; see
 [07 - Sources](docs/07-sources.md).

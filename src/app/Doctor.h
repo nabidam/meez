@@ -34,6 +34,9 @@ struct DoctorPaths
     // resource ":/i18n/meez_fa.qm"; tests point it at a temp file so the check can
     // be pinned without a built translation resource.
     QString translationsPath;
+    // The installed Vazirmatn OFL text. Empty means <prefix>/share/licenses/
+    // meez/Vazirmatn-OFL-1.1 beside the binary; tests point it at a temp file.
+    QString fontLicensePath;
 };
 
 // One finished child process. `ok` means it started and exited normally inside
@@ -76,8 +79,9 @@ protected:
 };
 
 // The fixed ids, in the fixed order R7 names: hyprland, monitors, placement,
-// window-mode, config, data-dirs, fonts, bar-space, locale. U4 computes every
-// check except fonts, which U6 fills; no check parses Hyprland configuration.
+// window-mode, config, data-dirs, fonts, bar-space, locale. No check parses
+// Hyprland configuration. fonts is a packaging check: the two embedded faces
+// plus the installed OFL licence, without opening a GUI font database.
 QVector<DoctorResult> runChecks(const DoctorProbe &probe, const Config &config,
                                 const DoctorPaths &paths);
 
