@@ -188,7 +188,9 @@ QJsonObject commandSchema()
                      {QStringLiteral("description"),
                       QCoreApplication::translate("WidgetCatalog",
                                                   "Runs as you, with your privileges.")},
-                     {QStringLiteral("maxLength"), 1024}}},
+                     // R5's cap is 1024 UTF-8 bytes, not characters, so the form
+                     // refuses exactly what CommandService::validateCommand does.
+                     {QStringLiteral("maxBytes"), 1024}}},
         {QStringLiteral("interval"),
          QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")},
                      {QStringLiteral("title"),

@@ -85,6 +85,7 @@ private slots:
     void englishContentsSitAtTheInlineStart();
     void weatherCardNeedsALocation();
     void commandCardShowsPromptWithoutACommand();
+    void commandCardShowsARefusal();
     void cleanup();
 
 private:
@@ -2132,6 +2133,52 @@ void TestKernel::commandCardShowsPromptWithoutACommand()
     QCOMPARE(en.command->stateFor(QStringLiteral("missing")).value(QStringLiteral("status"))
                  .toString(),
              QStringLiteral("empty"));
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::commandCardShowsARefusal()
+{
+    // R5/U2: a command over 1024 UTF-8 bytes is refused, and the card says so
+    // instead of staying empty with no message. The service is driven directly,
+    // because the settings schema refuses the value before a save can store it.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int index = en.board->addWidget(QStringLiteral("command"));
+    QVERIFY(index >= 0);
+    const QString id = en.board->widgetAt(index).value(QStringLiteral("id")).toString();
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("commandCard")) != nullptr);
+
+    // 600 Persian digits: 600 characters, 1200 UTF-8 bytes.
+    en.command->configure(id, QString(600, QChar(0x06F1)), 300, QStringLiteral("text"));
+    const QVariantMap state = en.command->stateFor(id);
+    QCOMPARE(state.value(QStringLiteral("status")).toString(), QStringLiteral("empty"));
+    QVERIFY(!state.value(QStringLiteral("message")).toString().isEmpty());
+
+    QObject *refusal = nullptr;
+    QTRY_VERIFY((refusal = en.child("commandRefusal")) != nullptr);
+    QTRY_VERIFY(refusal->property("visible").toBool());
+    QCOMPARE(refusal->property("text").toString(),
+             state.value(QStringLiteral("message")).toString());
+
+    // The plain "set a command" sentence gives way to the reason.
+    QObject *hint = en.child("commandNeedsCommand");
+    QVERIFY(hint);
+    QVERIFY(!hint->property("visible").toBool());
+
+    // A command that validates clears the refusal and runs.
+    en.command->configure(id, QStringLiteral("printf ok"), 300, QStringLiteral("text"));
+    QTRY_VERIFY(!refusal->property("visible").toBool());
+    QCOMPARE(en.command->stateFor(id).value(QStringLiteral("message")).toString(), QString());
+    QTRY_COMPARE_WITH_TIMEOUT(
+        en.command->stateFor(id).value(QStringLiteral("status")).toString(),
+        QStringLiteral("ok"), 8000);
     QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
 }
 

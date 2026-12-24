@@ -27,6 +27,7 @@ private slots:
     void notesAndAgendaSchemasMatchThePlan();
     void calendarSchemaMatchesThePlan();
     void weatherSchemaMatchesThePlan();
+    void commandSchemaMatchesThePlan();
 };
 
 namespace {
@@ -479,6 +480,69 @@ void TestSettings::weatherSchemaMatchesThePlan()
     // A fresh card has no location and therefore resolves to empty settings.
     const QJsonObject defaults = weather->defaults();
     QVERIFY(defaults.isEmpty());
+}
+
+void TestSettings::commandSchemaMatchesThePlan()
+{
+    // R5/U2: one command string, its interval and its format. The command cap is
+    // 1024 UTF-8 bytes, the same measure CommandService::validateCommand uses, so
+    // a Persian command the service would refuse is refused here first and the
+    // form never saves a value the card cannot run.
+    const SettingsSchema *command = WidgetCatalog::schemaFor(QStringLiteral("command"));
+    QVERIFY(command);
+
+    QStringList keys;
+    for (const SettingsField &field : command->fields())
+        keys.append(field.key);
+    keys.sort();
+    QCOMPARE(keys, (QStringList{QStringLiteral("command"), QStringLiteral("format"),
+                                QStringLiteral("interval")}));
+
+    const SettingsField *text = command->field(QStringLiteral("command"));
+    QVERIFY(text);
+    QCOMPARE(text->type, SettingsField::String);
+    QCOMPARE(text->title, QStringLiteral("Command"));
+    QVERIFY(!text->required);
+    QVERIFY(text->defaultValue.isUndefined());
+    QCOMPARE(text->maxBytes, 1024);
+    QCOMPARE(text->maxLength, -1); // one cap, measured in bytes
+
+    const SettingsField *interval = command->field(QStringLiteral("interval"));
+    QVERIFY(interval);
+    QCOMPARE(interval->type, SettingsField::Integer);
+    QCOMPARE(interval->minimum, 30.0);
+    QCOMPARE(interval->maximum, 86400.0);
+    QCOMPARE(interval->defaultValue.toInt(), 300);
+
+    const SettingsField *format = command->field(QStringLiteral("format"));
+    QVERIFY(format);
+    QCOMPARE(format->type, SettingsField::Enum);
+    QCOMPARE(format->values, (QStringList{QStringLiteral("text"), QStringLiteral("json")}));
+    QCOMPARE(format->defaultValue.toString(), QStringLiteral("text"));
+
+    // 1024 bytes pass and one more is refused; 600 Persian digits are 600
+    // characters but 1200 bytes, which is the case the UTF-16 count let through.
+    QVERIFY(command->errorFor(QStringLiteral("command"),
+                              QString(1024, QLatin1Char('x'))).isEmpty());
+    QVERIFY(!command->errorFor(QStringLiteral("command"),
+                               QString(1025, QLatin1Char('x'))).isEmpty());
+    QVERIFY(command->errorFor(QStringLiteral("command"),
+                              QString(512, QChar(0x06F1))).isEmpty());
+    QCOMPARE(QString(600, QChar(0x06F1)).toUtf8().size(), 1200);
+    const QString refused = command->errorFor(QStringLiteral("command"),
+                                              QString(600, QChar(0x06F1)));
+    QVERIFY(!refused.isEmpty());
+
+    // The save boundary refuses it too: BoardModel::setWidgetSettings() would
+    // return false and the form would show this sentence, not save silently.
+    bool ok = true;
+    command->sanitize(QJsonObject{{QStringLiteral("command"), QString(600, QChar(0x06F1))}},
+                      QJsonObject{}, &ok);
+    QVERIFY(!ok);
+    ok = true;
+    command->sanitize(QJsonObject{{QStringLiteral("command"), QStringLiteral("printf ok")}},
+                      QJsonObject{}, &ok);
+    QVERIFY(ok);
 }
 
 void TestSettings::calendarSchemaMatchesThePlan()

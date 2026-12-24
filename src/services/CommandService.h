@@ -31,10 +31,11 @@ public:
     ~CommandService() override;
 
     // Validates and stores a card's command, then starts its interval. A newline,
-    // a NUL or a command that is not a single program is refused and the card
-    // keeps what it had; an empty command refuses to store anything runnable and
-    // clears the card, so a cleared field stops the interval instead of leaving
-    // the old command running.
+    // a NUL or a command over 1024 UTF-8 bytes is refused and the card keeps what
+    // it had (stateFor() carries the reason while the card stays empty); an empty
+    // command refuses to store anything runnable and clears the card, so a
+    // cleared field stops the interval instead of leaving the old command
+    // running.
     Q_INVOKABLE void configure(const QString &cardId, const QString &command,
                                int interval, const QString &format);
 
@@ -47,11 +48,13 @@ public:
     Q_INVOKABLE void refresh(const QString &cardId);
 
     // Bound to the window's visibility (visible && not minimized), never focus.
-    // Hiding stops every interval and starts nothing; showing restarts the
-    // intervals and runs a card that has never run.
+    // Hiding stops every interval, kills every run in flight with the same group
+    // kill the timeout uses, and starts nothing; showing restarts the intervals
+    // and runs a card that has never run.
     Q_INVOKABLE void setActive(bool active);
 
-    // Empty, a newline (or CR) or a NUL is refused with a translated reason.
+    // Empty, a newline (or CR), a NUL, or more than 1024 UTF-8 bytes is refused
+    // with a translated reason.
     static bool validateCommand(const QString &command, QString *error);
 
     // R5: the interval floor is 30 s, the ceiling is one day.
@@ -78,6 +81,9 @@ private:
         QByteArray stdoutBytes;
         QByteArray stderrBytes;
         bool timedOut = false;
+        // A run killed because the board went hidden; finish() reports it as a
+        // stopped run rather than a success or a crash.
+        bool stopped = false;
         QProcess *process = nullptr;
         QTimer *timer = nullptr;
     };

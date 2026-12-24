@@ -537,7 +537,8 @@ Execution limits, because this is arbitrary local code, not just another widget 
 - one configured command string per card; a newline is rejected, so it is not a script channel;
 - `QProcess` with a 5 s timeout, process-group kill, and no terminal;
 - stdout capped at 64 KiB, truncated with a visible marker; stderr is logged, never rendered;
-- interval floor 30 s, and the command does not run while the board is hidden;
+- interval floor 30 s; hiding the board stops the interval and kills an in-flight run with the same
+  process-group kill, so nothing keeps running while the board is hidden;
 - no shell interpolation of widget data; the command is passed as configured by the user;
 - a shared or downloaded layout that contains a command card is **untrusted**: importing it prompts
   for explicit confirmation and shows the command before it is enabled;

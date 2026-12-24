@@ -32,6 +32,12 @@ Item {
     Connections {
         target: command
         function onStatesChanged() { root.refreshState() }
+        // A refused command emits error without changing the stored run, so the
+        // card re-reads the state to show the sentence validateCommand produced.
+        function onError(cardId, message) {
+            if (cardId === root.widgetId && message.length > 0)
+                root.refreshState()
+        }
     }
 
     // The service owns the interval, so a removed card tells it the entry is gone;
@@ -115,16 +121,32 @@ Item {
             height: Math.max(0, content.height - header.height - footer.height
                              - content.spacing * 2)
 
-            // No command: one sentence pointing at settings.
+            // No command: one sentence pointing at settings. A refusal replaces
+            // that sentence, because the field holds a value the service refused.
             Text {
                 objectName: "commandNeedsCommand"
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.status === "empty"
+                visible: root.status === "empty" && root.problem.length === 0
                 text: qsTr("Set a command in settings.")
                 color: theme.muted
                 font.pixelSize: 14
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
+            }
+
+            // R5: an oversize or malformed command is refused, and the reason is
+            // visible here instead of leaving an empty card with no explanation.
+            Text {
+                objectName: "commandRefusal"
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.status === "empty" && root.problem.length > 0
+                text: root.problem
+                color: theme.danger
+                font.pixelSize: 13
                 wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignLeft
             }

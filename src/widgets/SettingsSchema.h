@@ -36,11 +36,15 @@ struct SettingsField
     bool hasMaximum = false;
     double maximum = 0;
     int maxLength = -1;
+    // A UTF-8 byte budget, for a field whose consumer caps bytes rather than
+    // characters (the command string's 1024-byte limit). Checked after
+    // maxLength, so a value can be refused by either.
+    int maxBytes = -1;
     QStringList values;
 
     QString typeName() const;
     // Form shape for QML: key, type, title, description, default, required,
-    // minimum, maximum, maxLength, values (only what the field actually uses).
+    // minimum, maximum, maxLength, maxBytes, values (only what the field uses).
     QVariantMap toVariant() const;
 };
 

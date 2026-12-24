@@ -123,11 +123,17 @@ void CommandService::configure(const QString &cardId, const QString &command, in
             entry.message.clear();
             entry.lastRunIso.clear();
             entry.timedOut = false;
+            entry.stopped = false;
             entry.stdoutBytes.clear();
             entry.stderrBytes.clear();
             entry.status = QStringLiteral("empty");
             if (wasRunnable)
                 emit statesChanged();
+        } else {
+            // A refused value is not stored, but the card still has to say why:
+            // stateFor() carries the sentence while the card stays empty.
+            entry.message = problem;
+            emit statesChanged();
         }
         emit error(cardId, problem);
         return;
@@ -230,11 +236,19 @@ void CommandService::setActive(bool active)
         Entry &entry = it.value();
 
         if (!active) {
-            // R5/R12: hiding the board stops every interval. A run already in
-            // flight keeps its own five-second deadline instead of being killed
-            // mid-write.
+            // R5/R12: hiding the board stops every interval and kills every run
+            // in flight, as a group, with the same kill the timeout uses. A run
+            // that survived the hide would keep writing while nothing is shown.
             if (entry.timer)
                 entry.timer->stop();
+            if (entry.process) {
+                // A process that already exited will be finalized by its queued
+                // finished signal as the run it was, not as a cancellation.
+                if (entry.process->state() != QProcess::NotRunning) {
+                    entry.stopped = true;
+                    killProcessGroup(entry.process);
+                }
+            }
             continue;
         }
 
@@ -283,6 +297,7 @@ void CommandService::startRun(const QString &cardId)
     entry.stderrBytes.clear();
     entry.truncated = false;
     entry.timedOut = false;
+    entry.stopped = false;
     entry.message.clear();
     entry.exitCode = 0;
     entry.status = QStringLiteral("running");
@@ -386,12 +401,14 @@ void CommandService::finish(const QString &cardId)
     appendStderr(entry, process->readAllStandardError());
 
     const bool timedOut = entry.timedOut;
+    const bool stopped = entry.stopped;
     const bool started = process->error() != QProcess::FailedToStart;
     const int code = process->exitCode();
     const bool crashed = process->exitStatus() == QProcess::CrashExit;
     process->deleteLater();
 
     entry.timedOut = false;
+    entry.stopped = false;
     entry.exitCode = started ? code : -1;
 
     if (timedOut) {
@@ -399,6 +416,18 @@ void CommandService::finish(const QString &cardId)
         entry.status = QStringLiteral("timeout");
         entry.output = QString::fromUtf8(entry.stdoutBytes);
         entry.message = tr("The command timed out after 5 seconds.");
+        emit statesChanged();
+        return;
+    }
+
+    if (stopped) {
+        // Hidden-board cancel: the group kill is the same one the deadline uses,
+        // so the state must read as a stopped run, never as a success. The
+        // retained stdout stays visible, like a timeout's.
+        entry.status = QStringLiteral("error");
+        entry.exitCode = -1;
+        entry.output = QString::fromUtf8(entry.stdoutBytes);
+        entry.message = tr("The command was stopped because the board is hidden.");
         emit statesChanged();
         return;
     }

@@ -72,6 +72,8 @@ QVariantMap SettingsField::toVariant() const
         map.insert(QStringLiteral("maximum"), maximum);
     if (maxLength >= 0)
         map.insert(QStringLiteral("maxLength"), maxLength);
+    if (maxBytes >= 0)
+        map.insert(QStringLiteral("maxBytes"), maxBytes);
     if (!values.isEmpty())
         map.insert(QStringLiteral("values"), values);
     return map;
@@ -167,6 +169,21 @@ SettingsSchema SettingsSchema::parse(const QJsonObject &schema)
             continue;
         }
 
+        const QJsonValue maxBytes = raw.value(QStringLiteral("maxBytes"));
+        if (maxBytes.isDouble()) {
+            const double length = maxBytes.toDouble();
+            if (length < 0 || std::floor(length) != length) {
+                parsed.m_errors.append(QCoreApplication::translate(
+                    "SettingsSchema", "%1: \"maxBytes\" must be a positive integer.").arg(key));
+                continue;
+            }
+            field.maxBytes = static_cast<int>(length);
+        } else if (!maxBytes.isUndefined()) {
+            parsed.m_errors.append(QCoreApplication::translate(
+                "SettingsSchema", "%1: \"maxBytes\" must be an integer.").arg(key));
+            continue;
+        }
+
         const QJsonValue values = raw.value(QStringLiteral("values"));
         if (field.type == SettingsField::Enum) {
             if (!values.isArray() || values.toArray().isEmpty()) {
@@ -258,6 +275,12 @@ QString SettingsSchema::errorFor(const SettingsField &field, const QJsonValue &v
             return QCoreApplication::translate("SettingsSchema",
                                                "Must be at most %1 characters.")
                 .arg(field.maxLength);
+        }
+        // R5: the command's cap is bytes, not UTF-16 code units, so a Persian
+        // command is measured the way the service measures it.
+        if (field.maxBytes >= 0 && text.toUtf8().size() > field.maxBytes) {
+            return QCoreApplication::translate("SettingsSchema", "Must be at most %1 bytes.")
+                .arg(field.maxBytes);
         }
         return {};
     }

@@ -8,6 +8,11 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#if defined(Q_OS_UNIX)
+#include <csignal>
+#include <unistd.h>
+#endif
+
 // R5 and R6 without a window: the real service, real child processes and the
 // real limits. Nothing here touches the network, a compositor or a user file;
 // every scratch path lives in the test's own temporary directory.
@@ -21,6 +26,7 @@ private slots:
     void tildeExpandsForTheProgramOnly();
     void repeatedConfigureDoesNotRunTwice();
     void intervalFloorAndInactiveBoard();
+    void hideDuringRunKillsTheGroupAndStartsNothing();
     void floodIsTruncatedAndDrained();
     void timeoutKillsTheForkedChild();
     void stderrIsCapturedAndNeverRendered();
@@ -76,6 +82,23 @@ qint64 counterSize(const QString &counter)
     return QFileInfo(counter).size();
 }
 
+qint64 readPid(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return -1;
+    bool ok = false;
+    const qint64 pid = QString::fromLatin1(file.readAll()).trimmed().toLongLong(&ok);
+    return ok ? pid : -1;
+}
+
+#if defined(Q_OS_UNIX)
+bool processExists(qint64 pid)
+{
+    return pid > 0 && ::kill(static_cast<pid_t>(pid), 0) == 0;
+}
+#endif
+
 } // namespace
 
 void TestCommand::runRendersStdoutAndState()
@@ -109,6 +132,17 @@ void TestCommand::emptyNewlineNulAndOversizeAreRejected()
     QVERIFY(CommandService::validateCommand(QStringLiteral("echo ok"), &error));
     QVERIFY(error.isEmpty());
 
+    // R5 caps the command in UTF-8 bytes, not UTF-16 code units: 600 Persian
+    // digits are 600 characters but 1200 bytes, and must be refused. The schema
+    // measures the same way (tst_settings), so the form and the service agree.
+    const QString persianDigits(600, QChar(0x06F1));
+    QCOMPARE(persianDigits.toUtf8().size(), 1200);
+    QVERIFY(!CommandService::validateCommand(persianDigits, &error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(CommandService::validateCommand(QString(1024, QLatin1Char('x')), &error));
+    QVERIFY(CommandService::validateCommand(QString(512, QChar(0x06F1)), &error));
+    QVERIFY(!CommandService::validateCommand(QString(513, QChar(0x06F1)), &error));
+
     // configure() stores nothing it refused, and says why.
     CommandService service;
     QSignalSpy errors(&service, &CommandService::error);
@@ -121,6 +155,30 @@ void TestCommand::emptyNewlineNulAndOversizeAreRejected()
     QCOMPARE(errors.count(), 1);
     QCOMPARE(errors.constFirst().at(0).toString(), QStringLiteral("bad"));
     QVERIFY(!errors.constFirst().at(1).toString().isEmpty());
+
+    // A byte-oversize command is refused the same way, and the reason reaches
+    // stateFor() so the card can show it instead of an empty card with no words.
+    service.configure(QStringLiteral("bytes"), QString(600, QChar(0x06F1)), 300,
+                      QStringLiteral("text"));
+    const QVariantMap refused = service.stateFor(QStringLiteral("bytes"));
+    QCOMPARE(refused.value(QStringLiteral("status")).toString(), QStringLiteral("empty"));
+    QCOMPARE(refused.value(QStringLiteral("message")).toString(),
+             QStringLiteral("The command must be at most 1024 bytes."));
+    QCOMPARE(errors.count(), 2);
+    QCOMPARE(errors.constLast().at(0).toString(), QStringLiteral("bytes"));
+    QCOMPARE(errors.constLast().at(1).toString(), refused.value(QStringLiteral("message")).toString());
+
+    // The same service accepts exactly 1024 bytes, and a valid command clears
+    // the refusal sentence.
+    QCOMPARE(CommandService::validateCommand(QString(1024, QLatin1Char('x')), nullptr), true);
+    service.configure(QStringLiteral("bytes"), QStringLiteral("printf ok"), 300,
+                      QStringLiteral("text"));
+    QCOMPARE(service.stateFor(QStringLiteral("bytes")).value(QStringLiteral("message")).toString(),
+             QString());
+    QCOMPARE(awaitStatus(service, QStringLiteral("bytes"), QStringLiteral("ok"))
+                 .value(QStringLiteral("message"))
+                 .toString(),
+             QString());
 }
 
 void TestCommand::tildeExpandsForTheProgramOnly()
@@ -211,6 +269,61 @@ void TestCommand::intervalFloorAndInactiveBoard()
     QTest::qWait(1500);
     QCOMPARE(counterSize(counter), 2);
 }
+
+void TestCommand::hideDuringRunKillsTheGroupAndStartsNothing()
+{
+#if defined(Q_OS_UNIX)
+    QTemporaryDir scratch;
+    QVERIFY(scratch.isValid());
+    const QString marker = scratch.filePath(QStringLiteral("hidden-marker"));
+    const QString counter = scratch.filePath(QStringLiteral("hidden-runs"));
+    const QString childPidFile = scratch.filePath(QStringLiteral("child.pid"));
+    const QString grandPidFile = scratch.filePath(QStringLiteral("grand.pid"));
+
+    // The repro: the run would touch `marker` two seconds after it starts. Hiding
+    // the board at 300 ms used to leave both the shell and its background
+    // grandchild alive, so the marker appeared and the state reported ok.
+    const QString command = QStringLiteral("sh -c \"printf x >> ") + counter
+                            + QStringLiteral("; printf '%s' $$ > ") + childPidFile
+                            + QStringLiteral("; (sleep 2; touch ") + marker
+                            + QStringLiteral(") & printf '%s' $! > ") + grandPidFile
+                            + QStringLiteral("; wait\"");
+
+    CommandService service;
+    service.configure(QStringLiteral("hidden"), command, 300, QStringLiteral("text"));
+    QCOMPARE(awaitStatus(service, QStringLiteral("hidden"), QStringLiteral("running"))
+                 .value(QStringLiteral("status"))
+                 .toString(),
+             QStringLiteral("running"));
+
+    qint64 childPid = -1;
+    qint64 grandPid = -1;
+    QTRY_VERIFY((childPid = readPid(childPidFile)) > 0);
+    QTRY_VERIFY((grandPid = readPid(grandPidFile)) > 0);
+    QCOMPARE(counterSize(counter), 1);
+
+    QTest::qWait(300);
+    service.setActive(false);
+
+    // A cancelled run reads as a stopped run, never as ok, and never as a crash.
+    const QVariantMap state = awaitStatus(service, QStringLiteral("hidden"), QStringLiteral("error"));
+    QCOMPARE(state.value(QStringLiteral("status")).toString(), QStringLiteral("error"));
+    QCOMPARE(state.value(QStringLiteral("message")).toString(),
+             QStringLiteral("The command was stopped because the board is hidden."));
+    QCOMPARE(state.value(QStringLiteral("exitCode")).toInt(), -1);
+
+    // Nothing starts while hidden, not even a refresh request.
+    service.refresh(QStringLiteral("hidden"));
+    QTest::qWait(2500);
+    QVERIFY2(!QFileInfo::exists(marker), "a hidden board let the run finish");
+    QCOMPARE(counterSize(counter), 1);
+    QTRY_VERIFY_WITH_TIMEOUT(!processExists(childPid), 3000);
+    QTRY_VERIFY_WITH_TIMEOUT(!processExists(grandPid), 3000);
+#else
+    QSKIP("the process-group kill is a POSIX contract");
+#endif
+}
+
 
 void TestCommand::floodIsTruncatedAndDrained()
 {

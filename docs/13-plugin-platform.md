@@ -208,7 +208,8 @@ A strict subset of JSON Schema Draft 2020-12, validated in-house (no external va
 
 - `type`: `string`, `number`, `integer`, `boolean`, `enum`, `color`;
 - `title`, `description`, `default`, `required`;
-- `enum` uses `values`; numbers use `minimum`/`maximum`; strings may use `maxLength`;
+- `enum` uses `values`; numbers use `minimum`/`maximum`; strings may use `maxLength`, or `maxBytes`
+  for a consumer whose cap is UTF-8 bytes (the command card);
 - `color` is a string rendered with a colour picker, validated as `#rrggbb`;
 - no `secret` type in v1.1; authenticated widgets wait for keyring support in v1.2.
 

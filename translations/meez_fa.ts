@@ -186,7 +186,7 @@
 <context>
     <name>CommandCard</name>
     <message>
-        <location filename="../qml/widgets/CommandCard.qml" line="+58"/>
+        <location filename="../qml/widgets/CommandCard.qml" line="+64"/>
         <source>Last run %1</source>
         <translation>آخرین اجرا %1</translation>
     </message>
@@ -202,12 +202,12 @@
         <translation>اکنون فرمان را اجرا کن</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+23"/>
         <source>Set a command in settings.</source>
         <translation>در تنظیمات فرمانی تعیین کنید.</translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+106"/>
         <source>Running…</source>
         <translation>در حال اجرا…</translation>
     </message>
@@ -245,9 +245,14 @@
         <translation>فرمانی برای اجرا وارد کنید.</translation>
     </message>
     <message>
-        <location line="+330"/>
+        <location line="+353"/>
         <source>The command timed out after 5 seconds.</source>
         <translation>فرمان پس از 5 ثانیه زمانش به پایان رسید.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>The command was stopped because the board is hidden.</source>
+        <translation>فرمان متوقف شد، چون تخته پنهان است.</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -597,7 +602,7 @@
 <context>
     <name>SettingsSchema</name>
     <message>
-        <location filename="../src/widgets/SettingsSchema.cpp" line="+87"/>
+        <location filename="../src/widgets/SettingsSchema.cpp" line="+89"/>
         <source>A settings field has no key.</source>
         <translation>یک فیلد تنظیمات کلید ندارد.</translation>
     </message>
@@ -642,6 +647,16 @@
         <translation>%1: «maxLength» باید عدد صحیح باشد.</translation>
     </message>
     <message>
+        <location line="+9"/>
+        <source>%1: &quot;maxBytes&quot; must be a positive integer.</source>
+        <translation>%1: «maxBytes» باید عدد صحیح مثبت باشد.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>%1: &quot;maxBytes&quot; must be an integer.</source>
+        <translation>%1: «maxBytes» باید عدد صحیح باشد.</translation>
+    </message>
+    <message>
         <location line="+8"/>
         <source>%1: an enum needs a non-empty &quot;values&quot; list.</source>
         <translation>%1: یک enum به فهرست «values» ناتهی نیاز دارد.</translation>
@@ -664,13 +679,13 @@
     <message>
         <location line="+50"/>
         <location line="+8"/>
-        <location line="+72"/>
+        <location line="+78"/>
         <location line="+11"/>
         <source>A value is required.</source>
         <translation>یک مقدار لازم است.</translation>
     </message>
     <message>
-        <location line="-86"/>
+        <location line="-92"/>
         <source>Must be text.</source>
         <translation>باید متن باشد.</translation>
     </message>
@@ -680,7 +695,12 @@
         <translation>حداکثر %1 نویسه باشد.</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+7"/>
+        <source>Must be at most %1 bytes.</source>
+        <translation>حداکثر %1 بایت باشد.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <location line="+7"/>
         <source>Must be a whole number.</source>
         <translation>باید عدد صحیح باشد.</translation>
@@ -845,7 +865,7 @@
 <context>
     <name>WeatherService</name>
     <message>
-        <location filename="../src/services/WeatherService.cpp" line="+332"/>
+        <location filename="../src/services/WeatherService.cpp" line="+377"/>
         <location line="+9"/>
         <source>The weather service returned an error.</source>
         <translation>سرویس هوا خطا برگرداند.</translation>
@@ -881,12 +901,12 @@
     </message>
     <message>
         <location line="+5"/>
-        <location line="+207"/>
+        <location line="+209"/>
         <source>Calendar</source>
         <translation>تقویم</translation>
     </message>
     <message>
-        <location line="-193"/>
+        <location line="-195"/>
         <location line="+18"/>
         <location line="+25"/>
         <location line="+35"/>
@@ -895,12 +915,12 @@
     </message>
     <message>
         <location line="-76"/>
-        <location line="+182"/>
+        <location line="+184"/>
         <source>Todo</source>
         <translation>کارها</translation>
     </message>
     <message>
-        <location line="-177"/>
+        <location line="-179"/>
         <source>Show completed tasks</source>
         <translation>نمایش کارهای انجام‌شده</translation>
     </message>
@@ -921,12 +941,12 @@
     </message>
     <message>
         <location line="+15"/>
-        <location line="+144"/>
+        <location line="+146"/>
         <source>Notes</source>
         <translation>یادداشت</translation>
     </message>
     <message>
-        <location line="-128"/>
+        <location line="-130"/>
         <source>Calendar system</source>
         <translation>سیستم تقویم</translation>
     </message>
@@ -937,12 +957,12 @@
     </message>
     <message>
         <location line="+16"/>
-        <location line="+116"/>
+        <location line="+118"/>
         <source>Agenda</source>
         <translation>برنامه</translation>
     </message>
     <message>
-        <location line="-111"/>
+        <location line="-113"/>
         <source>Days</source>
         <translation>روزها</translation>
     </message>
@@ -983,17 +1003,17 @@
     </message>
     <message>
         <location line="+16"/>
-        <location line="+66"/>
+        <location line="+68"/>
         <source>Command</source>
         <translation>فرمان</translation>
     </message>
     <message>
-        <location line="-63"/>
+        <location line="-65"/>
         <source>Runs as you, with your privileges.</source>
         <translation>با دسترسی‌های شما و به‌عنوان شما اجرا می‌شود.</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+8"/>
         <source>Interval (seconds)</source>
         <translation>فاصله (ثانیه)</translation>
     </message>
