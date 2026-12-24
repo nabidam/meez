@@ -58,6 +58,11 @@ Item {
             if (type === "notes")
                 notesLibrary.create(id, sourceId)
         }
+        // R12: a removed Weather card takes only its own cache entry with it.
+        function onWidgetRemoved(type, id) {
+            if (type === "weather")
+                weather.removeCard(id)
+        }
     }
 
     function openSettings(index) {

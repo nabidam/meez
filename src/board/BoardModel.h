@@ -101,6 +101,11 @@ signals:
     // signal, not off config writes. Board.qml is the single consumer.
     void widgetCreated(const QString &type, const QString &id, const QString &sourceId);
 
+    // Emitted after a successful removal, before the row is destroyed. Board.qml
+    // is the single consumer: a Weather card's own cache entry goes with it and
+    // nothing else (R12).
+    void widgetRemoved(const QString &type, const QString &id);
+
     void columnsChanged();
     void countChanged();
     void layoutEdited();

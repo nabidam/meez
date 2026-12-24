@@ -34,6 +34,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTranslator>
+#include <QUrl>
 #include <QVariantMap>
 #include <QWheelEvent>
 #include <QtTest>
@@ -86,6 +87,8 @@ private slots:
     void weatherCardNeedsALocation();
     void commandCardShowsPromptWithoutACommand();
     void commandCardShowsARefusal();
+    void weatherCardShowsAnHonestStaleReading();
+    void weatherCardCacheSurvivesTheLocaleSwitch();
     void cleanup();
 
 private:
@@ -440,6 +443,40 @@ QString fileDigest(const QString &path)
         return {};
     const QByteArray digest = QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256);
     return QString::fromLatin1(digest.toHex());
+}
+
+// A weather cache entry a previous launch would have written: the same shape
+// WeatherService reads, aged by `ageSeconds` so a refresh is due.
+QString weatherCachePath(const QString &cardId, double latitude, double longitude)
+{
+    return WeatherService::cacheDirectory() + QLatin1Char('/') + cardId + QLatin1Char('-')
+           + QString::number(latitude, 'f', 3) + QLatin1Char('-')
+           + QString::number(longitude, 'f', 3) + QStringLiteral(".json");
+}
+
+bool seedWeatherCache(const QString &cardId, double latitude, double longitude, double temperature,
+                      int code, int ageSeconds)
+{
+    QDir().mkpath(WeatherService::cacheDirectory());
+    const QJsonObject object{
+        {QStringLiteral("label"), QStringLiteral("Tehran")},
+        {QStringLiteral("latitude"), latitude},
+        {QStringLiteral("longitude"), longitude},
+        {QStringLiteral("temperatureC"), temperature},
+        {QStringLiteral("code"), code},
+        {QStringLiteral("fetchedAtIso"),
+         QDateTime::currentDateTime().addSecs(-ageSeconds).toString(Qt::ISODate)},
+    };
+    return writeBytes(weatherCachePath(cardId, latitude, longitude),
+                      QJsonDocument(object).toJson(QJsonDocument::Compact));
+}
+
+QByteArray weatherCacheBytes(const QString &cardId, double latitude, double longitude)
+{
+    QFile file(weatherCachePath(cardId, latitude, longitude));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return file.readAll();
 }
 
 int inMonthCellCount(const QVariantList &cells)
@@ -2180,6 +2217,244 @@ void TestKernel::commandCardShowsARefusal()
         en.command->stateFor(id).value(QStringLiteral("status")).toString(),
         QStringLiteral("ok"), 8000);
     QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+// U3/R2/R12: the real card's honest states offscreen. Services are gated by
+// window visibility, never keyboard focus; a failed refresh keeps the reading and
+// says it is offline; hiding the board stops the aging timer; and removing the
+// card deletes only that card's cache entry.
+void TestKernel::weatherCardShowsAnHonestStaleReading()
+{
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    // A refused loopback port: no external network, and no request can succeed.
+    en.weather->setApiBase(QUrl(QStringLiteral("http://127.0.0.1:1/v1/forecast")));
+
+    // R1/R12: the window is visible for the whole run and weather is active with
+    // its one aging timer, whether or not anything holds keyboard focus. The
+    // hide/show assertion below proves the gate is visibility alone.
+    QVERIFY(en.window->isVisible());
+    QVERIFY(en.window->property("servicesActive").toBool());
+    QVERIFY(en.weather->isActive());
+    QVERIFY(en.weather->agingTimerActive());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int firstIndex = en.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(firstIndex >= 0);
+    const QString firstId = en.board->widgetAt(firstIndex).value(QStringLiteral("id")).toString();
+    QVERIFY(seedWeatherCache(firstId, 35.70, 51.42, 4.3, 3, 7200)); // 2 h old, cloudy
+
+    const int secondIndex = en.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(secondIndex >= 0);
+    const QString secondId =
+        en.board->widgetAt(secondIndex).value(QStringLiteral("id")).toString();
+    QVERIFY(secondId != firstId);
+    QVERIFY(seedWeatherCache(secondId, 35.70, 51.42, 9.9, 0, 7200)); // clear, own file
+
+    QVERIFY(en.board->setWidgetSettings(
+        firstIndex, QVariantMap{{QStringLiteral("label"), QStringLiteral("Tehran")},
+                                {QStringLiteral("latitude"), 35.70},
+                                {QStringLiteral("longitude"), 51.42}}));
+    QVERIFY(en.board->setWidgetSettings(
+        secondIndex, QVariantMap{{QStringLiteral("label"), QStringLiteral("Tehran")},
+                                 {QStringLiteral("latitude"), 35.70},
+                                 {QStringLiteral("longitude"), 51.42}}));
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("weatherCard")) != nullptr);
+    QCOMPARE(card->property("widgetId").toString(), firstId);
+    QCOMPARE(card->property("hasLocation").toBool(), true);
+
+    // The cached reading wins first, then the failed refresh marks it stale: the
+    // value and its fetch time stay, and the offline line explains the state.
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("hasData").toBool(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("stale").toBool(), 5000);
+    QVERIFY(!card->property("problem").toString().isEmpty());
+
+    QObject *temperature = nullptr;
+    QObject *condition = nullptr;
+    QObject *fetched = nullptr;
+    QObject *age = nullptr;
+    QObject *offline = nullptr;
+    QObject *hint = nullptr;
+    QObject *errorText = nullptr;
+    QObject *retry = nullptr;
+    QTRY_VERIFY((temperature = en.child("weatherTemperature")) != nullptr);
+    QTRY_VERIFY((condition = en.child("weatherCondition")) != nullptr);
+    QTRY_VERIFY((fetched = en.child("weatherFetched")) != nullptr);
+    QTRY_VERIFY((age = en.child("weatherAge")) != nullptr);
+    QTRY_VERIFY((offline = en.child("weatherOffline")) != nullptr);
+    QTRY_VERIFY((hint = en.child("weatherNeedsLocation")) != nullptr);
+    QTRY_VERIFY((errorText = en.child("weatherError")) != nullptr);
+    QTRY_VERIFY((retry = en.child("weatherRetryButton")) != nullptr);
+
+    QVERIFY(temperature->property("visible").toBool());
+    QCOMPARE(temperature->property("text").toString(), QStringLiteral("4.3\u00B0"));
+    QCOMPARE(condition->property("text").toString(), QStringLiteral("Cloudy"));
+    QVERIFY(fetched->property("visible").toBool());
+    QVERIFY(fetched->property("text").toString().startsWith(QStringLiteral("Fetched ")));
+    QVERIFY(age->property("visible").toBool());
+    QVERIFY2(age->property("text").toString().endsWith(QStringLiteral("h ago")),
+             qPrintable(age->property("text").toString()));
+    QVERIFY2(offline->property("visible").toBool(),
+             "a stale reading did not show the offline line");
+    QVERIFY2(!hint->property("visible").toBool(), "the no-location sentence appeared");
+    QVERIFY2(!errorText->property("visible").toBool(),
+             "a reading with data was replaced by an error state");
+    QVERIFY2(!retry->property("visible").toBool(),
+             "Retry appeared while a reading was still shown");
+
+    // R12: removing one card deletes only its entry; the second card's file is
+    // byte-identical and still serves its reading.
+    const QByteArray secondBefore = weatherCacheBytes(secondId, 35.70, 51.42);
+    QVERIFY(!secondBefore.isEmpty());
+    const int removeIndex = indexOfWidgetType(en.board.get(), QStringLiteral("weather"));
+    QVERIFY(removeIndex >= 0);
+    QVERIFY(en.board->removeWidget(removeIndex));
+    QTRY_COMPARE(en.children("weatherCard").size(), 1);
+    QVERIFY2(!QFileInfo::exists(weatherCachePath(firstId, 35.70, 51.42)),
+             "the removed card's cache entry survived");
+    QCOMPARE(weatherCacheBytes(secondId, 35.70, 51.42), secondBefore);
+    QCOMPARE(en.weather->readingFor(secondId).value(QStringLiteral("hasData")).toBool(), true);
+
+    // Hiding the board stops the aging timer and aborts in-flight work; the
+    // reading it already had is untouched. Showing it again restarts the timer.
+    en.window->hide();
+    QTRY_VERIFY(!en.weather->isActive());
+    QVERIFY2(!en.weather->agingTimerActive(), "a hidden board kept the weather timer");
+    QCOMPARE(en.weather->readingFor(secondId).value(QStringLiteral("hasData")).toBool(), true);
+    en.window->show();
+    QTRY_VERIFY_WITH_TIMEOUT(en.weather->isActive(), 5000);
+    QVERIFY(en.weather->agingTimerActive());
+
+    // R2: with no cache and no network the card shows the error and a working
+    // Retry. The button calls the same refresh() the service test pins; here the
+    // second failed attempt is what proves the click reached the network layer.
+    const int emptyIndex = en.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(emptyIndex >= 0);
+    const QString emptyId =
+        en.board->widgetAt(emptyIndex).value(QStringLiteral("id")).toString();
+    QVERIFY(en.board->setWidgetSettings(
+        emptyIndex, QVariantMap{{QStringLiteral("label"), QStringLiteral("Nowhere")},
+                                {QStringLiteral("latitude"), 34.00},
+                                {QStringLiteral("longitude"), 50.00}}));
+
+    QObject *emptyCard = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT(([&] {
+                                 for (QObject *candidate : en.children("weatherCard")) {
+                                     if (candidate->property("widgetId").toString() == emptyId) {
+                                         emptyCard = candidate;
+                                         return true;
+                                     }
+                                 }
+                                 return false;
+                             })(),
+                             5000);
+    QTRY_VERIFY_WITH_TIMEOUT(emptyCard->property("problem").toString().size() > 0, 5000);
+    QCOMPARE(emptyCard->property("hasData").toBool(), false);
+
+    QQuickItem *emptyItem = qobject_cast<QQuickItem *>(emptyCard);
+    QVERIFY(emptyItem != nullptr);
+    QObject *emptyError = findByObjectName(emptyItem, "weatherError");
+    QObject *emptyRetry = findByObjectName(emptyItem, "weatherRetryButton");
+    QTRY_VERIFY(emptyError != nullptr);
+    QTRY_VERIFY(emptyRetry != nullptr);
+    QTRY_VERIFY(emptyError->property("visible").toBool());
+    QVERIFY(emptyRetry->property("visible").toBool());
+    QVERIFY(emptyRetry->property("activeFocusOnTab").toBool());
+    QVERIFY(!emptyRetry->property("accessibleName").toString().isEmpty());
+
+    QSignalSpy retried(en.weather.get(), &WeatherService::readingsChanged);
+    QVERIFY(QMetaObject::invokeMethod(emptyRetry, "tapped"));
+    QTRY_VERIFY_WITH_TIMEOUT(retried.count() > 0, 5000);
+    QCOMPARE(emptyCard->property("hasData").toBool(), false);
+
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+// U3/R4/KJ6: the cache is data. A Persian restart renders the same entry with
+// Persian digits and condition, and leaves every cache byte identical.
+void TestKernel::weatherCardCacheSurvivesTheLocaleSwitch()
+{
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+    en.weather->setApiBase(QUrl(QStringLiteral("http://127.0.0.1:1/v1/forecast")));
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int index = en.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(index >= 0);
+    const QString id = en.board->widgetAt(index).value(QStringLiteral("id")).toString();
+    QVERIFY(seedWeatherCache(id, 35.70, 51.42, 4.3, 3, 7200));
+    QVERIFY(en.board->setWidgetSettings(
+        index, QVariantMap{{QStringLiteral("label"), QStringLiteral("Tehran")},
+                           {QStringLiteral("latitude"), 35.70},
+                           {QStringLiteral("longitude"), 51.42}}));
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("weatherCard")) != nullptr);
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("stale").toBool(), 5000);
+
+    const QString before = fileDigest(weatherCachePath(id, 35.70, 51.42));
+    QVERIFY(!before.isEmpty());
+
+    // Persist the card, then switch language and restart the engine (R2).
+    en.config->setLayouts(en.board->layouts());
+    QVERIFY(en.config->save());
+    QVERIFY(en.config->setLocale(QStringLiteral("fa")));
+
+    Harness fa(QStringLiteral("fa"));
+    // The persisted card exists before load; point the service at the refused port
+    // first so no live host is ever asked during the offscreen run.
+    fa.weather->setApiBase(QUrl(QStringLiteral("http://127.0.0.1:1/v1/forecast")));
+    QVERIFY(fa.load());
+
+    QObject *faCard = nullptr;
+    QTRY_VERIFY((faCard = fa.child("weatherCard")) != nullptr);
+    QCOMPARE(faCard->property("widgetId").toString(), id);
+    QTRY_VERIFY_WITH_TIMEOUT(faCard->property("hasData").toBool(), 5000);
+
+    QObject *temperature = nullptr;
+    QObject *condition = nullptr;
+    QObject *age = nullptr;
+    QObject *fetched = nullptr;
+    QTRY_VERIFY((temperature = fa.child("weatherTemperature")) != nullptr);
+    QTRY_VERIFY((condition = fa.child("weatherCondition")) != nullptr);
+    QTRY_VERIFY((age = fa.child("weatherAge")) != nullptr);
+    QTRY_VERIFY((fetched = fa.child("weatherFetched")) != nullptr);
+
+    // KJ6's weather half: Persian digits in the temperature and the age, a
+    // translated condition, and Persian digits in the fetch time.
+    const QString temperatureText = temperature->property("text").toString();
+    QVERIFY2(containsPersian(temperatureText), qPrintable(temperatureText));
+    for (const QChar character : temperatureText) {
+        if (character.isDigit())
+            QVERIFY2(character.unicode() >= 0x06F0 && character.unicode() <= 0x06F9,
+                     qPrintable(temperatureText));
+    }
+    QCOMPARE(condition->property("text").toString(),
+             QStringLiteral("\u0627\u0628\u0631\u06CC")); // ابری
+    const QString ageText = age->property("text").toString();
+    QVERIFY2(containsPersian(ageText), qPrintable(ageText));
+    QVERIFY2(ageText.count(QChar(0x06F2)) > 0, qPrintable(ageText)); // ۲ hours
+    QVERIFY2(containsPersian(fetched->property("text").toString()),
+             qPrintable(fetched->property("text").toString()));
+
+    // The cache file is data: same bytes, no Persian digit, after the switch.
+    QCOMPARE(fileDigest(weatherCachePath(id, 35.70, 51.42)), before);
+    const QByteArray stored = weatherCacheBytes(id, 35.70, 51.42);
+    for (const char byte : stored) {
+        const ushort value = static_cast<unsigned char>(byte);
+        QVERIFY2(!(value >= 0x06F0 && value <= 0x06F9), "the cache stored Persian digits");
+    }
+
+    QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
 }
 
 void TestKernel::cleanup()

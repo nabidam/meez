@@ -146,6 +146,9 @@ void TestLocale::qmlStringsTranslate()
     requirePersian("CalendarCard", "Previous month");
     requirePersian("CalendarCard", "Today");
     requirePersian("NoteEditor", "Save");
+    requirePersian("WeatherCard", "Just now");
+    requirePersian("WeatherCard", "%1 min ago");
+    requirePersian("WeatherCard", "%1 h ago");
 
     // Exact strings for the two the picker and the toolbar must show.
     QCOMPARE(translate("Board", "Add widget"), QStringLiteral("افزودن ویجت"));

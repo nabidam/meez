@@ -71,6 +71,20 @@ Item {
         ? locale.digits(Number(root.reading.temperatureC).toFixed(1)) + "\u00B0" : ""
     readonly property string fetchedText: root.hasData && root.fetchedAtIso.length > 0
         ? qsTr("Fetched %1").arg(locale.timeLabel(root.fetchedAtIso)) : ""
+    // The age is the service's own arithmetic, formatted here: a reading that
+    // crossed the ten-minute window is visible as old even before a refresh fails,
+    // and its digits are Persian in fa (R4). No timer and no clock live in the card.
+    readonly property int ageSeconds: root.reading.ageSeconds !== undefined
+                                      ? Number(root.reading.ageSeconds) : -1
+    readonly property string ageText: {
+        if (!root.hasData || root.ageSeconds < 0)
+            return ""
+        if (root.ageSeconds < 60)
+            return qsTr("Just now")
+        if (root.ageSeconds < 3600)
+            return qsTr("%1 min ago").arg(locale.digits(String(Math.floor(root.ageSeconds / 60))))
+        return qsTr("%1 h ago").arg(locale.digits(String(Math.floor(root.ageSeconds / 3600))))
+    }
 
     Accessible.role: Accessible.Grouping
     Accessible.name: root.label.length > 0 ? root.label : qsTr("Weather")
@@ -240,6 +254,17 @@ Item {
                 width: parent.width
                 visible: root.fetchedText.length > 0
                 text: root.fetchedText
+                color: theme.muted
+                font.pixelSize: 12
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignLeft
+            }
+
+            Text {
+                objectName: "weatherAge"
+                width: parent.width
+                visible: root.ageText.length > 0
+                text: root.ageText
                 color: theme.muted
                 font.pixelSize: 12
                 elide: Text.ElideRight

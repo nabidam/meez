@@ -11,3 +11,4 @@ subject carries `[002-m4/Ux]`. Branch: `002-m4`. Units with no row have not star
 | U2 | done | 2026-12-24 | Command card and service |
 | F1 | done | 2026-12-24 | Weather: total timeout, shared expectCurrent suite with canary, superseded reply honesty (U1 review) |
 | F2 | done | 2026-12-24 | Command: hidden board kills the running group; byte-capped validation is visible (U2 review) |
+| U3 | done | 2026-12-24 | Weather hardening, aging, honest states, per-card cache ownership |

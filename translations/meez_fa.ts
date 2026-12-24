@@ -27,7 +27,7 @@
 <context>
     <name>Board</name>
     <message>
-        <location filename="../qml/Board.qml" line="+172"/>
+        <location filename="../qml/Board.qml" line="+177"/>
         <source>No free space for a copy.</source>
         <translation>جای خالی برای رونوشت نیست.</translation>
     </message>
@@ -245,7 +245,7 @@
         <translation>فرمانی برای اجرا وارد کنید.</translation>
     </message>
     <message>
-        <location line="+353"/>
+        <location line="+357"/>
         <source>The command timed out after 5 seconds.</source>
         <translation>فرمان پس از 5 ثانیه زمانش به پایان رسید.</translation>
     </message>
@@ -821,7 +821,22 @@
         <translation>%1 دریافت شد</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location line="+10"/>
+        <source>Just now</source>
+        <translation>همین حالا</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>%1 min ago</source>
+        <translation>%1 دقیقه پیش</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>%1 h ago</source>
+        <translation>%1 ساعت پیش</translation>
+    </message>
+    <message>
+        <location line="+4"/>
         <location line="+27"/>
         <source>Weather</source>
         <translation>آب‌وهوا</translation>
@@ -852,7 +867,7 @@
         <translation>در حال بارگذاری…</translation>
     </message>
     <message>
-        <location line="+72"/>
+        <location line="+83"/>
         <source>Offline — showing the last reading.</source>
         <translation>بی‌اتصال — آخرین خوانش نمایش داده می‌شود.</translation>
     </message>
@@ -865,7 +880,7 @@
 <context>
     <name>WeatherService</name>
     <message>
-        <location filename="../src/services/WeatherService.cpp" line="+377"/>
+        <location filename="../src/services/WeatherService.cpp" line="+487"/>
         <location line="+9"/>
         <source>The weather service returned an error.</source>
         <translation>سرویس هوا خطا برگرداند.</translation>

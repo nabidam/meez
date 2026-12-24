@@ -21,12 +21,22 @@ namespace {
 
 // R1: a reading younger than ten minutes is reused without a request, and the
 // whole request has ten seconds, not merely ten idle seconds.
-constexpr int kTtlSeconds = 600;
 constexpr int kTimeoutMs = 10000;
+constexpr int kTtlSeconds = 600;
 
 QString isoNow()
 {
     return QDateTime::currentDateTime().toString(Qt::ISODate);
+}
+
+// The age of a reading in whole seconds, never negative: a corrupt or
+// future-dated stamp reads as zero, not as a made-up offset.
+qint64 ageSecondsOf(const QString &fetchedAtIso)
+{
+    const QDateTime fetched = QDateTime::fromString(fetchedAtIso, Qt::ISODate);
+    if (!fetched.isValid())
+        return -1;
+    return qMax<qint64>(0, fetched.secsTo(QDateTime::currentDateTime()));
 }
 
 } // namespace
@@ -36,11 +46,23 @@ int WeatherService::requestTimeoutMs()
     return kTimeoutMs;
 }
 
+int WeatherService::ttlSeconds()
+{
+    return kTtlSeconds;
+}
+
 WeatherService::WeatherService(QObject *parent)
     : QObject(parent)
     , m_manager(new QNetworkAccessManager(this))
     , m_base(QStringLiteral("https://api.open-meteo.com/v1/forecast"))
 {
+    // R1/R12: the one extra timer a visible board needs. It never fires while the
+    // board is hidden, because setActive(false) stops it along with any request.
+    m_agingTimer = new QTimer(this);
+    m_agingTimer->setInterval(m_agingIntervalMs);
+    connect(m_agingTimer, &QTimer::timeout, this, &WeatherService::ageCards);
+    if (m_active)
+        m_agingTimer->start();
 }
 
 WeatherService::~WeatherService() = default;
@@ -55,6 +77,25 @@ void WeatherService::setRequestTimeoutMs(int milliseconds)
 {
     if (milliseconds > 0)
         m_timeoutMs = milliseconds;
+}
+
+void WeatherService::setTtlSeconds(int seconds)
+{
+    if (seconds > 0)
+        m_ttlSeconds = seconds;
+}
+
+void WeatherService::setAgingIntervalMs(int milliseconds)
+{
+    if (milliseconds <= 0 || !m_agingTimer)
+        return;
+    m_agingIntervalMs = milliseconds;
+    m_agingTimer->setInterval(milliseconds);
+}
+
+bool WeatherService::agingTimerActive() const
+{
+    return m_agingTimer && m_agingTimer->isActive();
 }
 
 QString WeatherService::cacheDirectory()
@@ -84,13 +125,13 @@ bool WeatherService::validCoordinates(double latitude, double longitude)
            && latitude <= 90.0 && longitude >= -180.0 && longitude <= 180.0;
 }
 
-bool WeatherService::isFresh(const Entry &entry)
+bool WeatherService::isFresh(const Entry &entry) const
 {
     const QDateTime fetched = QDateTime::fromString(entry.fetchedAtIso, Qt::ISODate);
     if (!fetched.isValid())
         return false;
     const qint64 age = fetched.secsTo(QDateTime::currentDateTime());
-    return age >= 0 && age < kTtlSeconds;
+    return age >= 0 && age < m_ttlSeconds;
 }
 
 QString WeatherService::userAgent() const
@@ -152,6 +193,16 @@ void WeatherService::setLocation(const QString &cardId, const QString &label, do
     // reply is disconnected and dropped instead of publishing an error.
     cancelPending(entry);
 
+    // R12: a card owns exactly one cache entry. A coordinate change deletes the
+    // previous entry and only it, before the new one is hydrated, so a stale
+    // reading can never survive a move to another place.
+    if (!sameLocation && entry.hasLocation) {
+        const QString previous = cachePath(cardId, entry.latitude, entry.longitude);
+        const QString next = valid ? cachePath(cardId, latitude, longitude) : QString();
+        if (previous != next)
+            QFile::remove(previous);
+    }
+
     entry.label = label;
 
     if (!sameLocation) {
@@ -163,6 +214,7 @@ void WeatherService::setLocation(const QString &cardId, const QString &label, do
         entry.code = 0;
         entry.fetchedAtIso.clear();
         entry.observedAtIso.clear();
+        entry.lastAttemptIso.clear();
         entry.stale = false;
         entry.error.clear();
 
@@ -177,6 +229,21 @@ void WeatherService::setLocation(const QString &cardId, const QString &label, do
         maybeRefresh(cardId);
 }
 
+void WeatherService::removeCard(const QString &cardId)
+{
+    auto it = m_cards.find(cardId);
+    if (it == m_cards.end())
+        return;
+
+    // R12: the card's own entry and cache file go with it; nothing belonging to
+    // another card, no note and no calendar file is touched.
+    cancelPending(*it);
+    if (it->hasLocation)
+        QFile::remove(cachePath(cardId, it->latitude, it->longitude));
+    m_cards.erase(it);
+    emit readingsChanged();
+}
+
 QVariantMap WeatherService::readingFor(const QString &cardId) const
 {
     const auto it = m_cards.constFind(cardId);
@@ -188,6 +255,7 @@ QVariantMap WeatherService::readingFor(const QString &cardId) const
             {QStringLiteral("code"), 0},
             {QStringLiteral("conditionKey"), QStringLiteral("unknown")},
             {QStringLiteral("fetchedAtIso"), QString()},
+            {QStringLiteral("ageSeconds"), -1},
             {QStringLiteral("stale"), false},
             {QStringLiteral("error"), QString()},
         };
@@ -201,6 +269,11 @@ QVariantMap WeatherService::readingFor(const QString &cardId) const
         {QStringLiteral("code"), entry.code},
         {QStringLiteral("conditionKey"), conditionKeyFor(entry.code)},
         {QStringLiteral("fetchedAtIso"), entry.fetchedAtIso},
+        // R4: the card formats this through Locale; the service never converts a
+        // digit. The age is computed here because the freshness comparison already
+        // owns "now", and the card must not keep a clock of its own.
+        {QStringLiteral("ageSeconds"),
+         entry.hasData ? ageSecondsOf(entry.fetchedAtIso) : qint64(-1)},
         {QStringLiteral("stale"), entry.stale},
         {QStringLiteral("error"), entry.error},
     };
@@ -270,15 +343,52 @@ void WeatherService::setActive(bool active)
 
     if (!active) {
         // R1/R12: nothing runs while the board is hidden. The abort is intentional,
-        // so the reply is disconnected first and can never mark the reading stale.
+        // so the reply is disconnected first and can never mark the reading stale,
+        // and the aging timer stops: a hidden board has no weather timer at all.
+        if (m_agingTimer)
+            m_agingTimer->stop();
         for (Entry &entry : m_cards)
             cancelPending(entry);
         return;
     }
 
+    startAgingTimer();
     const QStringList ids = m_cards.keys();
     for (const QString &cardId : ids)
         maybeRefresh(cardId);
+}
+
+void WeatherService::startAgingTimer()
+{
+    if (m_active && m_agingTimer && !m_agingTimer->isActive())
+        m_agingTimer->start();
+}
+
+void WeatherService::ageCards()
+{
+    // R1: a visible board refreshes a reading that crossed the TTL. A visible but
+    // unfocused board is active too, because the binding follows visibility, so
+    // this runs whenever the card is on screen. A failed or missing reading is
+    // retried no more often than one TTL (lastAttemptIso), which keeps the timer
+    // from hammering a dead network.
+    if (!m_active)
+        return;
+
+    const QStringList ids = m_cards.keys();
+    const QDateTime now = QDateTime::currentDateTime();
+    for (const QString &cardId : ids) {
+        auto it = m_cards.find(cardId);
+        if (it == m_cards.end() || !it->hasLocation || it->pending)
+            continue;
+        if (it->hasData && isFresh(it.value()))
+            continue;
+        if (!it->lastAttemptIso.isEmpty()) {
+            const QDateTime attempt = QDateTime::fromString(it->lastAttemptIso, Qt::ISODate);
+            if (attempt.isValid() && attempt.secsTo(now) < m_ttlSeconds)
+                continue;
+        }
+        startRequest(cardId);
+    }
 }
 
 void WeatherService::startRequest(const QString &cardId)
@@ -288,8 +398,7 @@ void WeatherService::startRequest(const QString &cardId)
         return;
 
     Entry &entry = it.value();
-    QUrl url = m_base;
-    QUrlQuery query;
+    QUrl url = m_base;    QUrlQuery query;
     // Exactly the four documented parameters; nothing else leaves the machine.
     query.addQueryItem(QStringLiteral("latitude"), QString::number(entry.latitude, 'f', 6));
     query.addQueryItem(QStringLiteral("longitude"), QString::number(entry.longitude, 'f', 6));
@@ -306,6 +415,7 @@ void WeatherService::startRequest(const QString &cardId)
 
     QNetworkReply *reply = m_manager->get(request);
     entry.pending = reply;
+    entry.lastAttemptIso = isoNow();
 
     // R1: the request has ten seconds in total, from start to finish. A server that
     // trickles one byte at a time resets every inactivity timeout, so this timer

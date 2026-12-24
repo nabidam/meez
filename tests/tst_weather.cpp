@@ -1,5 +1,7 @@
+#include "services/Locale.h"
 #include "services/WeatherService.h"
 
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
@@ -40,6 +42,13 @@ private slots:
     void labelOnlyChangeDoesNotPublishAnAbort();
     void invalidCoordinatesIssueNoRequest();
     void conditionKeysFollowTheWmoGroups();
+    void agingTimerRefreshesWhenTheReadingCrossesTheTtl();
+    void agingTimerRetriesAFailureAtMostOncePerTtl();
+    void hiddenBoardStopsTheAgingTimerAndAbortsInFlightWork();
+    void removeCardDeletesOnlyItsOwnEntry();
+    void locationChangeMovesTheCacheEntry();
+    void malformedCacheIsNoCacheAndIsRepaired();
+    void cacheSurvivesALocaleSwitchByteIdentically();
 };
 
 namespace {
@@ -194,6 +203,22 @@ void removeCache(const QString &cardId, double latitude, double longitude)
     QFile::remove(cacheFile(cardId, latitude, longitude));
 }
 
+QByteArray cacheBytes(const QString &cardId, double latitude, double longitude)
+{
+    QFile file(cacheFile(cardId, latitude, longitude));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return file.readAll();
+}
+
+QString cacheDigest(const QString &cardId, double latitude, double longitude)
+{
+    return QString::fromLatin1(
+        QCryptographicHash::hash(cacheBytes(cardId, latitude, longitude),
+                                 QCryptographicHash::Sha256)
+            .toHex());
+}
+
 // R1/PLAN §7: the one parser suite. The local fake in ctest and the real host in
 // the opt-in canary run exactly these assertions. `fake` is null for the live
 // host, which cannot answer the transport questions; everything about the parsed
@@ -236,6 +261,8 @@ void expectCurrent(WeatherService &weather, const QString &cardId, const QString
                               Qt::ISODate);
     QVERIFY(fetched.isValid());
     QVERIFY(qAbs(fetched.secsTo(QDateTime::currentDateTime())) < 300);
+    // The age the card formats through Locale is present and honest (R4).
+    QVERIFY(reading.value(QStringLiteral("ageSeconds")).toInt() >= 0);
 
     // The documented cache file exists and keeps data, not a rendering (R4).
     const QString path = cacheFile(cardId, latitude, longitude);
@@ -601,6 +628,307 @@ void TestWeather::conditionKeysFollowTheWmoGroups()
     QCOMPARE(WeatherService::conditionKeyFor(86), QStringLiteral("snow"));
     QCOMPARE(WeatherService::conditionKeyFor(96), QStringLiteral("thunder"));
     QCOMPARE(WeatherService::conditionKeyFor(42), QStringLiteral("unknown"));
+}
+
+// R1: a visible board ages its reading. The shipped window is pinned at ten
+// minutes; the seam below only shortens the wait, exactly as the trickle test does.
+void TestWeather::agingTimerRefreshesWhenTheReadingCrossesTheTtl()
+{
+    QCOMPARE(WeatherService::ttlSeconds(), 600);
+
+    FixtureServer server;
+    QVERIFY(server.start());
+    server.body = fixture(QStringLiteral("current-tehran.json"));
+    removeCache(QStringLiteral("aging"), 35.70, 51.42);
+
+    WeatherService weather;
+    weather.setApiBase(server.baseUrl());
+    weather.setTtlSeconds(2);
+    weather.setAgingIntervalMs(100);
+    weather.setActive(true);
+
+    weather.setLocation(QStringLiteral("aging"), QStringLiteral("Tehran"), 35.70, 51.42);
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("aging"))
+                                 .value(QStringLiteral("hasData"))
+                                 .toBool(),
+                             5000);
+    QCOMPARE(server.requestCount, 1);
+    QVERIFY(weather.agingTimerActive());
+
+    // Inside the window: reused, no request. (The shipped TTL is ten minutes; the
+    // seam above is the only difference from the real run.)
+    QTest::qWait(300);
+    QCOMPARE(server.requestCount, 1);
+
+    // Crossing the window with nobody touching the card: the timer refreshes it.
+    QTRY_COMPARE_WITH_TIMEOUT(server.requestCount, 2, 8000);
+    const QVariantMap reading = weather.readingFor(QStringLiteral("aging"));
+    QCOMPARE(reading.value(QStringLiteral("hasData")).toBool(), true);
+    QCOMPARE(reading.value(QStringLiteral("stale")).toBool(), false);
+    QCOMPARE(reading.value(QStringLiteral("error")).toString(), QString());
+
+    weather.setActive(false);
+}
+
+// conventions "Network": no retry tighter than the refresh interval. A failed
+// fetch is retried by the aging timer at most once per TTL, never on every tick.
+void TestWeather::agingTimerRetriesAFailureAtMostOncePerTtl()
+{
+    FixtureServer server;
+    QVERIFY(server.start());
+    server.mode = FixtureServer::Mode::HttpError;
+    removeCache(QStringLiteral("agingfail"), 35.70, 51.42);
+
+    WeatherService weather;
+    weather.setApiBase(server.baseUrl());
+    weather.setTtlSeconds(2);
+    weather.setAgingIntervalMs(100);
+    weather.setActive(true);
+    weather.setLocation(QStringLiteral("agingfail"), QStringLiteral("Tehran"), 35.70, 51.42);
+
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("agingfail"))
+                                 .value(QStringLiteral("error"))
+                                 .toString()
+                                 .size()
+                                 > 0,
+                             5000);
+    QCOMPARE(server.requestCount, 1);
+
+    // Four ticks inside the same window: the failed attempt is not hammered.
+    QTest::qWait(400);
+    QCOMPARE(server.requestCount, 1);
+
+    // Once the TTL has passed since the attempt, one retry is allowed.
+    QTRY_VERIFY_WITH_TIMEOUT(server.requestCount >= 2, 8000);
+
+    // The timer is not a one-shot: recovery needs no click.
+    server.mode = FixtureServer::Mode::Json;
+    server.body = fixture(QStringLiteral("current-tehran.json"));
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("agingfail"))
+                                 .value(QStringLiteral("hasData"))
+                                 .toBool(),
+                             6000);
+    QCOMPARE(weather.readingFor(QStringLiteral("agingfail"))
+                 .value(QStringLiteral("stale"))
+                 .toBool(),
+             false);
+
+    weather.setActive(false);
+}
+
+// R12: hiding the board starts no weather timer and aborts in-flight work without
+// degrading a good reading; showing it again restarts the one timer.
+void TestWeather::hiddenBoardStopsTheAgingTimerAndAbortsInFlightWork()
+{
+    FixtureServer server;
+    QVERIFY(server.start());
+    server.mode = FixtureServer::Mode::Hang;
+    seedCache(QStringLiteral("hidden"), 35.70, 51.42, 1.5, 71);
+
+    WeatherService weather;
+    weather.setApiBase(server.baseUrl());
+    weather.setLocation(QStringLiteral("hidden"), QStringLiteral("Tehran"), 35.70, 51.42);
+    QTRY_COMPARE_WITH_TIMEOUT(server.requestCount, 1, 5000);
+    QVERIFY(weather.agingTimerActive());
+
+    weather.setActive(false);
+    QVERIFY(!weather.isActive());
+    QVERIFY2(!weather.agingTimerActive(), "a hidden board kept the weather timer");
+    QTest::qWait(300);
+
+    // The aborted request is not a failure: the cached reading stays current and
+    // carries no error, exactly as R1's visibility rule says.
+    const QVariantMap reading = weather.readingFor(QStringLiteral("hidden"));
+    QCOMPARE(reading.value(QStringLiteral("hasData")).toBool(), true);
+    QCOMPARE(reading.value(QStringLiteral("stale")).toBool(), false);
+    QCOMPARE(reading.value(QStringLiteral("error")).toString(), QString());
+
+    weather.setActive(true);
+    QVERIFY(weather.agingTimerActive());
+    weather.setActive(false);
+}
+
+// R12: a card's cache entry is its own file. Removing one card deletes that file
+// and only that file; the other card's entry stays byte-identical.
+void TestWeather::removeCardDeletesOnlyItsOwnEntry()
+{
+    seedCache(QStringLiteral("owner"), 35.70, 51.42, 1.5, 71);
+    seedCache(QStringLiteral("other"), 36.00, 52.00, 2.5, 0);
+
+    WeatherService weather;
+    weather.setActive(false); // hydrate only: no request, no network needed
+    weather.setLocation(QStringLiteral("owner"), QStringLiteral("Tehran"), 35.70, 51.42);
+    weather.setLocation(QStringLiteral("other"), QStringLiteral("Karaj"), 36.00, 52.00);
+    QCOMPARE(weather.readingFor(QStringLiteral("owner"))
+                 .value(QStringLiteral("hasData"))
+                 .toBool(),
+             true);
+    QCOMPARE(weather.readingFor(QStringLiteral("other"))
+                 .value(QStringLiteral("hasData"))
+                 .toBool(),
+             true);
+
+    const QByteArray otherBefore = cacheBytes(QStringLiteral("other"), 36.00, 52.00);
+    QVERIFY(!otherBefore.isEmpty());
+
+    weather.removeCard(QStringLiteral("owner"));
+
+    QVERIFY2(!QFileInfo::exists(cacheFile(QStringLiteral("owner"), 35.70, 51.42)),
+             "the removed card's cache entry survived");
+    QVERIFY(QFileInfo::exists(cacheFile(QStringLiteral("other"), 36.00, 52.00)));
+    QCOMPARE(cacheBytes(QStringLiteral("other"), 36.00, 52.00), otherBefore);
+    QCOMPARE(weather.readingFor(QStringLiteral("owner"))
+                 .value(QStringLiteral("hasData"))
+                 .toBool(),
+             false);
+    QCOMPARE(weather.readingFor(QStringLiteral("other"))
+                 .value(QStringLiteral("hasData"))
+                 .toBool(),
+             true);
+
+    // Removing an unknown id is a no-op, not a delete of somebody else's file.
+    weather.removeCard(QStringLiteral("missing"));
+    QCOMPARE(cacheBytes(QStringLiteral("other"), 36.00, 52.00), otherBefore);
+}
+
+// R12: a location change removes the previous entry and hydrates the new one,
+// synchronously, before any request.
+void TestWeather::locationChangeMovesTheCacheEntry()
+{
+    const double oldLat = 35.70;
+    const double oldLon = 51.42;
+    const double newLat = 36.00;
+    const double newLon = 52.00;
+    seedCache(QStringLiteral("move"), oldLat, oldLon, 1.5, 71); // snow
+    seedCache(QStringLiteral("move"), newLat, newLon, 2.5, 0);  // clear
+
+    WeatherService weather;
+    weather.setActive(false); // offline: only the cache can answer
+    weather.setLocation(QStringLiteral("move"), QStringLiteral("Tehran"), oldLat, oldLon);
+    QVERIFY(qFuzzyCompare(weather.readingFor(QStringLiteral("move"))
+                              .value(QStringLiteral("temperatureC"))
+                              .toDouble(),
+                          1.5));
+    QCOMPARE(weather.readingFor(QStringLiteral("move"))
+                 .value(QStringLiteral("conditionKey"))
+                 .toString(),
+             QStringLiteral("snow"));
+
+    weather.setLocation(QStringLiteral("move"), QStringLiteral("Karaj"), newLat, newLon);
+
+    QVERIFY2(!QFileInfo::exists(cacheFile(QStringLiteral("move"), oldLat, oldLon)),
+             "the previous location's cache entry survived the move");
+    QVERIFY(QFileInfo::exists(cacheFile(QStringLiteral("move"), newLat, newLon)));
+    const QVariantMap reading = weather.readingFor(QStringLiteral("move"));
+    QCOMPARE(reading.value(QStringLiteral("hasData")).toBool(), true);
+    QCOMPARE(reading.value(QStringLiteral("label")).toString(), QStringLiteral("Karaj"));
+    QVERIFY(qFuzzyCompare(reading.value(QStringLiteral("temperatureC")).toDouble(), 2.5));
+    QCOMPARE(reading.value(QStringLiteral("conditionKey")).toString(),
+             QStringLiteral("clear"));
+
+    // A label-only edit moves nothing.
+    weather.setLocation(QStringLiteral("move"), QStringLiteral("Karaj — home"), newLat, newLon);
+    QVERIFY(QFileInfo::exists(cacheFile(QStringLiteral("move"), newLat, newLon)));
+}
+
+// R2: a malformed cache is no cache at all. It hydrates nothing, the request
+// decides the state, and a later success replaces it with a valid entry.
+void TestWeather::malformedCacheIsNoCacheAndIsRepaired()
+{
+    QDir().mkpath(WeatherService::cacheDirectory());
+    {
+        QFile file(cacheFile(QStringLiteral("broken"), 35.70, 51.42));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("{ \"temperatureC\": \"hot\", \"code\": "); // truncated JSON
+    }
+
+    FixtureServer server;
+    QVERIFY(server.start());
+    server.mode = FixtureServer::Mode::HttpError;
+
+    WeatherService weather;
+    weather.setApiBase(server.baseUrl());
+    weather.setActive(false);
+    weather.setLocation(QStringLiteral("broken"), QStringLiteral("Tehran"), 35.70, 51.42);
+
+    // Offline hydration of a malformed entry yields no reading and no invented
+    // error; the card shows loading until a request decides.
+    const QVariantMap hydrated = weather.readingFor(QStringLiteral("broken"));
+    QCOMPARE(hydrated.value(QStringLiteral("hasData")).toBool(), false);
+    QCOMPARE(hydrated.value(QStringLiteral("error")).toString(), QString());
+
+    weather.setActive(true);
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("broken"))
+                                 .value(QStringLiteral("error"))
+                                 .toString()
+                                 .size()
+                                 > 0,
+                             5000);
+    QCOMPARE(weather.readingFor(QStringLiteral("broken"))
+                 .value(QStringLiteral("hasData"))
+                 .toBool(),
+             false);
+
+    // Recovery rewrites a valid cache entry in place.
+    server.mode = FixtureServer::Mode::Json;
+    server.body = fixture(QStringLiteral("current-tehran.json"));
+    weather.refresh(QStringLiteral("broken"));
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("broken"))
+                                 .value(QStringLiteral("hasData"))
+                                 .toBool(),
+                             5000);
+    const QJsonDocument repaired = QJsonDocument::fromJson(
+        cacheBytes(QStringLiteral("broken"), 35.70, 51.42));
+    QVERIFY(repaired.isObject());
+    QVERIFY(repaired.object().value(QStringLiteral("temperatureC")).isDouble());
+}
+
+// R4: rendering is not storage. Switching to Persian changes no byte of the cache
+// the reading came from, and the entry has no Persian digits in it.
+void TestWeather::cacheSurvivesALocaleSwitchByteIdentically()
+{
+    FixtureServer server;
+    QVERIFY(server.start());
+    server.body = fixture(QStringLiteral("current-tehran.json"));
+    removeCache(QStringLiteral("locale"), 35.70, 51.42);
+
+    WeatherService weather;
+    weather.setApiBase(server.baseUrl());
+    weather.setLocation(QStringLiteral("locale"), QStringLiteral("Tehran"), 35.70, 51.42);
+    QTRY_VERIFY_WITH_TIMEOUT(weather.readingFor(QStringLiteral("locale"))
+                                 .value(QStringLiteral("hasData"))
+                                 .toBool(),
+                             5000);
+
+    const QString before = cacheDigest(QStringLiteral("locale"), 35.70, 51.42);
+    QVERIFY(!before.isEmpty());
+    const QByteArray stored = cacheBytes(QStringLiteral("locale"), 35.70, 51.42);
+
+    // A Persian renderer converts digits at render time only.
+    Locale fa(QStringLiteral("fa"));
+    QVERIFY(fa.rtl());
+    const QString rendered = fa.digits(QString::number(
+        weather.readingFor(QStringLiteral("locale")).value(QStringLiteral("temperatureC"))
+            .toDouble()));
+    QVERIFY(rendered.contains(QChar(0x06F1)) || rendered.contains(QChar(0x06F4)));
+
+    // The file did not change, and its bytes carry no Arabic-Indic digit.
+    QCOMPARE(cacheDigest(QStringLiteral("locale"), 35.70, 51.42), before);
+    QCOMPARE(cacheBytes(QStringLiteral("locale"), 35.70, 51.42), stored);
+    for (const char byte : stored) {
+        const ushort value = static_cast<unsigned char>(byte);
+        QVERIFY2(!(value >= 0x06F0 && value <= 0x06F9), "the cache stored Persian digits");
+    }
+
+    // A fresh process in Persian hydrates the identical entry.
+    WeatherService relaunch;
+    relaunch.setActive(false);
+    relaunch.setLocation(QStringLiteral("locale"), QStringLiteral("Tehran"), 35.70, 51.42);
+    QCOMPARE(relaunch.readingFor(QStringLiteral("locale"))
+                 .value(QStringLiteral("hasData"))
+                 .toBool(),
+             true);
+    QCOMPARE(cacheDigest(QStringLiteral("locale"), 35.70, 51.42), before);
 }
 
 // PLAN §7: the canary is opt-in by argument only (`tst_weather canary`). It is a

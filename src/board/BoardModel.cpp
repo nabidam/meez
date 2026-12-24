@@ -363,11 +363,14 @@ bool BoardModel::removeWidget(int index)
     if (index < 0 || index >= m_widgets.size())
         return false;
 
+    const WidgetInstance removed = m_widgets.at(index);
+
     beginRemoveRows({}, index, index);
     m_widgets.removeAt(index);
     endRemoveRows();
     emit countChanged();
     emit layoutEdited();
+    emit widgetRemoved(removed.type, removed.id);
     return true;
 }
 
