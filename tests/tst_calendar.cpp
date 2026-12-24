@@ -44,7 +44,9 @@ private slots:
     void monthViewPinsJalaliEsfand();
     void monthNavigationChainsAcrossYearBoundaries();
     void monthViewCountsEventsPerLocalDay();
-    void monthViewReportsItsWindow();
+    void monthViewExpandsFarMonthOnDemand();
+    void monthViewExpansionCachesUntilReload();
+    void monthViewOutsideRangeOnlyWhenUnreadable();
     void exdateIsExcluded();
     void recurrenceIdReplacesOneOccurrence();
     void malformedFileIsIsolated();
@@ -778,49 +780,169 @@ void TestCalendar::monthNavigationChainsAcrossYearBoundaries()
     QCOMPARE(inMonthCount(esfandAgain), 29);
 }
 
-void TestCalendar::monthViewReportsItsWindow()
+void TestCalendar::monthViewExpandsFarMonthOnDemand()
 {
-    // R10: the card must not dress an unseen month up as an empty one. load()
-    // materializes today-365 … today+730 and monthView() reports that span; an
-    // anchor outside it is flagged instead of answered with 0 events per cell.
+    // R9: a scratch event three years out (never a committed date-pinned fixture)
+    // must appear when the card navigates there, and the current month must be
+    // unchanged on the way back.
     QTemporaryDir temp;
     QVERIFY(temp.isValid());
 
-    CalendarService service({temp.path()});
     const QDate today = QDate::currentDate();
+    const QDate far = today.addYears(3);
+    QVERIFY(far > today.addDays(730)); // fully beyond the materialized window
+    const QString farTitle = QStringLiteral("Far-future planning");
+    QVERIFY(!writeCalendar(
+                 temp.path(), QStringLiteral("far.ics"),
+                 eventBlock(QStringLiteral("far-uid"),
+                            QStringLiteral("DTSTART:%1\r\n").arg(stampUtc(far, QTime(9, 0))),
+                            QStringLiteral("DTEND:%1\r\n").arg(stampUtc(far, QTime(10, 0))),
+                            farTitle)).isEmpty());
 
+    CalendarService service({temp.path()});
+    QVERIFY(service.lastError().isEmpty());
+    QCOMPARE(service.eventCount(), 0); // nothing in the base window yet
+
+    const QString todayIso = today.toString(Qt::ISODate);
     const QVariantMap current =
-        service.monthView(today.toString(Qt::ISODate), QStringLiteral("gregorian"),
-                          today.dayOfWeek(), today.toString(Qt::ISODate));
-    QVERIFY(!current.isEmpty());
+        service.monthView(todayIso, QStringLiteral("gregorian"), 1, todayIso);
     QCOMPARE(current.value(QStringLiteral("outsideRange")).toBool(), false);
     QCOMPARE(current.value(QStringLiteral("rangeStartIso")).toString(),
              today.addDays(-365).toString(Qt::ISODate));
     QCOMPARE(current.value(QStringLiteral("rangeEndIso")).toString(),
              today.addDays(730).toString(Qt::ISODate));
 
-    // Inside the far edge, still answered normally.
-    const QDate inside = today.addDays(700);
-    const QVariantMap near =
-        service.monthView(inside.toString(Qt::ISODate), QStringLiteral("gregorian"),
-                          today.dayOfWeek(), today.toString(Qt::ISODate));
-    QCOMPARE(near.value(QStringLiteral("outsideRange")).toBool(), false);
+    const auto countOn = [](const QVariantMap &view, const QDate &date) {
+        for (const QVariant &value : cellsOf(view)) {
+            const QVariantMap cell = value.toMap();
+            if (cell.value(QStringLiteral("iso")).toString() == date.toString(Qt::ISODate))
+                return cell.value(QStringLiteral("eventCount")).toInt();
+        }
+        return -1;
+    };
 
-    // Beyond the horizon: flagged, and the grid is still a real 42-cell month.
-    const QDate beyond = today.addMonths(30);
-    const QVariantMap far =
-        service.monthView(beyond.toString(Qt::ISODate), QStringLiteral("gregorian"),
-                          today.dayOfWeek(), today.toString(Qt::ISODate));
+    // Navigate to the far month: real cells, the event marker, and no range flag.
+    const QVariantMap farView = service.monthView(
+        far.toString(Qt::ISODate), QStringLiteral("gregorian"), 1, todayIso);
+    QCOMPARE(farView.value(QStringLiteral("year")).toInt(), far.year());
+    QCOMPARE(farView.value(QStringLiteral("month")).toInt(), far.month());
+    QCOMPARE(farView.value(QStringLiteral("outsideRange")).toBool(), false);
+    QCOMPARE(cellsOf(farView).size(), 42);
+    QCOMPARE(inMonthCount(farView), far.daysInMonth());
+    QCOMPARE(countOn(farView, far), 1);
+    QCOMPARE(titles(service.eventsForDay(far.toString(Qt::ISODate))),
+             QStringList{farTitle});
+    QCOMPARE(service.eventCount(), 1); // the expanded occurrence joined the cache
+
+    // Back to today: the same view as before the expansion, with no far marker.
+    const QVariantMap back =
+        service.monthView(todayIso, QStringLiteral("gregorian"), 1, todayIso);
+    QCOMPARE(back, current);
+    QCOMPARE(countOn(back, far), -1);
+}
+
+void TestCalendar::monthViewExpansionCachesUntilReload()
+{
+    // R9: one bounded expansion per requested month, invalidated by the existing
+    // watcher/revision path. A rewrite with no event loop between views proves the
+    // second view did not re-parse; the watcher then makes it re-read.
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    const QDate today = QDate::currentDate();
+    const QDate far = today.addYears(3);
+    const QString firstTitle = QStringLiteral("Far original");
+    const QString rewrittenTitle = QStringLiteral("Far rewritten");
+
+    const auto writeFar = [&temp, far](const QString &title) {
+        return writeCalendar(
+            temp.path(), QStringLiteral("far.ics"),
+            eventBlock(QStringLiteral("far-uid"),
+                       QStringLiteral("DTSTART:%1\r\n").arg(stampUtc(far, QTime(9, 0))),
+                       QStringLiteral("DTEND:%1\r\n").arg(stampUtc(far, QTime(10, 0))),
+                       title));
+    };
+    QVERIFY(!writeFar(firstTitle).isEmpty());
+
+    CalendarService service({temp.path()});
+    const QString todayIso = today.toString(Qt::ISODate);
+    const int baseRevision = service.revision();
+
+    const QVariantMap first = service.monthView(
+        far.toString(Qt::ISODate), QStringLiteral("gregorian"), 1, todayIso);
+    QCOMPARE(titles(service.eventsForDay(far.toString(Qt::ISODate))),
+             QStringList{firstTitle});
+    const auto farMarker = [far](const QVariantMap &view) {
+        for (const QVariant &value : cellsOf(view)) {
+            const QVariantMap cell = value.toMap();
+            if (cell.value(QStringLiteral("iso")).toString() == far.toString(Qt::ISODate))
+                return cell.value(QStringLiteral("eventCount")).toInt();
+        }
+        return -1;
+    };
+    QCOMPARE(farMarker(first), 1);
+
+    // Same file, different event, no event loop in between: the cached month
+    // answers with the first expansion, so no parse ran for the second view.
+    QVERIFY(!writeFar(rewrittenTitle).isEmpty());
+    const QVariantMap cached = service.monthView(
+        far.toString(Qt::ISODate), QStringLiteral("gregorian"), 1, todayIso);
+    QCOMPARE(titles(service.eventsForDay(far.toString(Qt::ISODate))),
+             QStringList{firstTitle});
+    QCOMPARE(farMarker(cached), 1);
+    QCOMPARE(service.revision(), baseRevision); // asking for a month is not a reload
+
+    // The watcher reloads, clears the expanded month, and the next view re-reads.
+    QTRY_VERIFY_WITH_TIMEOUT(service.revision() > baseRevision, 5000);
+    const QVariantMap reloaded = service.monthView(
+        far.toString(Qt::ISODate), QStringLiteral("gregorian"), 1, todayIso);
+    QCOMPARE(reloaded.value(QStringLiteral("outsideRange")).toBool(), false);
+    QCOMPARE(titles(service.eventsForDay(far.toString(Qt::ISODate))),
+             QStringList{rewrittenTitle});
+    QCOMPARE(farMarker(reloaded), 1);
+}
+
+void TestCalendar::monthViewOutsideRangeOnlyWhenUnreadable()
+{
+    // R9: outsideRange no longer means "beyond the window"; it is true only when
+    // the expansion's files could not be read. An empty calendar still expands to
+    // a real, empty month.
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+
+    const QDate today = QDate::currentDate();
+    const QString todayIso = today.toString(Qt::ISODate);
+
+    const auto viewFar = [&todayIso](CalendarService &service, const QDate &date) {
+        return service.monthView(date.toString(Qt::ISODate), QStringLiteral("gregorian"), 1,
+                                 todayIso);
+    };
+
+    // A readable, empty directory: the far month is genuinely empty, not unseen.
+    CalendarService empty({temp.path()});
+    for (const QDate date : {today.addYears(3), today.addYears(-3)}) {
+        const QVariantMap view = viewFar(empty, date);
+        QCOMPARE(view.value(QStringLiteral("outsideRange")).toBool(), false);
+        QCOMPARE(cellsOf(view).size(), 42);
+        QCOMPARE(view.value(QStringLiteral("year")).toInt(), date.year());
+        QCOMPARE(view.value(QStringLiteral("month")).toInt(), date.month());
+    }
+
+    // A file that cannot be parsed: the expansion has nothing to read.
+    QTemporaryDir broken;
+    QVERIFY(broken.isValid());
+    QFile file(QDir(broken.path()).filePath(QStringLiteral("broken.ics")));
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n"
+               "UID:broken-uid\r\nSUMMARY:Unterminated\r\n");
+    file.close();
+
+    CalendarService unreadable({broken.path()});
+    QVERIFY(unreadable.lastError().contains(QStringLiteral("broken.ics")));
+    const QVariantMap far = viewFar(unreadable, today.addYears(3));
     QCOMPARE(far.value(QStringLiteral("outsideRange")).toBool(), true);
     QCOMPARE(cellsOf(far).size(), 42);
-    QCOMPARE(far.value(QStringLiteral("year")).toInt(), beyond.year());
-
-    // The same flag protects the past edge; the window is symmetric in intent.
-    const QVariantMap old =
-        service.monthView(today.addMonths(-18).toString(Qt::ISODate),
-                          QStringLiteral("gregorian"), today.dayOfWeek(),
-                          today.toString(Qt::ISODate));
-    QCOMPARE(old.value(QStringLiteral("outsideRange")).toBool(), true);
+    QVERIFY(unreadable.lastError().contains(QStringLiteral("broken.ics")));
 }
 
 void TestCalendar::monthViewCountsEventsPerLocalDay()
@@ -1293,22 +1415,27 @@ void TestCalendar::perfBudget()
     QVERIFY(writeLargeCalendar(temp.path(), 2000));
 
     const QString todayIso = QDate::currentDate().toString(Qt::ISODate);
+    const QString farIso = QDate::currentDate().addYears(3).toString(Qt::ISODate);
     QList<qint64> samples;
     bool sane = true;
 
-    // R11 measures the whole path: parse the 2,000 events, then one month view
-    // and one 7-day agenda on the result.
+    // R11/R9 measure the whole path: parse the 2,000 events, one month view, a
+    // far month that must be expanded on demand, and one 7-day agenda.
     auto measureOnce = [&]() -> qint64 {
         QElapsedTimer timer;
         timer.start();
         CalendarService service({temp.path()});
         const QVariantMap view =
             service.monthView(todayIso, QStringLiteral("gregorian"), 1, todayIso);
+        const QVariantMap far =
+            service.monthView(farIso, QStringLiteral("gregorian"), 1, todayIso);
         const QVariantList groups = service.agenda(todayIso, 7);
         const qint64 elapsed = timer.elapsed();
 
         sane = sane && service.eventCount() == 2000
                && view.value(QStringLiteral("cells")).toList().size() == 42
+               && far.value(QStringLiteral("cells")).toList().size() == 42
+               && far.value(QStringLiteral("outsideRange")).toBool() == false
                && groups.size() == 7;
         return elapsed;
     };
@@ -1333,7 +1460,7 @@ void TestCalendar::perfBudget()
     QList<qint64> sorted = samples;
     std::sort(sorted.begin(), sorted.end());
     const qint64 median = sorted.at(sorted.size() / 2);
-    qInfo("perfBudget: median %lld ms over %d runs (parse + month view + 7-day agenda)",
+    qInfo("perfBudget: median %lld ms over %d runs (parse + month views incl. expansion + agenda)",
           median, int(sorted.size()));
     QVERIFY2(median < 250,
              qPrintable(QStringLiteral("median %1 ms exceeds R11's 250 ms budget").arg(median)));

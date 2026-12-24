@@ -13,9 +13,10 @@ covered.
   opens a read-only draft instead of a blank editor that Save would overwrite.
 - **Calendar.** `CalendarService` reads `.ics` files or directories read-only, merges multiple paths,
   expands recurrences, and collapses duplicates by `uid` plus `recurrenceId` (all-day by date). Timed
-  events are materialized in system local time. Materialization is bounded; `monthView()` reports the
-  window it actually covers (`rangeStartIso`, `rangeEndIso`, `outsideRange`) and the card says so
-  instead of drawing a month it has not read.
+  events are materialized in system local time. Materialization is bounded; M3's `monthView()`
+  reported the window it actually covers (`rangeStartIso`, `rangeEndIso`, `outsideRange`) and the
+  card named it instead of drawing a month it had not read. M4/U5 replaced that sentence with
+  on-demand expansion of a far month (see `docs/06-architecture.md`).
 - **Cards.** `AgendaCard` lists 1–14 days with all-day rows first and no time on them; `CalendarCard`
   draws a Gregorian or Jalali month, event dots, the selected day's titles, today's outline, and
   mirrored chevrons.
@@ -83,8 +84,9 @@ unexercised; both are now checked live. The earlier pointer-injection limit did 
 
 ## Open after M3
 
-- Calendar materialization stays bounded; on-demand expansion for a month outside the window is M4
-  work. The card now names the window instead of pretending the month is empty.
+- Calendar materialization stays bounded; M4/U5 now expands a month outside the window on demand
+  from the same files, caches it, and invalidates it through the existing watcher revision. The card
+  no longer names the window.
 - M4 deferrals from the branch review: roving focus across the 42 tab stops, Tab reaching cards behind
   the settings dim, and the full Orca pass.
 - ADR-011 is unchanged: the soft 14-day dogfood gate's verdict is still due **2027-01-05**, and M3's

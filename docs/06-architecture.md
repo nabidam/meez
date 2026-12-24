@@ -238,11 +238,14 @@ and config migration and locale switches leave every pre-existing note and `.ics
 (R12). Notes and calendar are files the user can read, edit and diff without Meez.
 
 Recurrences are expanded once, when the calendar files are read, across
-`today − 365 … today + 730`. The query methods read no clock of their own: `monthView()` reports that
-span (`rangeStartIso`/`rangeEndIso`) and flags a month outside it (`outsideRange`), and the card shows
-"This month is outside the loaded calendar range." instead of an empty grid, so a month the cache
-cannot see is never presented as one with no events. Widening or removing that horizon is a change to
-`CalendarService`, not to the card.
+`today − 365 … today + 730`. A month outside that window is expanded on demand from the same `.ics`
+files the first time `monthView()` asks for it, cached by calendar system and month, and cleared by
+the same reload and watcher revision that refreshes the window (R9). The query methods read no clock
+of their own: `monthView()` still reports the base span (`rangeStartIso`/`rangeEndIso`), while
+`outsideRange` is true only when the expanded month's files could not be read. A readable month is
+therefore shown as a real month, empty or not, and the card has no separate "outside the loaded
+range" sentence. Widening or removing the base horizon is a change to `CalendarService`, not to the
+card.
 
 ---
 

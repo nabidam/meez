@@ -96,11 +96,6 @@
     </message>
     <message>
         <location line="+4"/>
-        <source>This month is outside the loaded calendar range.</source>
-        <translation>این ماه بیرون از بازهٔ تقویم بارگذاری‌شده است.</translation>
-    </message>
-    <message>
-        <location line="+2"/>
         <source>No calendar events yet.</source>
         <translation>هنوز رویدادی در تقویم نیست.</translation>
     </message>
@@ -155,22 +150,22 @@
 <context>
     <name>CalendarService</name>
     <message>
-        <location filename="../src/services/CalendarService.cpp" line="+160"/>
+        <location filename="../src/services/CalendarService.cpp" line="+173"/>
         <source>Calendar path must be absolute: %1</source>
         <translation>مسیر تقویم باید مطلق باشد: %1</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+10"/>
         <source>Calendar path not found: %1</source>
         <translation>مسیر تقویم پیدا نشد: %1</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+16"/>
         <source>Calendar path is not a file or directory: %1</source>
         <translation>مسیر تقویم نه فایل است نه پوشه: %1</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+20"/>
         <source>Could not read calendar file: %1</source>
         <translation>فایل تقویم خوانده نشد: %1</translation>
     </message>

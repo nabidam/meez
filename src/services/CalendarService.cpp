@@ -123,6 +123,13 @@ void CalendarService::rebuildWatches()
         const QFileInfo info(path);
         if (info.isDir()) {
             m_watcher->addPath(path);
+            // A directory watch reports added and removed children, not a child
+            // rewritten in place. Watch each .ics too, so editing one invalidates
+            // the window and any month expanded on demand (R9).
+            const QStringList entries =
+                QDir(path).entryList({QStringLiteral("*.ics")}, QDir::Files, QDir::Name);
+            for (const QString &entry : entries)
+                m_watcher->addPath(QDir(path).filePath(entry));
         } else {
             if (info.isFile())
                 m_watcher->addPath(path);
@@ -136,11 +143,14 @@ void CalendarService::rebuildWatches()
     }
 }
 
-void CalendarService::load()
+bool CalendarService::readRange(const QDate &fromDate, const QDate &toDate,
+                                QVector<Occurrence> &out, QStringList *errors) const
 {
-    m_events.clear();
+    if (!fromDate.isValid() || !toDate.isValid())
+        return false;
 
-    QStringList errors;
+    QStringList localErrors;
+    QStringList *errorSink = errors ? errors : &localErrors;
     const QString defaultDirectory = defaultCalendarDirectory();
 
     // One merged calendar: recurrence exceptions (RECURRENCE-ID) are resolved
@@ -153,11 +163,15 @@ void CalendarService::load()
     // it came from. Distinct occurrences of one recurring series stay distinct.
     QSet<QString> readFiles;
     QSet<QString> mergedIdentities;
+    int filesSeen = 0;
+    int filesLoaded = 0;
+    int pathErrors = 0;
 
     for (const QString &configured : m_paths) {
         if (!QDir::isAbsolutePath(configured)
             || configured.split(QLatin1Char('/')).contains(QLatin1String(".."))) {
-            errors.append(tr("Calendar path must be absolute: %1").arg(configured));
+            errorSink->append(tr("Calendar path must be absolute: %1").arg(configured));
+            ++pathErrors;
             continue;
         }
 
@@ -166,7 +180,8 @@ void CalendarService::load()
                 // The default directory is ours to create; an explicit path is not.
                 QDir().mkpath(configured);
             } else {
-                errors.append(tr("Calendar path not found: %1").arg(configured));
+                errorSink->append(tr("Calendar path not found: %1").arg(configured));
+                ++pathErrors;
                 continue;
             }
         }
@@ -181,7 +196,8 @@ void CalendarService::load()
         } else if (info.isFile()) {
             files.append(configured);
         } else {
-            errors.append(tr("Calendar path is not a file or directory: %1").arg(configured));
+            errorSink->append(tr("Calendar path is not a file or directory: %1").arg(configured));
+            ++pathErrors;
             continue;
         }
 
@@ -193,15 +209,17 @@ void CalendarService::load()
             if (readFiles.contains(identity))
                 continue;
             readFiles.insert(identity);
+            ++filesSeen;
 
             KCalendarCore::Calendar::Ptr single(
                 new KCalendarCore::MemoryCalendar(QTimeZone::systemTimeZone()));
             KCalendarCore::ICalFormat format;
             if (!format.load(single, file)) {
                 // A broken file is isolated: name it and keep the good ones.
-                errors.append(tr("Could not read calendar file: %1").arg(file));
+                errorSink->append(tr("Could not read calendar file: %1").arg(file));
                 continue;
             }
+            ++filesLoaded;
             for (const KCalendarCore::Event::Ptr &event : single->events()) {
                 const QDateTime recurrenceId = event->recurrenceId();
                 // All-day recurrence ids are dates, not instants; a UTC-normalised
@@ -222,11 +240,8 @@ void CalendarService::load()
         }
     }
 
-    const QDate today = QDate::currentDate();
-    m_windowFrom = today.addDays(-kPastDays);
-    m_windowTo = today.addDays(kFutureDays);
-    const QDateTime from(m_windowFrom, QTime(0, 0));
-    const QDateTime to(m_windowTo, QTime(23, 59, 59));
+    const QDateTime from(fromDate, QTime(0, 0));
+    const QDateTime to(toDate, QTime(23, 59, 59));
 
     if (!merged->events().isEmpty()) {
         KCalendarCore::OccurrenceIterator it(*merged, from, to);
@@ -257,9 +272,40 @@ void CalendarService::load()
                 occurrence.start = localDateTime(start);
                 occurrence.end = localDateTime(end);
             }
-            m_events.append(occurrence);
+            out.append(occurrence);
         }
     }
+
+    // No configured files at all (an empty directory) is a readable calendar; a
+    // file that failed to parse, or a path that could not be used, is not.
+    return filesLoaded > 0 || (filesSeen == 0 && pathErrors == 0);
+}
+
+QString CalendarService::occurrenceKey(const Occurrence &occurrence)
+{
+    const QString start = occurrence.allDay
+                              ? occurrence.start.date().toString(Qt::ISODate)
+                              : occurrence.start.toUTC().toString(Qt::ISODateWithMs);
+    return occurrence.uid + QLatin1Char('\n') + start;
+}
+
+void CalendarService::load()
+{
+    // The window and every on-demand month are one cache: a reload replaces both,
+    // so the watcher/timer revision invalidates expanded months for free (R9).
+    m_events.clear();
+    m_expandedMonths.clear();
+    m_expandedEvents.clear();
+    m_identities.clear();
+
+    const QDate today = QDate::currentDate();
+    m_windowFrom = today.addDays(-kPastDays);
+    m_windowTo = today.addDays(kFutureDays);
+
+    QStringList errors;
+    readRange(m_windowFrom, m_windowTo, m_events, &errors);
+    for (const Occurrence &occurrence : m_events)
+        m_identities.insert(occurrenceKey(occurrence));
 
     rebuildWatches();
     report(errors);
@@ -275,20 +321,25 @@ QVariantList CalendarService::eventsForDay(const QString &isoDate) const
         return result;
 
     QVector<const Occurrence *> matches;
-    for (const Occurrence &event : m_events) {
-        if (!event.start.isValid())
-            continue;
-        const QDate coverStart = event.start.date();
-        QDate coverEnd = coverStart;
-        if (event.end.isValid() && event.end > event.start) {
-            // All-day ends are inclusive in KCalendarCore; a timed end is exclusive.
-            coverEnd = event.allDay ? event.end.date() : event.end.addMSecs(-1).date();
+    const auto collect = [&day, &matches](const QVector<Occurrence> &events) {
+        for (const Occurrence &event : events) {
+            if (!event.start.isValid())
+                continue;
+            const QDate coverStart = event.start.date();
+            QDate coverEnd = coverStart;
+            if (event.end.isValid() && event.end > event.start) {
+                // All-day ends are inclusive in KCalendarCore; a timed end is exclusive.
+                coverEnd = event.allDay ? event.end.date() : event.end.addMSecs(-1).date();
+            }
+            if (coverEnd < coverStart)
+                coverEnd = coverStart;
+            if (day >= coverStart && day <= coverEnd)
+                matches.append(&event);
         }
-        if (coverEnd < coverStart)
-            coverEnd = coverStart;
-        if (day >= coverStart && day <= coverEnd)
-            matches.append(&event);
-    }
+    };
+    collect(m_events);
+    // Months expanded on demand (R9) answer the day and month queries too.
+    collect(m_expandedEvents);
 
     std::stable_sort(matches.begin(), matches.end(),
                      [](const Occurrence *a, const Occurrence *b) {
@@ -362,6 +413,42 @@ QVariantMap CalendarService::monthView(const QString &anchorIso, const QString &
     const int offset = (first.dayOfWeek() - weekStart + 7) % 7;
     const QDate gridStart = first.addDays(-offset);
 
+    const int monthLength = calendar.daysInMonth(month, year);
+    const QDate next = monthLength > 0 ? first.addDays(monthLength) : first.addMonths(1);
+    const QDate lastInMonth = next.addDays(-1);
+
+    // Padding covers the six leading/trailing out-of-month cells for any week
+    // start, so the cached month does not depend on the week-start argument.
+    const QDate expansionFrom = first.addDays(-7);
+    const QDate expansionTo = lastInMonth.addDays(7);
+
+    // R9: a month beyond the materialized window is read from the same files once,
+    // cached by system/year/month, and answered with real cells. A month inside
+    // the window never re-reads anything. outsideRange is reserved for a month
+    // whose files could not be read at all; an expanded empty month is empty.
+    const bool outsideWindow = !m_windowFrom.isValid() || !m_windowTo.isValid()
+                               || lastInMonth < m_windowFrom || first > m_windowTo;
+    bool outsideRange = false;
+    if (outsideWindow) {
+        const QString key = resolvedSystem + QLatin1Char(':') + QString::number(year)
+                            + QLatin1Char(':') + QString::number(month);
+        if (!m_expandedMonths.contains(key)) {
+            QVector<Occurrence> materialized;
+            QStringList ignoredErrors; // load() already owns the reported error state
+            const bool readable = readRange(expansionFrom, expansionTo, materialized,
+                                            &ignoredErrors);
+            for (const Occurrence &occurrence : materialized) {
+                const QString identity = occurrenceKey(occurrence);
+                if (m_identities.contains(identity))
+                    continue;
+                m_identities.insert(identity);
+                m_expandedEvents.append(occurrence);
+            }
+            m_expandedMonths.insert(key, !readable);
+        }
+        outsideRange = m_expandedMonths.value(key);
+    }
+
     QVariantList cells;
     cells.reserve(42);
     for (int index = 0; index < 42; ++index) {
@@ -377,15 +464,6 @@ QVariantMap CalendarService::monthView(const QString &anchorIso, const QString &
             {QStringLiteral("eventCount"), eventsForDay(iso).size()},
         });
     }
-
-    const int monthLength = calendar.daysInMonth(month, year);
-    const QDate next = monthLength > 0 ? first.addDays(monthLength) : first.addMonths(1);
-    const QDate lastInMonth = next.addDays(-1);
-
-    // The card must not present a month the cache cannot see as an empty month.
-    // The window comes from load(), never from a clock read here.
-    const bool outsideRange = !m_windowFrom.isValid() || !m_windowTo.isValid()
-                              || lastInMonth < m_windowFrom || first > m_windowTo;
 
     return {
         {QStringLiteral("system"), resolvedSystem},

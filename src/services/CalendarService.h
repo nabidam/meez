@@ -2,7 +2,9 @@
 
 #include <QDate>
 #include <QDateTime>
+#include <QHash>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -18,11 +20,12 @@ class QTimer;
 //
 // There is no second clock in the queries: the caller supplies "today" to
 // monthView(), and the agenda starts from the date it is given. Recurrences are
-// materialized once, in load(), across today-365 … today+730; monthView() reports
-// that window as rangeStartIso/rangeEndIso and sets outsideRange for an anchor it
-// cannot answer, so a month beyond it is never shown as an honestly empty one.
-// The five-minute timer only reloads the files, and stops while the window is
-// inactive.
+// materialized once, in load(), across today-365 … today+730. A month beyond that
+// window is expanded on demand from the same files, cached until the next reload,
+// and answered with real cells (R9). outsideRange is set only when those files
+// could not be read, so a month the service truly cannot see is never presented
+// as an empty one. The five-minute timer only reloads the files, and stops while
+// the window is inactive.
 class CalendarService : public QObject
 {
     Q_OBJECT
@@ -37,7 +40,7 @@ public:
     explicit CalendarService(const QStringList &paths, QObject *parent = nullptr);
 
     int revision() const { return m_revision; }
-    int eventCount() const { return m_events.size(); }
+    int eventCount() const { return m_events.size() + m_expandedEvents.size(); }
     QStringList paths() const { return m_paths; }
     QString lastError() const { return m_lastError; }
 
@@ -81,11 +84,26 @@ private:
     void rebuildWatches();
     void report(const QStringList &errors);
 
+    // Reads every configured path and materializes the occurrences covering
+    // [from, to] into `out`. Returns false only when sources existed but none
+    // could be read, which is what monthView() reports as outsideRange.
+    bool readRange(const QDate &from, const QDate &to, QVector<Occurrence> &out,
+                   QStringList *errors) const;
+    static QString occurrenceKey(const Occurrence &occurrence);
+
     QStringList m_paths;
     QVector<Occurrence> m_events;
-    // The span load() materialized. monthView() answers only inside it and says so
-    // for an anchor outside, so the card never implies "no events" for a month the
-    // service cannot see.
+    // Months expanded on demand (R9), keyed by resolved system/year/month. The
+    // value is true when the sources for that month could not be read. Both are
+    // cleared on every load(), so the existing revision/watcher path invalidates
+    // them with the window.
+    mutable QHash<QString, bool> m_expandedMonths;
+    mutable QVector<Occurrence> m_expandedEvents;
+    // uid + start identity across the window and every expanded month, so an
+    // event reached through two overlapping expansions is counted once.
+    mutable QSet<QString> m_identities;
+    // The span load() materialized. monthView() expands an anchor outside it on
+    // demand and uses outsideRange only when that expansion cannot read its files.
     QDate m_windowFrom;
     QDate m_windowTo;
     QString m_lastError;

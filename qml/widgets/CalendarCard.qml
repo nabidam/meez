@@ -84,10 +84,8 @@ Item {
     readonly property string emptySentence: {
         if (calendar.paths.length === 0)
             return qsTr("No calendar configured.")
-        // The service materializes a bounded window. A month outside it is not
-        // empty, it is unseen; saying so is the honest sentence (R10).
-        if (root.view.outsideRange === true)
-            return qsTr("This month is outside the loaded calendar range.")
+        // A month beyond the materialized window is expanded on demand (R9), so
+        // an empty month here is genuinely empty, not unseen.
         if (calendar.eventCount === 0)
             return qsTr("No calendar events yet.")
         return qsTr("No events this month.")
