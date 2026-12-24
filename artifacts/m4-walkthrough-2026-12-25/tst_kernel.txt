@@ -1,0 +1,45 @@
+********* Start testing of TestKernel *********
+Config: Using QtTest library 6.12.1, Qt 6.12.1 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.1 20260810), arch unknown
+PASS   : TestKernel::initTestCase()
+PASS   : TestKernel::m2Kj1LaunchesEnglishLtr()
+PASS   : TestKernel::languageButtonWritesTheSetting()
+PASS   : TestKernel::m3Kj2AddingNotesCreatesAFile()
+PASS   : TestKernel::m3Kj3EditingRendersAndPersists()
+PASS   : TestKernel::m3Kj4AgendaShowsIcsEventsOnce()
+PASS   : TestKernel::m3AgendaDaysSettingDrivesTheWindow()
+PASS   : TestKernel::m3AgendaFollowsIcsChanges()
+PASS   : TestKernel::agendaRowsAreReadOnlyAndScrollWhileHovered()
+PASS   : TestKernel::m3Kj5RemovedNoteSurvivesAndTheNextIdIsFresh()
+PASS   : TestKernel::editorRecreatesADeletedNote()
+QCRITICAL: TestKernel::agendaEmptyStatesAreDistinct() kf.calendarcore: parse error from icalcomponent_new_from_string. string= "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:broken-uid\r\nSUMMARY:Unterminated"
+QWARN  : TestKernel::agendaEmptyStatesAreDistinct() kf.calendarcore: "/tmp/qt_temp-DyBDkW/data/meez/calendar/kernel-broken.ics"  is not a valid iCalendar file
+QCRITICAL: TestKernel::agendaEmptyStatesAreDistinct() kf.calendarcore: parse error from icalcomponent_new_from_string. string= "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:broken-uid\r\nSUMMARY:Unterminated"
+QWARN  : TestKernel::agendaEmptyStatesAreDistinct() kf.calendarcore: "/tmp/qt_temp-DyBDkW/data/meez/calendar/kernel-broken.ics"  is not a valid iCalendar file
+PASS   : TestKernel::agendaEmptyStatesAreDistinct()
+PASS   : TestKernel::calendarCardRendersTheMonth()
+PASS   : TestKernel::calendarNavigationMovesBothSystems()
+QWARN  : TestKernel::calendarSelectedDayShowsThreeTitles() QQuickItem: Cannot set activeFocusOnTab to false once item is the active focus item.
+PASS   : TestKernel::calendarSelectedDayShowsThreeTitles()
+PASS   : TestKernel::calendarCardLeavesCalendarFilesUntouched()
+PASS   : TestKernel::m3Kj6PersianMirrorsAndRendersJalali()
+PASS   : TestKernel::persianMirrorsContentsOnce()
+PASS   : TestKernel::m3Kj7PersianDragResizeAndArrowsFollowTheVisualDirection()
+PASS   : TestKernel::m3Kj8EnglishContentsSitAtTheInlineStart()
+PASS   : TestKernel::weatherCardNeedsALocation()
+PASS   : TestKernel::commandCardShowsPromptWithoutACommand()
+PASS   : TestKernel::commandCardShowsARefusal()
+PASS   : TestKernel::weatherCardShowsAnHonestStaleReading()
+PASS   : TestKernel::weatherCardCacheSurvivesTheLocaleSwitch()
+PASS   : TestKernel::accessibleTreeNamesCardsAndControls()
+PASS   : TestKernel::calendarGridIsOneTabStopAndRovesWithArrows()
+PASS   : TestKernel::settingsFormTrapsTab()
+PASS   : TestKernel::kj1DoctorReportsTheInstalledSetup()
+PASS   : TestKernel::kj2AddsWeatherFromTheWireFixture()
+PASS   : TestKernel::kj3CachedReadingSurvivesAndRecovers()
+PASS   : TestKernel::kj4CommandRunsAndStopsWhenHidden()
+PASS   : TestKernel::kj5LayoutCacheAndCommandSurviveRestart()
+PASS   : TestKernel::kj6PersianDataStaysPersianAndBytes()
+PASS   : TestKernel::kj7AccessibleTreeAndKeyboardJourney()
+PASS   : TestKernel::cleanupTestCase()
+Totals: 36 passed, 0 failed, 0 skipped, 0 blacklisted, 5939ms
+********* Finished testing of TestKernel *********

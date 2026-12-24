@@ -297,6 +297,12 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("command"), &commandService);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), theme);
 
+    // Main.qml starts hidden and binds services to visible && not minimized.
+    // Start them inactive here: a card built during engine.load() must not run
+    // its command, or issue a weather request, before the window is mapped.
+    weather.setActive(false);
+    commandService.setActive(false);
+
     // The QML qrc lives in the static meez_core library, whose resource object
     // the linker would otherwise drop. Referencing its initializer keeps the real
     // qrc:/qml/Main.qml available at runtime.

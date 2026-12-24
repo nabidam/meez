@@ -18,3 +18,4 @@ subject carries `[002-m4/Ux]`. Branch: `002-m4`. Units with no row have not star
 | U6 | done | 2026-12-24 | Complete install set, CPack TGZ, AUR template, embedded Vazirmatn, fonts check |
 | U7 | done | 2026-12-24 | Accessibility: named controls, roving day grid, settings focus trap, accessible-tree test |
 | F4 | done | 2026-12-25 | Boundary grid expansion for R9; tarball path truth (branch review) |
+| U8 | done | 2026-12-25 | KJ1–KJ7 offscreen, Release preflight evidence, docs corrected; live §8 + Orca pending owner |

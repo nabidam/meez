@@ -47,13 +47,13 @@ Two hard limits follow, and the architecture is built around them rather than pr
 | --- | --- | --- |
 | UI | Qt Quick (QML) | Declarative per-property animation, native RTL, real toplevel window |
 | Logic | C++20, `QObject` models exposed to QML | Board state stays out of JavaScript |
-| Qt floor | 6.8 LTS for distribution; 6.11 inside Flatpak; 6.12 on the dev box | Widest LTS baseline; build only against 6.8 APIs |
+| Qt floor | 6.8 LTS for distribution; 6.12 on the dev box | Widest LTS baseline; build only against 6.8 APIs |
 | Services | KF6 optional: `KCoreAddons` (`KDBusService`), `KCalendarCore` | `KIdleTime` only if ambient is admitted post-v1 |
 | Persistence | JSON layout/settings; SQLite for notes, todo and event cache | Config hand-editable and diffable; user data queryable |
 | Calendar | `KCalendarCore` over local `.ics`; `vdirsyncer` for sync | No OAuth, no provider backends in v1 |
 | Weather | Open-Meteo, fixed per-card coordinates | No key; cached last good reading, no geocoding |
 | Build | CMake + `qt_add_qml_module` | Gives `qmllint`, `qmlcachegen`, standard 6.x tooling |
-| Packaging | AUR, tarball, Nix flake, Flatpak | See §13 |
+| Packaging | AUR template and CPack tarball; Nix and Flatpak deferred | See §13 |
 
 ### Rejected stacks
 
@@ -182,7 +182,7 @@ meez/
 │  ├─ org.meez.Board.desktop
 │  ├─ org.meez.Board.metainfo.xml
 │  └─ presets/default.json
-├─ packaging/{aur,nix}/          # Flatpak deferred, not built
+├─ packaging/{aur,fonts,licenses}/  # Nix and Flatpak deferred, not built
 └─ tests/{unit,gui}/
 ```
 
@@ -192,8 +192,8 @@ gate passes.
 Rule: `qml/` holds no business logic; `src/` holds no visual constants. The board model is the
 single source of truth.
 
-**Current state (2026-12-24, after M4/U6).** The tree above is the v1 target, not what exists yet.
-What exists after U6:
+**Current state (2026-12-25, after M4/U8).** The tree above is the v1 target, not what exists yet.
+What exists after U8:
 
 ```
 src/app/{Doctor,Fonts,HyprlandSnippet,SingleInstance}
@@ -219,6 +219,13 @@ The binary carries Vazirmatn Regular and Bold under `qrc:/fonts`; `meez doctor`'
 proves both faces and the installed OFL text, without opening a GUI font database. `cmake --install`
 and the CPack TGZ tarball yield the same `bin/` and `share/` set; the AUR template in
 `packaging/aur/PKGBUILD` installs that set and passes `makepkg --printsrcinfo`.
+
+`tests/tst_kernel` walks M4's KJ1–KJ7 offscreen with the real `Config`, `BoardModel`, services and
+qrc QML: the nine-check doctor report, weather from a loopback fixture, the stale/offline/recovery
+cycle, the command's 30 s interval and hidden-board stop, relaunch persistence, Persian data with
+byte-identical stdout, and the accessible/keyboard journey. M2 and M3 journey slots stay in the same
+binary under `m2…`/`m3…` names. The Release preflight extracts the CPack tarball into a temporary
+prefix and runs `bin/meez --version` and `bin/meez doctor` with temporary XDG roots.
 
 `Config` owns the whole `config.json`: the `"layouts"` object keyed by column count (`"12x8"`,
 `"6x8"`) plus version 3's `locale`, `notes.directory` and `calendar.paths`. Missing v3 keys resolve in
@@ -770,8 +777,8 @@ installed by the distro and listed by `doctor`. No widget index is hosted in v1.
 | M1 | Config, static 12×8 grid, clock/date, shortcuts, Markdown todo, `setup --print`, race-safe launching | **implemented, see [M1 notes](10-m1-notes.md)** |
 | **Gate** | 14 days of daily use + visibility log + written verdict (ADR-011, soft gate, in progress alongside M2/M3) | 2 weeks |
 | M2 | Edit mode: drag, resize, snap, collision, picker, schema settings, breakpoints | **done, see [M2 notes](11-m2-notes.md)**; live settings walkthrough passes |
-| M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | **done, see [M3 notes](14-m3-notes.md)**; `ctest` (15 binaries) and the offscreen kernel KJ1–KJ8 are green; the live walkthrough passed all fourteen PLAN §8 steps on 2026-12-24 |
-| M4 | `doctor`, weather, hardened command widget, packaging, accessibility pass | 1-2 weeks |
+| M3 | Notes, calendar + agenda, `.ics`, Jalali and RTL pass | **done, see [M3 notes](14-m3-notes.md)**; `ctest` (15 binaries) and the offscreen M2/M3 kernel slots are green; the live walkthrough passed all fourteen PLAN §8 steps on 2026-12-24 |
+| M4 | `doctor`, weather, hardened command widget, packaging, accessibility pass | **implemented 2026-12-25: KJ1–KJ7 and the Release preflight are green on 19 binaries; owner's live §8 + Orca pending; U9 verdict due 2027-01-05, see [M4 notes](14-m4-notes.md)** |
 | **v1.1** | Tier 2 QML widgets: manifest, loader, `WidgetHost` v0, concrete permissions, local install + consent, built-in migration, placeholders, safe mode. Starts only after v1.0 ships, ADR-011 passes, and 30 days of post-v1.0 use follow | 5-8 weeks, planning number |
 | **v1.2** | Tier 1 declarative widgets, static index with optional signatures, custom settings UI, per-package translations, authenticated HTTP + keyring secrets, opt-in `runCommand`, contract harness | 6-10 weeks, not scheduled |
 | M5 (post-v1) | Ambient, idle, privacy allowlist — only after ADR-008's five checks pass | gated |

@@ -1,0 +1,12 @@
+********* Start testing of TestCalendar *********
+Config: Using QtTest library 6.12.1, Qt 6.12.1 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.1 20260810), arch unknown
+PASS   : TestCalendar::initTestCase()
+QINFO  : TestCalendar::perfBudget() perfBudget: median 65 ms over 3 runs (parse + month views incl. expansion + agenda)
+QINFO  : TestCalendar::perfBudget() perfBudget: median 68 ms over 3 runs (parse + month views incl. expansion + agenda)
+PASS   : TestCalendar::perfBudget()
+RESULT : TestCalendar::perfBudget():
+     68 msecs (total: 68 msecs, iterations: 1)
+     205 msecs per iteration (total: 205 msecs, iterations: 1)
+PASS   : TestCalendar::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 422ms
+********* Finished testing of TestCalendar *********

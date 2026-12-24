@@ -1,3 +1,4 @@
+#include "app/Doctor.h"
 #include "board/BoardModel.h"
 #include "board/GridGeometry.h"
 #include "core/Config.h"
@@ -19,6 +20,8 @@
 #include <QAccessible>
 #include <QAccessibleInterface>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QFile>
@@ -35,6 +38,8 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTranslator>
 #include <QUrl>
 #include <QVariantMap>
@@ -45,47 +50,57 @@
 #include <memory>
 
 // The offscreen kernel journey: the real Config, BoardModel and services drive
-// the real qrc QML, so KJ1–KJ8 are walked without a compositor. The live
-// Hyprland walkthrough still checks placement, focus and gestures (PLAN §7).
+// the real qrc QML, so M4's KJ1–KJ7 are walked without a compositor. The live
+// Hyprland walkthrough still checks placement, focus, Orca and gestures (PLAN §7).
 //
-// Slot map (PLAN §1, §8):
-//   KJ1 kj1LaunchesEnglishLtr                    English launch, LTR, M2 layout
-//   KJ2 kj2AddingNotesCreatesAFile               Add Notes -> one new .md
-//   KJ3 kj3EditingRendersAndPersists              edit, preview, restart
-//   KJ4 kj4AgendaShowsIcsEventsOnce              .ics agenda, once per occurrence
-//       kj4AgendaDaysSettingDrivesTheWindow      the card's day window
-//       kj4AgendaFollowsIcsChanges               watcher update
-//   KJ5 kj5RemovedNoteSurvivesAndTheNextIdIsFresh remove keeps file, fresh id
-//   KJ6 persianMirrorsAndRendersJalali           Persian, digits, Jalali, labels
-//       persianMirrorsContentsOnce               one mirror owner
-//   KJ7 persianDragResizeAndArrowsFollowTheVisualDirection
-//   KJ8 englishContentsSitAtTheInlineStart       English direction and strings,
-//                                               restart leaves notes/.ics untouched
+// M4 slot map (PLAN §1, §8):
+//   KJ1 kj1DoctorReportsTheInstalledSetup       nine checks, clean exit, rendered report
+//   KJ2 kj2AddsWeatherFromTheWireFixture        local HTTP fixture -> card surface
+//   KJ3 kj3CachedReadingSurvivesAndRecovers     stale + offline line, then a fresh read
+//   KJ4 kj4CommandRunsAndStopsWhenHidden        printf "build ok"; hidden board runs nothing
+//   KJ5 kj5LayoutCacheAndCommandSurviveRestart  relaunch keeps geometry, cache, one run
+//   KJ6 kj6PersianDataStaysPersianAndBytes      condition/labels/digits; stdout bytes
+//   KJ7 kj7AccessibleTreeAndKeyboardJourney     names, one grid stop, visual roving, Tab trap
+//
+// The M2/M3 journey remains in the same binary under explicit m2/m3 names so the
+// older milestone evidence stays reproducible without reusing M4's KJ numbers:
+//   m2Kj1LaunchesEnglishLtr                    English launch, LTR, M2 layout
+//   m3Kj2AddingNotesCreatesAFile               Add Notes -> one new .md
+//   m3Kj3EditingRendersAndPersists             edit, preview, restart
+//   m3Kj4AgendaShowsIcsEventsOnce              .ics agenda, once per occurrence
+//       m3AgendaDaysSettingDrivesTheWindow     the card's day window
+//       m3AgendaFollowsIcsChanges              watcher update
+//   m3Kj5RemovedNoteSurvivesAndTheNextIdIsFresh remove keeps file, fresh id
+//   m3Kj6PersianMirrorsAndRendersJalali          Persian, digits, Jalali, labels
+//       persianMirrorsContentsOnce             one mirror owner
+//   m3Kj7PersianDragResizeAndArrowsFollowTheVisualDirection
+//   m3Kj8EnglishContentsSitAtTheInlineStart      English direction and strings,
+//                                              restart leaves notes/.ics untouched
 class TestKernel : public QObject
 {
     Q_OBJECT
 
 private slots:
     void initTestCase();
-    void kj1LaunchesEnglishLtr();
+    void m2Kj1LaunchesEnglishLtr();
     void languageButtonWritesTheSetting();
-    void kj2AddingNotesCreatesAFile();
-    void kj3EditingRendersAndPersists();
-    void kj4AgendaShowsIcsEventsOnce();
-    void kj4AgendaDaysSettingDrivesTheWindow();
-    void kj4AgendaFollowsIcsChanges();
+    void m3Kj2AddingNotesCreatesAFile();
+    void m3Kj3EditingRendersAndPersists();
+    void m3Kj4AgendaShowsIcsEventsOnce();
+    void m3AgendaDaysSettingDrivesTheWindow();
+    void m3AgendaFollowsIcsChanges();
     void agendaRowsAreReadOnlyAndScrollWhileHovered();
-    void kj5RemovedNoteSurvivesAndTheNextIdIsFresh();
+    void m3Kj5RemovedNoteSurvivesAndTheNextIdIsFresh();
     void editorRecreatesADeletedNote();
     void agendaEmptyStatesAreDistinct();
     void calendarCardRendersTheMonth();
     void calendarNavigationMovesBothSystems();
     void calendarSelectedDayShowsThreeTitles();
     void calendarCardLeavesCalendarFilesUntouched();
-    void persianMirrorsAndRendersJalali();
+    void m3Kj6PersianMirrorsAndRendersJalali();
     void persianMirrorsContentsOnce();
-    void persianDragResizeAndArrowsFollowTheVisualDirection();
-    void englishContentsSitAtTheInlineStart();
+    void m3Kj7PersianDragResizeAndArrowsFollowTheVisualDirection();
+    void m3Kj8EnglishContentsSitAtTheInlineStart();
     void weatherCardNeedsALocation();
     void commandCardShowsPromptWithoutACommand();
     void commandCardShowsARefusal();
@@ -94,6 +109,16 @@ private slots:
     void accessibleTreeNamesCardsAndControls();
     void calendarGridIsOneTabStopAndRovesWithArrows();
     void settingsFormTrapsTab();
+
+    // M4 release journey, last so the persisted state it writes cannot decide an
+    // older milestone's starting board.
+    void kj1DoctorReportsTheInstalledSetup();
+    void kj2AddsWeatherFromTheWireFixture();
+    void kj3CachedReadingSurvivesAndRecovers();
+    void kj4CommandRunsAndStopsWhenHidden();
+    void kj5LayoutCacheAndCommandSurviveRestart();
+    void kj6PersianDataStaysPersianAndBytes();
+    void kj7AccessibleTreeAndKeyboardJourney();
     void cleanup();
 
 private:
@@ -225,6 +250,12 @@ bool TestKernel::Harness::load()
         {QStringLiteral("danger"), QStringLiteral("#ff7b72")},
         {QStringLiteral("radius"), 22},
     };
+
+    // The same startup rule as main.cpp: Main.qml is built hidden, so a card
+    // created during engine.load() must not run or fetch before the show. The
+    // window's own servicesActive binding activates them after map time.
+    weather->setActive(false);
+    command->setActive(false);
 
     QQmlContext *context = engine.rootContext();
     context->setContextProperty(QStringLiteral("boardModel"), board.get());
@@ -401,6 +432,89 @@ bool writeBytes(const QString &path, const QByteArray &bytes)
     }
     return file.commit();
 }
+
+// The weather wire fixture: the same committed JSON the unit suite serves, so
+// the kernel journey exercises the real parser without a live host.
+QByteArray weatherFixture(const QString &name)
+{
+    return readBytes(QStringLiteral(MEEZ_WEATHER_FIXTURES_DIR) + QLatin1Char('/') + name);
+}
+
+// A one-request-at-a-time local HTTP server for the weather card. It answers the
+// committed fixture (or a 500 when `failing` is set), so KJ2 and KJ3 walk the
+// real WeatherService/parser and never reach Open-Meteo.
+class WeatherFixtureServer : public QTcpServer
+{
+public:
+    QByteArray body;
+    bool failing = false;
+    int requestCount = 0;
+
+    bool start() { return listen(QHostAddress::LocalHost, 0); }
+
+    QUrl baseUrl() const
+    {
+        return QUrl(QStringLiteral("http://127.0.0.1:%1/v1/forecast").arg(serverPort()));
+    }
+
+protected:
+    void incomingConnection(qintptr descriptor) override
+    {
+        auto *socket = new QTcpSocket(this);
+        socket->setSocketDescriptor(descriptor);
+        connect(socket, &QTcpSocket::readyRead, this, [this, socket] { consume(socket); });
+        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+    }
+
+private:
+    void consume(QTcpSocket *socket)
+    {
+        if (socket->property("answered").toBool())
+            return;
+        QByteArray buffer = socket->property("buffer").toByteArray();
+        buffer += socket->readAll();
+        socket->setProperty("buffer", buffer);
+        if (!buffer.contains("\r\n\r\n"))
+            return;
+        socket->setProperty("answered", true);
+        ++requestCount;
+
+        const QByteArray payload = failing ? QByteArrayLiteral("offline") : body;
+        QByteArray response = failing ? QByteArrayLiteral("HTTP/1.1 500 Error\r\n")
+                                      : QByteArrayLiteral("HTTP/1.1 200 OK\r\n");
+        response += QByteArrayLiteral("Content-Type: application/json\r\nContent-Length: ")
+                    + QByteArray::number(payload.size())
+                    + QByteArrayLiteral("\r\nConnection: close\r\n\r\n") + payload;
+        socket->write(response);
+        socket->disconnectFromHost();
+    }
+};
+
+// KJ1: the doctor's only spawner, answered from the committed scrubbed captures.
+// No compositor and no display are involved.
+class FixtureDoctorProbe : public DoctorProbe
+{
+public:
+    DoctorCommand run(const QString &program, const QStringList &arguments,
+                      int) const override
+    {
+        DoctorCommand command;
+        command.ok = true;
+        command.exitCode = 0;
+        if (program != QLatin1String("hyprctl"))
+            return command;
+        if (arguments.contains(QStringLiteral("version"))) {
+            command.standardOutput = QByteArrayLiteral("Hyprland 0.57.0\n");
+        } else if (arguments.contains(QStringLiteral("monitors"))) {
+            command.standardOutput =
+                readBytes(QStringLiteral(MEEZ_DOCTOR_FIXTURES_DIR "/monitors-one.json"));
+        } else if (arguments.contains(QStringLiteral("clients"))) {
+            command.standardOutput = readBytes(
+                QStringLiteral(MEEZ_DOCTOR_FIXTURES_DIR "/clients-board-maximized.json"));
+        }
+        return command;
+    }
+};
 
 QStringList eventTitles(const QVariantList &events)
 {
@@ -630,7 +744,7 @@ void TestKernel::initTestCase()
     QVERIFY(m_en->load());
 }
 
-void TestKernel::kj1LaunchesEnglishLtr()
+void TestKernel::m2Kj1LaunchesEnglishLtr()
 {
     // KJ1: English, LTR, the M2 layout is intact.
     QCOMPARE(m_en->locale->code(), QStringLiteral("en"));
@@ -691,7 +805,7 @@ void TestKernel::languageButtonWritesTheSetting()
     QVERIFY(!m_en->grid->mirrored());
 }
 
-void TestKernel::kj2AddingNotesCreatesAFile()
+void TestKernel::m3Kj2AddingNotesCreatesAFile()
 {
     // KJ2: Add widget -> Notes. One new .md appears and the card is empty.
     QCOMPARE(m_en->notes->directory(), m_en->config->notesDirectory());
@@ -736,7 +850,7 @@ void TestKernel::kj2AddingNotesCreatesAFile()
     QVERIFY(m_en->child("notesPreviewArea") != nullptr);
 }
 
-void TestKernel::kj3EditingRendersAndPersists()
+void TestKernel::m3Kj3EditingRendersAndPersists()
 {
     // KJ3: write a heading and a checklist item, save, render, then read the file
     // back with a fresh library (the restart half).
@@ -795,7 +909,7 @@ void TestKernel::kj3EditingRendersAndPersists()
     QCOMPARE(readBytes(path), m_notesMarkdown.toUtf8());
 }
 
-void TestKernel::kj4AgendaShowsIcsEventsOnce()
+void TestKernel::m3Kj4AgendaShowsIcsEventsOnce()
 {
     QVERIFY(m_en->calendar->eventCount() > 0);
     QCOMPARE(m_en->calendar->paths().size(), 1);
@@ -867,7 +981,7 @@ void TestKernel::kj4AgendaShowsIcsEventsOnce()
     QVERIFY(sawTimed);
 }
 
-void TestKernel::kj4AgendaDaysSettingDrivesTheWindow()
+void TestKernel::m3AgendaDaysSettingDrivesTheWindow()
 {
     // R9: the next `days` local days are the card's window, and the setting takes
     // effect on the live card through BoardModel: no reload, no new delegate.
@@ -912,7 +1026,7 @@ void TestKernel::kj4AgendaDaysSettingDrivesTheWindow()
     QCOMPARE(card->property("eventCount").toInt(), 3); // today's two, tomorrow's one
 }
 
-void TestKernel::kj4AgendaFollowsIcsChanges()
+void TestKernel::m3AgendaFollowsIcsChanges()
 {
     // R9/R8: a change to the configured .ics reaches the card through the watcher,
     // with the same harness, the same service and the same card.
@@ -1067,7 +1181,7 @@ void TestKernel::agendaRowsAreReadOnlyAndScrollWhileHovered()
     QVERIFY(rowLabels(card->property("rows").toList()).contains(m_timedTitle));
 }
 
-void TestKernel::kj5RemovedNoteSurvivesAndTheNextIdIsFresh()
+void TestKernel::m3Kj5RemovedNoteSurvivesAndTheNextIdIsFresh()
 {
     // KJ5: removing the card deletes nothing; adding Notes again makes a second,
     // empty file and never reopens the first note.
@@ -1532,7 +1646,7 @@ void TestKernel::calendarCardLeavesCalendarFilesUntouched()
     QCOMPARE(entries, QStringList{QStringLiteral("kernel-fixture.ics")});
 }
 
-void TestKernel::persianMirrorsAndRendersJalali()
+void TestKernel::m3Kj6PersianMirrorsAndRendersJalali()
 {
     // KJ6: choose Persian, restart. Mirroring, Persian digits, the Jalali clock
     // with a Persian weekday, and Persian agenda labels.
@@ -1894,7 +2008,7 @@ void TestKernel::persianMirrorsContentsOnce()
     QTest::qWait(50);
 }
 
-void TestKernel::englishContentsSitAtTheInlineStart()
+void TestKernel::m3Kj8EnglishContentsSitAtTheInlineStart()
 {
     // KJ8: switch back to English, restart. The board is LTR and English again,
     // KJ3's note and KJ4's events are unchanged, and nothing the Persian pass
@@ -2027,7 +2141,7 @@ void TestKernel::englishContentsSitAtTheInlineStart()
     QTest::qWait(50);
 }
 
-void TestKernel::persianDragResizeAndArrowsFollowTheVisualDirection()
+void TestKernel::m3Kj7PersianDragResizeAndArrowsFollowTheVisualDirection()
 {
     // KJ7: in Persian, drag, resize and arrows follow the pointer and the visual
     // direction, never one column the other way.
@@ -2786,6 +2900,607 @@ void TestKernel::settingsFormTrapsTab()
     QCOMPARE(en.board->settingsValues(index).value(QStringLiteral("title")).toString(),
              QStringLiteral("Screen reader"));
 
+    board->setProperty("editing", false);
+    QTRY_VERIFY(!board->property("editing").toBool());
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+// ---- M4 release journey ----------------------------------------------------
+
+void TestKernel::kj1DoctorReportsTheInstalledSetup()
+{
+    // KJ1: the full nine-check report and its exit code, driven from the committed
+    // scrubbed captures. tst_packaging owns the real tarball install; this slot
+    // proves the report model and CLI shape the installed binary prints.
+    Config config;
+    if (!config.loadReadOnly())
+        QVERIFY(config.load()); // a first run seeds the documented v3 defaults
+    QVERIFY(config.loadReadOnly());
+
+    QTemporaryDir licenceRoot;
+    QVERIFY(licenceRoot.isValid());
+    const QString licence = licenceRoot.filePath(QStringLiteral("Vazirmatn-OFL-1.1"));
+    QFile licenceFile(licence);
+    QVERIFY(licenceFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    licenceFile.write("SIL Open Font License 1.1\n");
+    licenceFile.close();
+
+    DoctorPaths paths;
+    paths.configPath = config.configPath();
+    paths.dataDirectory = QFileInfo(config.todoPath()).absolutePath();
+    // The embedded catalogue belongs to the app target; point the check at the
+    // built .qm so a config left in `fa` still reports the installed truth.
+    paths.translationsPath = QStringLiteral(MEEZ_QM_FILE);
+    paths.fontLicensePath = licence;
+    QVERIFY(QDir().mkpath(paths.dataDirectory));
+    QVERIFY(QDir().mkpath(config.notesDirectory()));
+
+    FixtureDoctorProbe probe;
+    const QVector<DoctorResult> results = runChecks(probe, config, paths);
+    QCOMPARE(results.size(), 9);
+    const QStringList expectedIds{
+        QStringLiteral("hyprland"),   QStringLiteral("monitors"),
+        QStringLiteral("placement"),  QStringLiteral("window-mode"),
+        QStringLiteral("config"),     QStringLiteral("data-dirs"),
+        QStringLiteral("fonts"),      QStringLiteral("bar-space"),
+        QStringLiteral("locale"),
+    };
+    QStringList ids;
+    for (const DoctorResult &result : results) {
+        ids.append(result.id);
+        QVERIFY2(result.status != Status::Fail, qPrintable(result.id + QLatin1Char(' ')
+                                                          + result.message));
+    }
+    QCOMPARE(ids, expectedIds);
+    QCOMPARE(exitCode(results), 0);
+
+    // The rendered report is the CLI's whole contract: a header, one line per
+    // check in the fixed order, and a summary with no failure.
+    const QString report = renderText(results);
+    QVERIFY2(report.startsWith(QStringLiteral("meez kernel-test\nQt ")), qPrintable(report));
+    QVERIFY2(report.contains(QStringLiteral("config: ")), qPrintable(report));
+    for (const QString &id : expectedIds)
+        QVERIFY2(report.contains(QStringLiteral(" %1 ").arg(id)), qPrintable(report));
+    QVERIFY2(report.contains(QStringLiteral("summary: 9 ok, 0 warn, 0 fail, 0 skip")),
+             qPrintable(report));
+}
+
+void TestKernel::kj2AddsWeatherFromTheWireFixture()
+{
+    // KJ2: add a Weather card with «Tehran» / 35.70 / 51.42. The real parser reads
+    // the committed wire fixture from a loopback server, and the card shows the
+    // temperature, condition and fetch time.
+    WeatherFixtureServer server;
+    server.body = weatherFixture(QStringLiteral("current-tehran.json"));
+    QVERIFY(!server.body.isEmpty());
+    QVERIFY(server.start());
+
+    Harness en(QStringLiteral("en"));
+    en.weather->setApiBase(server.baseUrl());
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int index = en.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(index >= 0);
+    const QString id = en.board->widgetAt(index).value(QStringLiteral("id")).toString();
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("weatherCard")) != nullptr);
+    QCOMPARE(card->property("widgetId").toString(), id);
+
+    QVERIFY(en.board->setWidgetSettings(
+        index, QVariantMap{{QStringLiteral("label"), QStringLiteral("Tehran")},
+                           {QStringLiteral("latitude"), 35.70},
+                           {QStringLiteral("longitude"), 51.42}}));
+
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("hasData").toBool(), 8000);
+    QTRY_COMPARE_WITH_TIMEOUT(card->property("stale").toBool(), false, 8000);
+    QVERIFY(server.requestCount > 0);
+
+    QObject *temperature = nullptr;
+    QObject *condition = nullptr;
+    QObject *fetched = nullptr;
+    QObject *location = nullptr;
+    QObject *attribution = nullptr;
+    QTRY_VERIFY((temperature = en.child("weatherTemperature")) != nullptr);
+    QTRY_VERIFY((condition = en.child("weatherCondition")) != nullptr);
+    QTRY_VERIFY((fetched = en.child("weatherFetched")) != nullptr);
+    QTRY_VERIFY((location = en.child("weatherLocation")) != nullptr);
+    QTRY_VERIFY((attribution = en.child("weatherAttribution")) != nullptr);
+
+    QCOMPARE(temperature->property("text").toString(), QStringLiteral("4.3\u00B0"));
+    QCOMPARE(condition->property("text").toString(), QStringLiteral("Cloudy"));
+    QVERIFY2(fetched->property("text").toString().startsWith(QStringLiteral("Fetched ")),
+             qPrintable(fetched->property("text").toString()));
+    QVERIFY(!fetched->property("text").toString().isEmpty());
+    QCOMPARE(location->property("text").toString(), QStringLiteral("Tehran"));
+    QCOMPARE(attribution->property("text").toString(),
+             QStringLiteral("Weather data by Open-Meteo"));
+    // The reading is keyed by those exact coordinates, not a shared/global cache.
+    QVERIFY(!weatherCacheBytes(id, 35.70, 51.42).isEmpty());
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::kj3CachedReadingSurvivesAndRecovers()
+{
+    // KJ3: a cached reading plus a failing request keeps the value, its fetch time
+    // and an offline line. A successful refresh replaces it. No live network.
+    WeatherFixtureServer server;
+    server.body = weatherFixture(QStringLiteral("current-tehran.json"));
+    QVERIFY(!server.body.isEmpty());
+    server.failing = true;
+    QVERIFY(server.start());
+
+    Harness en(QStringLiteral("en"));
+    en.weather->setApiBase(server.baseUrl());
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int index = en.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(index >= 0);
+    const QString id = en.board->widgetAt(index).value(QStringLiteral("id")).toString();
+
+    // What a previous launch wrote: the same shape WeatherService hydrates, aged
+    // past the reuse window so the next request is attempted and fails.
+    QVERIFY(seedWeatherCache(id, 35.70, 51.42, 4.3, 3, 7200));
+    QVERIFY(en.board->setWidgetSettings(
+        index, QVariantMap{{QStringLiteral("label"), QStringLiteral("Tehran")},
+                           {QStringLiteral("latitude"), 35.70},
+                           {QStringLiteral("longitude"), 51.42}}));
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("weatherCard")) != nullptr);
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("hasData").toBool(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("stale").toBool(), 5000);
+
+    QObject *temperature = nullptr;
+    QObject *fetched = nullptr;
+    QObject *offline = nullptr;
+    QObject *errorText = nullptr;
+    QTRY_VERIFY((temperature = en.child("weatherTemperature")) != nullptr);
+    QTRY_VERIFY((fetched = en.child("weatherFetched")) != nullptr);
+    QTRY_VERIFY((offline = en.child("weatherOffline")) != nullptr);
+    QTRY_VERIFY((errorText = en.child("weatherError")) != nullptr);
+
+    QCOMPARE(temperature->property("text").toString(), QStringLiteral("4.3\u00B0"));
+    QVERIFY(fetched->property("visible").toBool());
+    QVERIFY2(fetched->property("text").toString().startsWith(QStringLiteral("Fetched ")),
+             qPrintable(fetched->property("text").toString()));
+    QVERIFY2(offline->property("visible").toBool(), "the stale card lost its offline line");
+    QVERIFY2(!errorText->property("visible").toBool(), "a cached reading was replaced by an error");
+
+    const QByteArray staleCache = weatherCacheBytes(id, 35.70, 51.42);
+    QVERIFY(!staleCache.isEmpty());
+
+    // Recovery: the same card's refresh button now reaches a healthy local server.
+    const QJsonObject replacement{
+        {QStringLiteral("latitude"), 35.7},
+        {QStringLiteral("longitude"), 51.42},
+        {QStringLiteral("timezone"), QStringLiteral("Asia/Tehran")},
+        {QStringLiteral("current"),
+         QJsonObject{{QStringLiteral("time"), QStringLiteral("2026-12-25T09:00")},
+                     {QStringLiteral("temperature_2m"), 6.6},
+                     {QStringLiteral("weather_code"), 0}}},
+    };
+    server.body = QJsonDocument(replacement).toJson(QJsonDocument::Compact);
+    server.failing = false;
+
+    QObject *refresh = nullptr;
+    QTRY_VERIFY((refresh = en.child("weatherRefreshButton")) != nullptr);
+    QVERIFY(QMetaObject::invokeMethod(refresh, "tapped"));
+
+    QTRY_VERIFY_WITH_TIMEOUT(!card->property("stale").toBool(), 8000);
+    QTRY_COMPARE_WITH_TIMEOUT(temperature->property("text").toString(),
+                              QStringLiteral("6.6\u00B0"), 8000);
+    QObject *condition = nullptr;
+    QTRY_VERIFY((condition = en.child("weatherCondition")) != nullptr);
+    QCOMPARE(condition->property("text").toString(), QStringLiteral("Clear"));
+    QTRY_VERIFY(!offline->property("visible").toBool());
+    QVERIFY(weatherCacheBytes(id, 35.70, 51.42) != staleCache);
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::kj4CommandRunsAndStopsWhenHidden()
+{
+    // KJ4: one Command card, `printf "build ok"` at the 30 s floor. It shows
+    // `build ok`; hiding the board stops the interval and refuses a refresh, so
+    // the last run is never repeated behind a dimmed window.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    int starts = 0;
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int index = en.board->addWidget(QStringLiteral("command"));
+    QVERIFY(index >= 0);
+    const QString id = en.board->widgetAt(index).value(QStringLiteral("id")).toString();
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("commandCard")) != nullptr);
+    QCOMPARE(card->property("widgetId").toString(), id);
+
+    QObject::connect(en.command.get(), &CommandService::statesChanged, [&en, &starts, id] {
+        const QString status =
+            en.command->stateFor(id).value(QStringLiteral("status")).toString();
+        if (status == QLatin1String("running"))
+            ++starts;
+    });
+
+    QVERIFY(en.board->setWidgetSettings(
+        index, QVariantMap{{QStringLiteral("command"), QStringLiteral("printf \"build ok\"")},
+                           {QStringLiteral("interval"), 30},
+                           {QStringLiteral("format"), QStringLiteral("text")}}));
+    QCOMPARE(CommandService::clampInterval(30), 30);
+
+    QTRY_COMPARE_WITH_TIMEOUT(
+        en.command->stateFor(id).value(QStringLiteral("status")).toString(),
+        QStringLiteral("ok"), 8000);
+    QCOMPARE(en.command->stateFor(id).value(QStringLiteral("output")).toString(),
+             QStringLiteral("build ok"));
+    QObject *output = nullptr;
+    QTRY_VERIFY((output = en.child("commandOutput")) != nullptr);
+    QCOMPARE(output->property("text").toString(), QStringLiteral("build ok"));
+    QCOMPARE(starts, 1);
+
+    const QString lastRun = en.command->stateFor(id).value(QStringLiteral("lastRunIso")).toString();
+    QVERIFY(!lastRun.isEmpty());
+
+    en.window->hide();
+    QTRY_VERIFY(!en.window->isVisible());
+    QTest::qWait(100);
+    const int startsWhenHidden = starts;
+
+    // The card's refresh path does nothing while inactive, and a hidden interval
+    // produces no run in this window.
+    en.command->refresh(id);
+    QTest::qWait(500);
+    QCOMPARE(starts, startsWhenHidden);
+    const QVariantMap hiddenState = en.command->stateFor(id);
+    QCOMPARE(hiddenState.value(QStringLiteral("lastRunIso")).toString(), lastRun);
+    QCOMPARE(hiddenState.value(QStringLiteral("status")).toString(), QStringLiteral("ok"));
+    QCOMPARE(hiddenState.value(QStringLiteral("output")).toString(), QStringLiteral("build ok"));
+
+    en.window->show();
+    QTRY_VERIFY_WITH_TIMEOUT(en.window->isVisible(), 5000);
+    QTest::qWait(100);
+    QCOMPARE(starts, startsWhenHidden);
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::kj5LayoutCacheAndCommandSurviveRestart()
+{
+    // KJ5: F2-style move and resize, quit, relaunch. Geometry and settings survive,
+    // the weather card hydrates its cache before any request, and the command runs
+    // exactly once on the new launch.
+    QString weatherId;
+    QString commandId;
+    QString fetchedAt;
+    int weatherIndex = -1;
+    int commandIndex = -1;
+    QVariantMap weatherBefore;
+    QVariantMap commandBefore;
+    {
+        Harness en(QStringLiteral("en"));
+        en.weather->setApiBase(QUrl(QStringLiteral("http://127.0.0.1:1/v1/forecast")));
+        QVERIFY(en.load());
+
+        while (en.board->rowCount() > 0)
+            QVERIFY(en.board->removeWidget(0));
+        QTest::qWait(50);
+
+        weatherIndex = en.board->addWidget(QStringLiteral("weather"));
+        QVERIFY(weatherIndex >= 0);
+        weatherId = en.board->widgetAt(weatherIndex).value(QStringLiteral("id")).toString();
+        QVERIFY(seedWeatherCache(weatherId, 35.70, 51.42, 4.3, 3, 60)); // fresh, no request
+
+        commandIndex = en.board->addWidget(QStringLiteral("command"));
+        QVERIFY(commandIndex >= 0);
+        commandId = en.board->widgetAt(commandIndex).value(QStringLiteral("id")).toString();
+
+        QVERIFY(en.board->setWidgetSettings(
+            weatherIndex, QVariantMap{{QStringLiteral("label"), QStringLiteral("Tehran")},
+                                      {QStringLiteral("latitude"), 35.70},
+                                      {QStringLiteral("longitude"), 51.42}}));
+        QVERIFY(en.board->setWidgetSettings(
+            commandIndex,
+            QVariantMap{{QStringLiteral("command"), QStringLiteral("printf \"build ok\"")},
+                        {QStringLiteral("interval"), 30},
+                        {QStringLiteral("format"), QStringLiteral("text")}}));
+
+        QObject *weatherCard = nullptr;
+        QObject *commandCard = nullptr;
+        QTRY_VERIFY((weatherCard = en.child("weatherCard")) != nullptr);
+        QTRY_VERIFY((commandCard = en.child("commandCard")) != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(weatherCard->property("hasData").toBool(), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(
+            en.command->stateFor(commandId).value(QStringLiteral("status")).toString(),
+            QStringLiteral("ok"), 8000);
+        fetchedAt =
+            en.weather->readingFor(weatherId).value(QStringLiteral("fetchedAtIso")).toString();
+        QVERIFY(!fetchedAt.isEmpty());
+
+        // What a user does in F2: move both cards and resize them, then quit (the
+        // app flushes the debounced layout on close; the test writes the same
+        // thing).
+        QVERIFY(en.board->moveWidget(weatherIndex, 0, 5));
+        QVERIFY(en.board->resizeWidget(weatherIndex, 5, 3));
+        QVERIFY(en.board->moveWidget(commandIndex, 6, 5));
+        QVERIFY(en.board->resizeWidget(commandIndex, 5, 3));
+        weatherBefore = en.board->widgetAt(weatherIndex);
+        commandBefore = en.board->widgetAt(commandIndex);
+        en.config->setLayouts(en.board->layouts());
+        QVERIFY(en.config->save());
+    } // the first process is gone before the relaunch, as a quit would leave it
+
+    // Relaunch: a fresh engine, Config, models and QML.
+    int starts = 0;
+    Harness relaunched(QStringLiteral("en"));
+    relaunched.weather->setApiBase(QUrl(QStringLiteral("http://127.0.0.1:1/v1/forecast")));
+    QObject::connect(relaunched.command.get(), &CommandService::statesChanged,
+                     [&relaunched, &starts, &commandId] {
+                         if (relaunched.command->stateFor(commandId)
+                                 .value(QStringLiteral("status")).toString()
+                             == QLatin1String("running"))
+                             ++starts;
+                     });
+    QVERIFY(relaunched.load());
+
+    QVariantMap relaunchedState;
+    QElapsedTimer relaunchWait;
+    relaunchWait.start();
+    do {
+        relaunchedState = relaunched.command->stateFor(commandId);
+        if (relaunchedState.value(QStringLiteral("status")).toString() == QLatin1String("ok"))
+            break;
+        QTest::qWait(50);
+    } while (relaunchWait.elapsed() < 8000);
+    QVERIFY2(relaunchedState.value(QStringLiteral("status")).toString()
+                 == QLatin1String("ok"),
+             qPrintable(relaunchedState.value(QStringLiteral("message")).toString()));
+    QTest::qWait(300);
+    QCOMPARE(starts, 1);
+    QCOMPARE(relaunched.command->stateFor(commandId).value(QStringLiteral("output")).toString(),
+             QStringLiteral("build ok"));
+
+    const QVariantMap weatherAfter = relaunched.board->widgetAt(weatherIndex);
+    const QVariantMap commandAfter = relaunched.board->widgetAt(commandIndex);
+    for (const char *key : {"id", "type", "col", "row", "colSpan", "rowSpan"})
+        QCOMPARE(weatherAfter.value(QString::fromLatin1(key)),
+                 weatherBefore.value(QString::fromLatin1(key)));
+    for (const char *key : {"id", "type", "col", "row", "colSpan", "rowSpan"})
+        QCOMPARE(commandAfter.value(QString::fromLatin1(key)),
+                 commandBefore.value(QString::fromLatin1(key)));
+    QCOMPARE(weatherAfter.value(QStringLiteral("settings")).toMap(),
+             weatherBefore.value(QStringLiteral("settings")).toMap());
+    QCOMPARE(commandAfter.value(QStringLiteral("settings")).toMap(),
+             commandBefore.value(QStringLiteral("settings")).toMap());
+
+    // R1: setLocation() hydrated the cache before the refused port was asked, so
+    // the same reading and fetch time are on screen again.
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = relaunched.child("weatherCard")) != nullptr);
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("hasData").toBool(), 5000);
+    QCOMPARE(relaunched.weather->readingFor(weatherId)
+                 .value(QStringLiteral("fetchedAtIso")).toString(),
+             fetchedAt);
+    QVERIFY2(relaunched.qmlWarnings.isEmpty(),
+             qPrintable(relaunched.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::kj6PersianDataStaysPersianAndBytes()
+{
+    // KJ6: the Persian board renders translated condition and labels with Persian
+    // digits, while the command's stdout bytes and the weather cache stay data.
+    Harness fa(QStringLiteral("fa"));
+    fa.weather->setApiBase(QUrl(QStringLiteral("http://127.0.0.1:1/v1/forecast")));
+    QVERIFY(fa.load());
+
+    while (fa.board->rowCount() > 0)
+        QVERIFY(fa.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int weatherIndex = fa.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(weatherIndex >= 0);
+    const QString weatherId =
+        fa.board->widgetAt(weatherIndex).value(QStringLiteral("id")).toString();
+    QVERIFY(seedWeatherCache(weatherId, 35.70, 51.42, 4.3, 3, 7200));
+    QVERIFY(fa.board->setWidgetSettings(
+        weatherIndex, QVariantMap{{QStringLiteral("label"), QStringLiteral("Tehran")},
+                                  {QStringLiteral("latitude"), 35.70},
+                                  {QStringLiteral("longitude"), 51.42}}));
+
+    const QString persianOutput = QStringLiteral("\u06F1\u06F2"); // ۱۲
+    const int commandIndex = fa.board->addWidget(QStringLiteral("command"));
+    QVERIFY(commandIndex >= 0);
+    const QString commandId =
+        fa.board->widgetAt(commandIndex).value(QStringLiteral("id")).toString();
+    QVERIFY(fa.board->setWidgetSettings(
+        commandIndex,
+        QVariantMap{{QStringLiteral("command"),
+                     QStringLiteral("printf \"%1\"").arg(persianOutput)},
+                    {QStringLiteral("interval"), 30},
+                    {QStringLiteral("format"), QStringLiteral("text")}}));
+
+    QObject *weatherCard = nullptr;
+    QObject *commandCard = nullptr;
+    QTRY_VERIFY((weatherCard = fa.child("weatherCard")) != nullptr);
+    QTRY_VERIFY((commandCard = fa.child("commandCard")) != nullptr);
+    QTRY_VERIFY_WITH_TIMEOUT(weatherCard->property("hasData").toBool(), 5000);
+    // The seeded reading is older than the reuse window, so the refused request
+    // must mark it stale before the offline line can be asserted.
+    QTRY_VERIFY_WITH_TIMEOUT(weatherCard->property("stale").toBool(), 8000);
+
+    QObject *weatherTitle = nullptr;
+    QObject *temperature = nullptr;
+    QObject *condition = nullptr;
+    QObject *fetched = nullptr;
+    QObject *age = nullptr;
+    QObject *offline = nullptr;
+    QObject *commandTitle = nullptr;
+    QTRY_VERIFY((weatherTitle = fa.child("weatherTitle")) != nullptr);
+    QTRY_VERIFY((temperature = fa.child("weatherTemperature")) != nullptr);
+    QTRY_VERIFY((condition = fa.child("weatherCondition")) != nullptr);
+    QTRY_VERIFY((fetched = fa.child("weatherFetched")) != nullptr);
+    QTRY_VERIFY((age = fa.child("weatherAge")) != nullptr);
+    QTRY_VERIFY((offline = fa.child("weatherOffline")) != nullptr);
+    QTRY_VERIFY((commandTitle = fa.child("commandTitle")) != nullptr);
+
+    QCOMPARE(weatherTitle->property("text").toString(),
+             QStringLiteral("\u0622\u0628\u200C\u0648\u0647\u0648\u0627")); // آب‌وهوا
+    QCOMPARE(condition->property("text").toString(),
+             QStringLiteral("\u0627\u0628\u0631\u06CC")); // ابری
+    QCOMPARE(commandTitle->property("text").toString(),
+             QStringLiteral("\u0641\u0631\u0645\u0627\u0646")); // فرمان
+
+    const QString temperatureText = temperature->property("text").toString();
+    QVERIFY2(containsPersian(temperatureText), qPrintable(temperatureText));
+    for (const QChar character : temperatureText) {
+        if (character.isDigit())
+            QVERIFY2(character.unicode() >= 0x06F0 && character.unicode() <= 0x06F9,
+                     qPrintable(temperatureText));
+    }
+    QVERIFY2(containsPersian(fetched->property("text").toString()),
+             qPrintable(fetched->property("text").toString()));
+    QVERIFY2(containsPersian(age->property("text").toString()),
+             qPrintable(age->property("text").toString()));
+    QVERIFY2(offline->property("visible").toBool(), "the Persian stale card lost its offline line");
+    QVERIFY2(containsPersian(offline->property("text").toString()),
+             qPrintable(offline->property("text").toString()));
+
+    QTRY_COMPARE_WITH_TIMEOUT(
+        fa.command->stateFor(commandId).value(QStringLiteral("status")).toString(),
+        QStringLiteral("ok"), 8000);
+    QCOMPARE(commandCard->property("output").toString(), persianOutput);
+    QCOMPARE(commandCard->property("output").toString().toUtf8(), persianOutput.toUtf8());
+    for (const QChar character : commandCard->property("output").toString()) {
+        if (character.isDigit())
+            QVERIFY2(character.unicode() >= 0x06F0 && character.unicode() <= 0x06F9,
+                     qPrintable(commandCard->property("output").toString()));
+    }
+    QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::kj7AccessibleTreeAndKeyboardJourney()
+{
+    // KJ7: the screen-reader tree names the cards, the day grid is one tab stop
+    // and roves in the visual direction, and the settings form holds Tab.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    QVERIFY(en.board->addWidget(QStringLiteral("calendar")) >= 0);
+    QVERIFY(en.board->addWidget(QStringLiteral("weather")) >= 0);
+    const int weatherIndex = en.board->addWidget(QStringLiteral("command"));
+    QVERIFY(weatherIndex >= 0);
+
+    QTRY_VERIFY(en.child("calendarCard") != nullptr);
+    QTRY_VERIFY(en.child("weatherCard") != nullptr);
+    QTRY_VERIFY(en.child("commandCard") != nullptr);
+
+    QAccessibleInterface *rootIface = QAccessible::queryAccessibleInterface(en.window);
+    QVERIFY(rootIface != nullptr);
+    QStringList names;
+    collectAccessibleNames(rootIface, &names);
+    for (const char *expected : {"Board", "Weather", "Command"}) {
+        QVERIFY2(names.contains(QString::fromLatin1(expected)),
+                 qPrintable(QStringLiteral("the accessible tree has no \"%1\": %2")
+                                .arg(QString::fromLatin1(expected), names.join(QLatin1String(", ")))));
+    }
+    QObject *calendarCard = en.child("calendarCard");
+    QVERIFY(calendarCard != nullptr);
+    QVERIFY(!accessibleNameOf(calendarCard).isEmpty());
+    QVERIFY(!accessibleNameOf(en.child("weatherCard")).isEmpty());
+    QVERIFY(!accessibleNameOf(en.child("commandCard")).isEmpty());
+
+    // No visible tab stop may be unnamed.
+    QStringList unnamed;
+    std::function<void(QQuickItem *)> walk = [&](QQuickItem *item) {
+        if (item->activeFocusOnTab() && item->isVisible() && item->isEnabled()
+            && accessibleNameOf(item).isEmpty()) {
+            unnamed.append(QString::fromLatin1(item->metaObject()->className())
+                           + QLatin1Char('/') + item->objectName());
+        }
+        for (QQuickItem *kid : item->childItems())
+            walk(kid);
+    };
+    walk(en.window->contentItem());
+    QVERIFY2(unnamed.isEmpty(), qPrintable(unnamed.join(QLatin1Char('\n'))));
+
+    // One tab stop in the 42-cell grid, on the selected day, and the arrows are a
+    // visual step (right is the next day in LTR).
+    QTRY_COMPARE(en.children("calendarDayCell").size(), 42);
+    const auto tabStops = [&]() {
+        QList<QObject *> stops;
+        for (QObject *cell : en.children("calendarDayCell")) {
+            if (cell->property("activeFocusOnTab").toBool())
+                stops.append(cell);
+        }
+        return stops;
+    };
+    QCOMPARE(tabStops().size(), 1);
+    QVERIFY(tabStops().first()->property("isSelected").toBool());
+
+    calendarCard->setProperty("anchorIso", QStringLiteral("2026-12-22"));
+    calendarCard->setProperty("selectedIso", QStringLiteral("2026-12-22"));
+    QObject *label = en.child("calendarMonthLabel");
+    QVERIFY(label != nullptr);
+    QTRY_COMPARE(label->property("text").toString(), QStringLiteral("December 2026"));
+
+    QQuickItem *cell = nullptr;
+    for (QObject *candidate : en.children("calendarDayCell")) {
+        if (candidate->property("isSelected").toBool())
+            cell = qobject_cast<QQuickItem *>(candidate);
+    }
+    QVERIFY(cell != nullptr);
+    cell->forceActiveFocus();
+    QTRY_VERIFY(cell->hasActiveFocus());
+    QTest::keyClick(en.window, Qt::Key_Right);
+    QTRY_COMPARE(calendarCard->property("selectedIso").toString(), QStringLiteral("2026-12-23"));
+    QTest::keyClick(en.window, Qt::Key_Left);
+    QTRY_COMPARE(calendarCard->property("selectedIso").toString(), QStringLiteral("2026-12-22"));
+    QCOMPARE(tabStops().size(), 1);
+
+    // The open settings form is a real trap: ten Tabs and five Backtabs stay in
+    // the panel, and no card behind the dim is reachable.
+    QObject *board = en.child("board");
+    QVERIFY(board != nullptr);
+    board->setProperty("editing", true);
+    QTRY_VERIFY(board->property("editing").toBool());
+    const int settingsIndex = indexOfWidgetType(en.board.get(), QStringLiteral("command"));
+    QVERIFY(settingsIndex >= 0);
+    QVERIFY(QMetaObject::invokeMethod(board, "openSettings", Q_ARG(QVariant, settingsIndex)));
+
+    QObject *panel = nullptr;
+    QTRY_VERIFY((panel = en.child("settingsPanel")) != nullptr);
+    QQuickItem *panelItem = qobject_cast<QQuickItem *>(panel);
+    QVERIFY(panelItem != nullptr);
+    const auto focusInside = [&]() {
+        QQuickItem *item = en.window->activeFocusItem();
+        return item != nullptr && isInside(item, panelItem);
+    };
+    QTRY_VERIFY(focusInside());
+    for (int step = 0; step < 10; ++step) {
+        QTest::keyClick(en.window, Qt::Key_Tab);
+        QVERIFY2(focusInside(), "Tab left the open settings form");
+    }
+    for (int step = 0; step < 5; ++step) {
+        QTest::keyClick(en.window, Qt::Key_Backtab);
+        QVERIFY2(focusInside(), "Shift+Tab left the open settings form");
+    }
+
+    QTest::keyClick(en.window, Qt::Key_Escape);
+    QTRY_VERIFY(en.child("settingsPanel") == nullptr);
     board->setProperty("editing", false);
     QTRY_VERIFY(!board->property("editing").toBool());
     QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));

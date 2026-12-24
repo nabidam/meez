@@ -36,9 +36,10 @@ covered.
 - The cycle verify command builds clean and 15 ctest binaries pass, in the default build and again in
   a `Release` build: `config`, `grid`, `board`, `usage`, `platform`, `settings`, `clock`, `locale`,
   `snippet`, `calendar`, `kernel`, `a11y`, plus the rest.
-- `tst_kernel` walks KJ1–KJ8 offscreen against the real `Config`, `BoardModel`, services and qrc QML,
-  including the Persian drag/resize/arrow direction and the English restart that leaves notes and
-  `.ics` files byte-identical.
+- `tst_kernel` walks the M3 journey offscreen against the real `Config`, `BoardModel`, services and
+  qrc QML (the slots are now named `m2…`/`m3…`; M4 adds `kj1…`–`kj7…`), including the Persian
+  drag/resize/arrow direction and the English restart that leaves notes and `.ics` files
+  byte-identical.
 - `tst_calendar` pins dedupe, local time, the bounded window and its honesty flags, all-day ordering,
   and invalid input returning empty instead of today. `tst_notes` pins the error channels and the
   symlink refusal; `tst_config` round-trips the v1/v2/no-layouts fixtures; `tst_grid` pins the

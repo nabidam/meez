@@ -1,0 +1,15 @@
+meez 0.1.0
+Qt 6.12.1
+config: /home/navid/.local/share/opencode-scratch/meez-xdg.Z5gYol/config/meez/config.json
+
+skip hyprland No Hyprland session; compositor checks are skipped.
+skip monitors No Hyprland session; compositor checks are skipped.
+skip placement No Hyprland session; compositor checks are skipped.
+skip window-mode No Hyprland session; compositor checks are skipped.
+warn config No config file yet; Meez creates it on first launch.
+warn data-dirs /home/navid/.local/share/opencode-scratch/meez-xdg.Z5gYol/data/meez does not exist yet; Meez creates it when needed.
+ok fonts Bundled Vazirmatn Regular/Bold and the OFL licence are installed.
+skip bar-space No Hyprland session; compositor checks are skipped.
+skip locale No loaded config; the interface locale falls back to English.
+
+summary: 1 ok, 2 warn, 0 fail, 6 skip

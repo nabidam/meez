@@ -15,9 +15,13 @@ screen.
 > end: `F2`/`Esc`, move/resize with rejection, add/remove, both breakpoints, schema-generated settings
 > forms and restart persistence. M3 is done: one Markdown note per Notes card, a read-only `.ics`
 > calendar with a Gregorian/Jalali month card and a 1–14 day agenda, and a complete Persian UI with
-> Persian digits, Jalali dates and RTL. `ctest` (now 19 binaries) and the offscreen kernel journey KJ1–KJ8
-> are green, and the live Hyprland walkthrough passed all fourteen PLAN §8 steps on 2026-12-24,
-> including the Persian card drag and an event-day selection — see the [M3 notes](docs/14-m3-notes.md).
+> Persian digits, Jalali dates and RTL. M4 is implemented and its release preflight is green on 19
+> `ctest` binaries and the offscreen kernel journey KJ1–KJ7: doctor, weather with an offline cache,
+> the hardened command card, on-demand calendar expansion, packaging and the accessibility pass. The
+> live §8 walkthrough and Orca pass remain the owner gate; the version stays `0.1.0` until U9's
+> dogfood verdict. M3's kernel journey slots (now named `m2…`/`m3…`) are still green, and its live
+> Hyprland walkthrough passed all fourteen PLAN §8 steps on 2026-12-24, including the Persian card
+> drag and an event-day selection — see the [M3 notes](docs/14-m3-notes.md).
 > The 14-day dogfood gate runs as a soft gate (ADR-011).
 > The v1.1 widget platform was reviewed on 2026-12-23: Tier 2 QML widgets first, local install only,
 > concrete permissions, no sandbox claim; Tier 1 and the index are v1.2 (ADR-013). Read the
@@ -104,12 +108,12 @@ Weather data comes from [Open-Meteo](https://open-meteo.com/) under the
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) licence; the weather card names the
 source in its footer.
 
-Current state and known gaps: [M1 notes](docs/10-m1-notes.md) and
-[M2 notes](docs/11-m2-notes.md). M3's built scope is in
-[06 §4](docs/06-architecture.md#4-repository-layout); its verification (15 `ctest` binaries plus the
-offscreen kernel journey KJ1–KJ8) is recorded in the 2026-12-23 amendment in
-[08 - Decisions](docs/08-decisions.md). M4 is in progress: weather, command, doctor, calendar
-expansion and packaging are green on 19 `ctest` binaries.
+Current state and known gaps: [M1 notes](docs/10-m1-notes.md),
+[M2 notes](docs/11-m2-notes.md) and [M4 notes](docs/14-m4-notes.md). M3's built scope is in
+[06 §4](docs/06-architecture.md#4-repository-layout); its verification (M2/M3 kernel slots) is
+recorded in the 2026-12-23 amendment in [08 - Decisions](docs/08-decisions.md). M4's offscreen
+KJ1–KJ7 and release preflight are green on 19 `ctest` binaries; the live §8 walkthrough and Orca
+pass are still the owner gate, and U9's verdict is due 2027-01-05.
 
 ## Documents
 
@@ -129,6 +133,8 @@ expansion and packaging are green on 19 `ctest` binaries.
 | [11 - M2 notes](docs/11-m2-notes.md) | Edit mode, config migration, breakpoints, what is still open |
 | [12 - Plugin platform brief](docs/12-plugin-platform-brief.md) | Self-contained v1.1 review brief and fixed response format (answered) |
 | [13 - Plugin platform](docs/13-plugin-platform.md) | Settled v1.1/v1.2 widget contract: tiers, manifest, permissions, install, distribution, tests |
+| [14 - M3 notes](docs/14-m3-notes.md) | Notes, calendar, agenda and the Persian/Jalali pass: what was built and verified |
+| [14 - M4 notes](docs/14-m4-notes.md) | Doctor, weather, command, packaging and the M4 release preflight |
 
 ### Research artifacts
 

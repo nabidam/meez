@@ -1,0 +1,9 @@
+********* Start testing of TestDoctor *********
+Config: Using QtTest library 6.12.1, Qt 6.12.1 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.1 20260810), arch unknown
+PASS   : TestDoctor::initTestCase()
+PASS   : TestDoctor::perfBudget()
+RESULT : TestDoctor::perfBudget():
+     1.502e+03 msecs per iteration (total: 1.502e+03 msecs, iterations: 1)
+PASS   : TestDoctor::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 3006ms
+********* Finished testing of TestDoctor *********

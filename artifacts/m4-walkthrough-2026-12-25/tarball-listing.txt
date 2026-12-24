@@ -1,0 +1,17 @@
+meez-0.1.0/bin/
+meez-0.1.0/bin/meez
+meez-0.1.0/share/
+meez-0.1.0/share/applications/
+meez-0.1.0/share/applications/meez.desktop
+meez-0.1.0/share/icons/
+meez-0.1.0/share/icons/hicolor/
+meez-0.1.0/share/icons/hicolor/scalable/
+meez-0.1.0/share/icons/hicolor/scalable/apps/
+meez-0.1.0/share/icons/hicolor/scalable/apps/meez.svg
+meez-0.1.0/share/licenses/
+meez-0.1.0/share/licenses/meez/
+meez-0.1.0/share/licenses/meez/Apache-2.0
+meez-0.1.0/share/licenses/meez/MIT
+meez-0.1.0/share/licenses/meez/Vazirmatn-OFL-1.1
+meez-0.1.0/share/metainfo/
+meez-0.1.0/share/metainfo/org.meez.Board.metainfo.xml

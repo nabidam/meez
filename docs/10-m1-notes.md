@@ -233,21 +233,24 @@ still changes what comes after M2.
 
 ## Known gaps entering M2
 
-Written at the end of M1. Status as of 2026-12-23, with M2 and M3 built:
+Written at the end of M1. Status as of 2026-12-25, with M2, M3 and M4 built:
 
 - Edit mode is no longer a gap. M2 has drag, resize, picker, persistence, breakpoints and
   schema-generated settings forms. See [11 - M2 notes](11-m2-notes.md).
 - Notes, calendar and agenda are no longer gaps: M3 ships one Markdown note per Notes card, a
-  read-only `.ics` calendar with a month card, and a 1–14 day agenda. Weather and the command widget
-  are still missing.
-- No `doctor`; monitor ambiguity is not detected yet.
+  read-only `.ics` calendar with a month card, and a 1–14 day agenda. M4 adds the weather card and
+  the command widget, so neither is missing now.
+- `doctor` exists: M4 ships the nine-check read-only report, and monitor ambiguity is warned or
+  failed by it.
 - `version` now separates the v1, v2 and v3 config shapes; the v3 keys (`locale`, `notes`,
   `calendar`) resolve to defaults and migrate in memory
   ([06 §4](06-architecture.md#4-repository-layout)).
 - Accessibility: M3's new controls declare `Accessible.role`/`name` and `ctest -R a11y` checks them;
-  the full Orca pass is still ahead.
-- No packaging scripts: no AUR, tarball, Nix or systemd unit yet. `packaging/meez.desktop` and
-  `packaging/meez.svg` exist and are installed by `cmake --install`.
+  M4 closes the one-tab-stop calendar and settings Tab trap offscreen. The full Orca pass is still
+  ahead.
+- Packaging now exists: M4 ships the CPack TGZ tarball, the AUR release template and the bundled
+  Vazirmatn licences. Nix and Flatpak remain deferred and unbuilt; there is no systemd unit.
+  `packaging/meez.desktop` and `packaging/meez.svg` exist and are installed by `cmake --install`.
 - The board appears in task switchers. Hyprland has no skip-taskbar; a `tag` filter is a shell-side
   decision and not in v1.
 - Tray apps, and apps that start without mapping a window, end in the 5 s "no window appeared" toast

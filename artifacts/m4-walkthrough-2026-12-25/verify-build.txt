@@ -1,0 +1,2 @@
+[1/25] Automatic MOC and UIC for target meez_core
+[2/4] Automatic MOC and UIC for target meez

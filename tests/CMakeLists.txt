@@ -101,7 +101,10 @@ add_test(NAME doctor COMMAND tst_doctor)
 # runtime, not only the core library.
 add_executable(tst_kernel tst_kernel.cpp)
 target_link_libraries(tst_kernel PRIVATE meez_core Qt6::Test Qt6::Quick Qt6::Qml)
-target_compile_definitions(tst_kernel PRIVATE MEEZ_QM_FILE="${MEEZ_QM_FILE}")
+target_compile_definitions(tst_kernel PRIVATE
+    MEEZ_QM_FILE="${MEEZ_QM_FILE}"
+    MEEZ_WEATHER_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/weather"
+    MEEZ_DOCTOR_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/doctor")
 add_dependencies(tst_kernel meez_lrelease)
 add_test(NAME kernel COMMAND tst_kernel)
 

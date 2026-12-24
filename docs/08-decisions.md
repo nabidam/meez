@@ -87,7 +87,7 @@ Evidence: `research/hyprland-integration.md` §1, `docs/06-architecture.md`.
 | --- | --- |
 | UI | Qt Quick (QML) |
 | State and logic | C++20 `QObject` models |
-| Qt floor | 6.8 LTS for distribution builds; current Qt for Flatpak |
+| Qt floor | 6.8 LTS for distribution builds; Flatpak remains deferred and unbuilt |
 | Services | `KIdleTime`, `KCoreAddons`, `KCalendarCore` (KF6) |
 | Build | CMake |
 | Persistence | JSON for layout and settings, SQLite for notes/todo/event cache |
@@ -175,9 +175,9 @@ Evidence: `research/product-and-demand.md` §5.3, `research/stack-survey.md`.
 - Flatpak is a reach channel, not the primary one. It sandboxes compositor IPC, idle notification
   and host app launching, so some features degrade. Do not use `flatpak-spawn --host` in v1.
 - Do not advertise a distribution matrix that has not been built.
-- As built at M4/U6 (2026-12-24): the CPack `TGZ` release tarball and an AUR release `PKGBUILD`
-  template in `packaging/aur/`. The AUR `-git` package, Nix flake and Flatpak are not built and are
-  not advertised; the AUR source URL is a comment until the repository is public.
+- As built and preflighted at M4/U8 (2026-12-25): the CPack `TGZ` release tarball and an AUR release
+  `PKGBUILD` template in `packaging/aur/`. The AUR `-git` package, Nix flake and Flatpak are not
+  built and are not advertised; the AUR source URL is a comment until the repository is public.
 
 Evidence: `research/product-and-demand.md` §5.4, `research/stack-survey.md` §8.
 
@@ -591,11 +591,11 @@ time.
   rehearsal removes only `locale`, `notes` and `calendar` and loses nothing; a v1 `"layout"` file
   migrates; a file with no `layouts` gets only that key defaulted; malformed or unreadable files are
   left untouched.
-- `tst_kernel` walks KJ1–KJ8 offscreen against the real `Config`, `BoardModel`, services and qrc QML:
-  English launch, Notes create/edit/remove, `.ics` agenda and month cards, the Persian mirror and
-  Jalali rendering, the visual-direction drag/resize/arrows in `fa`, and the English restart that
-  leaves every pre-existing note and `.ics` byte-identical (R12). It is an integration test, not a
-  compositor test.
+- `tst_kernel` walks the M3 journey offscreen against the real `Config`, `BoardModel`, services and
+  qrc QML (the slots are now named `m2…`/`m3…`, with M4 adding `kj1…`–`kj7…`): English launch, Notes
+  create/edit/remove, `.ics` agenda and month cards, the Persian mirror and Jalali rendering, the
+  visual-direction drag/resize/arrows in `fa`, and the English restart that leaves every pre-existing
+  note and `.ics` byte-identical (R12). It is an integration test, not a compositor test.
 - `tst_calendar`, `tst_locale`, `tst_notes`, `tst_settings` and `tst_clock` cover R3–R11 as the plan
   specifies, including the R11 parse budget and the Jalali month edges.
 
