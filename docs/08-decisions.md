@@ -588,11 +588,11 @@ time.
 - `tst_calendar`, `tst_locale`, `tst_notes`, `tst_settings` and `tst_clock` cover R3–R11 as the plan
   specifies, including the R11 parse budget and the Jalali month edges.
 
-Walkthrough record, added 2026-12-23: the live Hyprland walkthrough of PLAN §8 ran and is recorded
-in [the M3 notes](14-m3-notes.md), with screenshots. Steps 1–4, 6–7 and 9–14 passed live. Step 5
-passed for the dots and today's outline; selecting an event's day was not repeated live and the day
-titles are pinned by `tst_calendar`. In step 8 the arrow-key move and the inline-end resize handle
-passed live, and the drag itself was not re-run that session because the test session's synthetic
-pointer could not deliver the press; it is covered by `tst_kernel`'s Persian drag and by M2's live
-gesture pass. ADR-011 is unchanged: its verdict is still due **2027-01-05**, the gate is still soft,
-and M3's walkthrough does not substitute for it. A failed gate still pauses M4 and new scope.
+Walkthrough record, added 2026-12-23, completed 2026-12-24: the live Hyprland walkthrough of PLAN §8
+ran and is recorded in [the M3 notes](14-m3-notes.md), with a report, 38 screenshots and 9 logs under
+`artifacts/m3-walkthrough-2026-12-24/`. All fourteen steps passed on 2026-12-24, including the Persian
+card drag, the inline-end resize and an event-day selection. A fixture deviation is stated in the
+notes: the committed `.ics` fixtures are dated January 2027, so derived 24–31 December copies drove the
+agenda steps while the originals drove January month navigation. ADR-011 is unchanged: its verdict is
+still due **2027-01-05**, the gate is still soft, and M3's walkthrough does not substitute for it. A
+failed gate still pauses M4 and new scope.

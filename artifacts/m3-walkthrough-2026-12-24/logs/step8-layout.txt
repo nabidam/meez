@@ -1,0 +1,8 @@
+step 8 (fa / RTL)
+start clock col0 row0 colSpan3
+drag visual right edge -> left: clock col6 row6 colSpan3 (screenshot step8-dragging.png)
+resize at inline end (bottom-left handle): col5 colSpan2, visual right edge unchanged
+Left  -> col6 (card moves visually left)
+Right -> col5 (card moves visually right)
+Done  -> persisted; restart in step 11 kept col5 row6 colSpan2
+final layout: clock(5,6,2x2) todo(0,2,3x3) shortcuts(0,5,3x3) calendar(9,0,3x5) notes(3,0,3x4) agenda(6,0,3x6)

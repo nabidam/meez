@@ -1,0 +1,7 @@
+step 3
+saved file: w_notes_2b369cf1bd73453abbadb3d43c33efc5.md
+size 23 bytes
+sha256 8187dcc81e4898201f7bb0c10302d0b9b44aad793418397103fdd492ff3256a2
+bytes: "# Today\n- [ ] review M3" (no trailing newline)
+after relaunch: preview shows heading "Today" + list "review M3"
+sha256 after relaunch 8187dcc81e4898201f7bb0c10302d0b9b44aad793418397103fdd492ff3256a2

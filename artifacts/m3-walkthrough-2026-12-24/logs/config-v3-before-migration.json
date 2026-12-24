@@ -1,0 +1,87 @@
+{
+    "calendar": {
+        "paths": [
+            "/tmp/opencode/m3check/data/meez/calendar"
+        ]
+    },
+    "layouts": {
+        "12x8": [
+            {
+                "col": 5,
+                "colSpan": 2,
+                "id": "w_clock_1",
+                "row": 6,
+                "rowSpan": 2,
+                "settings": {
+                    "calendar": "both",
+                    "format": "24h",
+                    "seconds": true
+                },
+                "type": "clock"
+            },
+            {
+                "col": 0,
+                "colSpan": 3,
+                "id": "w_todo_1",
+                "row": 2,
+                "rowSpan": 3,
+                "settings": {
+                    "showCompleted": true,
+                    "title": "Todo"
+                },
+                "type": "todo"
+            },
+            {
+                "col": 0,
+                "colSpan": 3,
+                "id": "w_shortcuts_1",
+                "row": 5,
+                "rowSpan": 3,
+                "settings": {
+                    "title": "Apps"
+                },
+                "type": "shortcuts"
+            },
+            {
+                "col": 9,
+                "colSpan": 3,
+                "id": "w_calendar_207e238695d84327a4f6127d23532216",
+                "row": 0,
+                "rowSpan": 5,
+                "settings": {
+                },
+                "type": "calendar"
+            },
+            {
+                "col": 3,
+                "colSpan": 3,
+                "id": "w_notes_456d849d732948baa08b90eaae82f5aa",
+                "row": 0,
+                "rowSpan": 4,
+                "settings": {
+                },
+                "type": "notes"
+            },
+            {
+                "col": 6,
+                "colSpan": 3,
+                "id": "w_agenda_d903da7f1279496a81788ed228ebb9a8",
+                "row": 0,
+                "rowSpan": 6,
+                "settings": {
+                },
+                "type": "agenda"
+            }
+        ],
+        "6x8": [
+        ]
+    },
+    "locale": "en",
+    "notes": {
+        "directory": "/tmp/opencode/m3check/data/meez/notes"
+    },
+    "version": 3,
+    "window": {
+        "mode": "maximized"
+    }
+}

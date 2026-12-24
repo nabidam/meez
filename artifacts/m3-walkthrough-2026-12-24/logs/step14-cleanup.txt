@@ -1,0 +1,9 @@
+step 14
+temp roots removed: /tmp/opencode/m3check/config, /tmp/opencode/m3check/data, /tmp/opencode/m3check2
+meez stopped (no process)
+real config untouched:
+  /home/navid/.config/meez/config.json
+  size 2474
+  mtime 2026-12-23 23:37:02.371409842 +0330
+  sha256 0cb339b62024a34ba6338f6527b972df5ad494a9dcadab94b18accec24b0fe96
+  version 3, locale en (dogfood log intact)

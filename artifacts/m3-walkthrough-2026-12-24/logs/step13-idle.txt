@@ -1,0 +1,6 @@
+step 13 hidden board, 120 s on special:hidden
+pid 396033
+threads 12 before and after
+child processes 0
+cpu ticks utime+stime: 132 -> 167 = 35 ticks / 120 s
+cpu = 0.29 % (USER_HZ 100)

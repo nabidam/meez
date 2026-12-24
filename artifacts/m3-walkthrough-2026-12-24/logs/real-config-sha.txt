@@ -1,0 +1,1 @@
+0cb339b62024a34ba6338f6527b972df5ad494a9dcadab94b18accec24b0fe96  /home/navid/.config/meez/config.json

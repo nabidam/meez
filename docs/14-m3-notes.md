@@ -2,7 +2,7 @@
 
 M3 landed on 2026-12-23 from [the plan](../specs/001-m3/PLAN.md) as eight units plus six fix units
 from two reviews. This page records what it built, how it was verified, and what the live walkthrough
-did and did not cover.
+covered.
 
 ## What M3 built
 
@@ -44,33 +44,42 @@ did and did not cover.
   mirroring involution.
 - R11's parse budget holds: the fixture corpus parses in 43 ms against the 250 ms budget.
 
-## Live walkthrough, 2026-12-23
+## Live walkthrough, 2026-12-24
 
-Run on the live Hyprland 0.57.2 session with temporary `XDG_CONFIG_HOME`/`XDG_DATA_HOME` roots and a
-throwaway `.ics` corpus, then repeated on a `Release` build for the two visual gates.
+Re-run to completion on the live Hyprland 0.57.2 session, against a `Release` build
+(`build-rel/meez`) with temporary `XDG_CONFIG_HOME`/`XDG_DATA_HOME` roots. All fourteen PLAN §8
+steps passed. Full report and evidence, 38 screenshots and 9 logs:
+[artifacts/m3-walkthrough-2026-12-24/REPORT.md](../artifacts/m3-walkthrough-2026-12-24/REPORT.md).
 
 | PLAN §8 step | Result |
 | --- | --- |
-| 1. KJ1: board renders the M2 layout in English and LTR | **pass** — 12×8 board with clock, notes, todo, calendar and agenda |
-| 2. Picker → Notes, one `w_notes_<suffix>.md`, empty state | **pass** — picker listed clock/todo/shortcuts/notes/calendar/agenda; the card was created with a 32-hex id and its file appeared |
-| 3. Editor writes `# Today` and `- [ ] review M3`; quit/relaunch | **pass** — saved 25 bytes, preview showed the heading and a checkbox row; after relaunch the file hash was unchanged (`ccdbdc7a…`) |
-| 4. Fixture `.ics` (timed, weekly, all-day) into the directory, Agenda | **pass** — 24 December "Design review" 10:00, 25 December "Standup" 10:00, 26 December "Offsite day" all-day with no time, each once; within-day ordering is pinned by `tst_calendar` |
-| 5. Calendar dots match the agenda, today outlined, day titles | **dots and today pass** — 24/25/26/29 dotted, 23 outlined, day caption present; selecting a specific event day was not repeated live, `tst_calendar` covers the title list |
-| 6. KJ5: remove Notes, file survives, re-add makes a second file | **pass** — the card left `config.json`, the file stayed, the second card got its own file and the first remained |
-| 7. فارسی + restart → KJ6: Persian UI, digits, Jalali, mirrored board | **pass** — Persian toolbar and labels, Persian digits, `دی ۱۴۰۵`, Persian weekdays, agenda labels Persian, board mirrored |
-| 8. In Persian: drag, resize from the inline end, arrows; KJ7 | **arrows and handle pass; drag not re-run live** — `Left` moved the todo card one column to the visual left and the layout saved; the resize handle sits at the inline end (left in `fa`); the drag itself is covered by `tst_kernel`'s Persian drag, and by M2's live gesture pass |
-| 9. Unreadable then deleted `.ics`; restore | **pass** — the agenda showed an error row while the other file rendered, deleting both left "No calendar events yet." with no crash, restoring brought the four occurrences back |
-| 10. Note in a read-only directory | **pass** — Save failed with "Could not write w_notes_….md: Permission denied", the draft stayed open for retry, and the file on disk kept its hash; Cancel discarded the draft |
-| 11. KJ8: back to English, restart, note and events unchanged | **pass** |
-| 12. v2 fixture: move a card, version becomes 3, v2 shape loads again | **pass** — the v2 settings (Jalali clock, 12h, seconds, todo title, apps columns) rendered, a keyboard move saved `"version": 3` with `unknownFromM2` and every setting intact, and removing the key back to `"version": 2` loaded the same layout |
-| 13. Hidden for two minutes: no polling, clock is the only timer | **pass** — 0.34 % CPU over 120 s and no child processes |
-| 14. Clean up the temporary roots | **pass** |
+| 1. KJ1: board renders the M2 layout in English and LTR | **pass** — fullscreen on `name:home`, English LTR, M2 layout |
+| 2. Picker → Notes, one `w_notes_<suffix>.md`, empty state | **pass** — picker listed all six cards; Notes created `w_notes_2b369….md`, 0 bytes, card read "This note is empty." |
+| 3. Editor writes `# Today` and `- [ ] review M3`; quit/relaunch | **pass** — 23 bytes, sha256 `8187dcc8…`; relaunch rendered the same heading and list with the hash unchanged |
+| 4. Fixture `.ics` (timed, weekly, all-day) into the directory, Agenda | **pass** — badge 4; 24 December "Offsite day" all-day first, then `10:00 Design review`, `14:00 Standup`; 28 December `16:30 Retro`; a duplicate `.ics` left the agenda pixel-identical |
+| 5. Calendar dots match the agenda, today outlined, day titles | **pass** — December dots 24 (`· 3`), 28, 31, today 24 outlined; selecting 24 listed the three titles. January dots 4/7/8/11/18/25; 4 January listed `12:30 Weekly sync` |
+| 6. KJ5: remove Notes, file survives, re-add makes a second file | **pass** — removed card, file untouched at 23 bytes and the same hash; re-add made `w_notes_456d….md` and the first note stayed |
+| 7. فارسی + restart → KJ6: Persian UI, digits, Jalali, mirrored board | **pass** — Persian UI and digits, `پنجشنبه، ۳ دی ۱۴۰۵ · شمسی`, agenda `برنامه` with Persian weekdays, board mirrored |
+| 8. In Persian: drag, resize from the inline end, arrows; KJ7 | **pass** — drag `col 0 → 6`; resize from the inline end 3 → 2 columns kept the visual right edge (`col 5`); `Left` → `col 6`, `Right` → `col 5`; no double flip, saved layout persisted through the step 11 restart |
+| 9. Unreadable then deleted `.ics`; restore | **pass** — `chmod 000` showed `فایل تقویم خوانده نشد: …current-week.ics` while the other file rendered; deleting it cleared the error; deleting both showed `در روزهای پیشرو چیزی نیست.` and badge `۰` with no crash; restore brought the four events back |
+| 10. Note in a read-only directory | **pass** — Save showed `ذخیره نشد: Existing file … is not writable`, draft stayed, file stayed 0 bytes (`e3b0c442…`); Cancel discarded the draft |
+| 11. KJ8: back to English, restart, note and events unchanged | **pass** — LTR and English returned, the Persian layout survived, both note hashes unchanged, four events |
+| 12. v2 fixture: move a card, version becomes 3, v2 shape loads again | **pass** — v2 fixture rendered the 12h clock (`03:15:39 PM`), `Today's tasks` and 4-column Apps; a move saved `"version": 3` keeping `unknownFromM2` and `future_key: 42`; `"version": 2` reloaded the v2 shape |
+| 13. Hidden for two minutes: no polling, clock is the only timer | **pass** — on `special:hidden` for 120 s: 0 child processes, 12 threads throughout, 35 CPU ticks = 0.29 % |
+| 14. Clean up the temporary roots | **pass** — app stopped, temp roots removed, real config untouched (2474 bytes, sha256 `0cb339b6…`, dogfood log present) |
 
-The live session used a synthetic pointer. Card and toolbar clicks, the picker rows and the editor's
-Edit button all landed, but the press needed for the §8 drag could not be delivered reliably by the
-test session's pointer device, so the drag half of step 8 was not repeated live. Everything the drag
-would prove — mirroring, the saved layout, the inline-end handle — is asserted by `tst_kernel`, and the
-arrow-key half was verified live.
+One fixture deviation, stated rather than hidden: `tests/fixtures/calendar/*.ics` are dated January
+2027, so they cannot appear in the 24–30 December agenda window. Steps 4, 9 and 12 used derived copies
+dated 24–31 December, and the unmodified `weekly.ics`/`all-day.ics` drove the January month
+navigation. Observations from the run, none of them checklist failures: a v3 save drops `locale`,
+`notes` and `calendar` while they hold defaults (the reload applies the same defaults); AT-SPI day
+names mix scripts while the rendered UI is fully Persian; January dots stayed after the December files
+were deleted; and clicking a card body outside edit mode opens the note editor, so selection was done
+in `F2` mode or with Tab.
+
+This run supersedes the 2026-12-23 pass, which left the card drag and the event-day selection
+unexercised; both are now checked live. The earlier pointer-injection limit did not recur.
+
 
 ## Open after M3
 

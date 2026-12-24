@@ -20,7 +20,8 @@ commit subject carries `[001-m3/Ux]`.
 | F4 | done | 2026-12-23 | Calendar range honesty: monthView names its materialized window and flags unseen months (branch review) |
 | F5 | done | 2026-12-23 | Chevron glyphs, unreadable-note editor, notes watch re-arm, R5 card coverage, four nits (branch review) |
 | F6 | done | 2026-12-23 | ctest fails when lupdate extracts a source string the catalogue lacks (branch review) |
-| Release | done | 2026-12-23 | M3 shipped: live §8 walkthrough recorded in `docs/14-m3-notes.md`; live re-drag not repeated (kernel + M2 cover it); `main` fast-forwarded and pushed |
+| Release | done | 2026-12-23 | M3 shipped: live §8 walkthrough recorded in `docs/14-m3-notes.md`; `main` fast-forwarded and pushed |
+| Walkthrough | done | 2026-12-24 | Full §8 re-run on the Release build: all 14 steps pass, including the Persian drag and an event-day selection; report and evidence in `artifacts/m3-walkthrough-2026-12-24/` |
 
 ## Measurement
 

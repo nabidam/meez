@@ -1,0 +1,92 @@
+{
+    "layouts": {
+        "12x8": [
+            {
+                "col": 3,
+                "colSpan": 4,
+                "id": "clock",
+                "row": 0,
+                "rowSpan": 2,
+                "settings": {
+                    "calendar": "jalali",
+                    "format": "12h",
+                    "seconds": true
+                },
+                "type": "clock"
+            },
+            {
+                "col": 0,
+                "colSpan": 4,
+                "id": "todo",
+                "row": 2,
+                "rowSpan": 4,
+                "settings": {
+                    "future_key": 42,
+                    "showCompleted": false,
+                    "title": "Today's tasks"
+                },
+                "type": "todo"
+            },
+            {
+                "col": 8,
+                "colSpan": 4,
+                "id": "shortcuts",
+                "row": 0,
+                "rowSpan": 8,
+                "settings": {
+                    "columns": 4,
+                    "title": "Apps"
+                },
+                "type": "shortcuts"
+            }
+        ],
+        "6x8": [
+            {
+                "col": 0,
+                "colSpan": 6,
+                "id": "clock",
+                "row": 0,
+                "rowSpan": 2,
+                "settings": {
+                    "calendar": "jalali",
+                    "format": "12h",
+                    "seconds": true
+                },
+                "type": "clock"
+            },
+            {
+                "col": 0,
+                "colSpan": 6,
+                "id": "todo",
+                "row": 2,
+                "rowSpan": 3,
+                "settings": {
+                    "future_key": 42,
+                    "showCompleted": false,
+                    "title": "Today's tasks"
+                },
+                "type": "todo"
+            },
+            {
+                "col": 0,
+                "colSpan": 6,
+                "id": "shortcuts",
+                "row": 5,
+                "rowSpan": 3,
+                "settings": {
+                    "columns": 4,
+                    "title": "Apps"
+                },
+                "type": "shortcuts"
+            }
+        ]
+    },
+    "unknownFromM2": {
+        "kept": true,
+        "note": "an unknown top-level key must survive every save"
+    },
+    "version": 3,
+    "window": {
+        "mode": "fullscreen"
+    }
+}

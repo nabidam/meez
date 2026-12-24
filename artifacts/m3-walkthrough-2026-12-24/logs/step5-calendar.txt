@@ -1,0 +1,6 @@
+step 5 (English board, 12x8)
+December 2026: dots on 24 (count 3), 28, 31. today 24 outlined.
+select 24 -> Thursday, 24 December: Offsite day (all-day first), 10:00 Design review, 14:00 Standup
+January 2027: dots on 4, 7, 8, 11, 18, 25
+select 4 Jan -> Monday, 4 January: 12:30 Weekly sync
+agenda badge = 4 (24 Dec x3 + 28 Dec x1); 7-day window is 24-30 Dec
