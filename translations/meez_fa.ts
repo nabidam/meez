@@ -278,45 +278,113 @@
 <context>
     <name>Doctor</name>
     <message>
-        <location filename="../src/app/Doctor.cpp" line="+37"/>
-        <source>Not checked yet; lands in a later unit.</source>
-        <translation>هنوز بررسی نشده؛ در واحد بعدی می‌آید.</translation>
-    </message>
-    <message>
-        <location line="+16"/>
+        <location filename="../src/app/Doctor.cpp" line="+100"/>
         <source>No Hyprland answer; skipping the check.</source>
         <translation>پاسخ هایپرلند نیامد؛ بررسی رد می‌شود.</translation>
     </message>
     <message>
-        <location line="+7"/>
-        <location line="+12"/>
+        <location line="-66"/>
         <source>No Hyprland session; compositor checks are skipped.</source>
         <translation>نشست هایپرلند نیست؛ بررسی‌های مدیر پنجره رد می‌شوند.</translation>
     </message>
     <message>
-        <location line="-8"/>
+        <location line="+77"/>
         <source>Hyprland is running.</source>
         <translation>هایپرلند در حال اجراست.</translation>
     </message>
     <message>
-        <location line="+13"/>
-        <location line="+6"/>
-        <location line="+6"/>
-        <source>Could not read the monitor list.</source>
-        <translation>فهرست نمایشگرها خوانده نشد.</translation>
+        <location line="+14"/>
+        <source>No monitor answer inside the deadline; run `hyprctl monitors -j` by hand.</source>
+        <translation>پاسخی از نمایشگرها در مهلت نیامد؛ `hyprctl monitors -j` را دستی اجرا کنید.</translation>
     </message>
     <message>
         <location line="+5"/>
+        <source>Could not read the monitor list; run `hyprctl monitors -j` by hand.</source>
+        <translation>فهرست نمایشگرها خوانده نشد؛ `hyprctl monitors -j` را دستی اجرا کنید.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>No monitors reported by the compositor.</source>
         <translation>مدیر پنجره هیچ نمایشگری گزارش نکرد.</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+7"/>
+        <source>%1 monitors detected; v1 expects one. Name one monitor in the Hyprland rule from `meez setup --print`.</source>
+        <translation>%1 نمایشگر شناسایی شد؛ نسخهٔ ۱ فقط یکی را می‌خواهد. در قاعدهٔ هایپرلند از `meez setup --print` یک نمایشگر را نام ببرید.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
         <source>%1 monitor(s) detected.</source>
         <translation>%1 نمایشگر شناسایی شد.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+31"/>
+        <source>No window answer inside the deadline; run `hyprctl clients -j` by hand.</source>
+        <translation>پاسخی از پنجره‌ها در مهلت نیامد؛ `hyprctl clients -j` را دستی اجرا کنید.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Could not read the window list; run `hyprctl clients -j` by hand.</source>
+        <translation>فهرست پنجره‌ها خوانده نشد؛ `hyprctl clients -j` را دستی اجرا کنید.</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>No monitor list; placement cannot be checked.</source>
+        <translation>فهرست نمایشگرها نیست؛ جای‌گیری بررسی نمی‌شود.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <location line="+55"/>
+        <source>The board is not running; start it with `meez` and rerun doctor.</source>
+        <translation>میز در حال اجرا نیست؛ با `meez` اجرایش کنید و دوباره doctor را بزنید.</translation>
+    </message>
+    <message>
+        <location line="-47"/>
+        <source>The board&apos;s monitor is not in the compositor&apos;s list; restart the board with `meez`.</source>
+        <translation>نمایشگر میز در فهرست مدیر پنجره نیست؛ میز را با `meez` دوباره راه بیندازید.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>The board is on workspace %1, not home; run `meez show`.</source>
+        <translation>میز روی میزکار %1 است، نه home؛ `meez show` را اجرا کنید.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Board is on %1 at workspace home.</source>
+        <translation>میز روی %1 در میزکار home است.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>maximized</source>
+        <translation>بزرگ‌شده</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>fullscreen</source>
+        <translation>تمام‌صفحه</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>maximized fullscreen</source>
+        <translation>بزرگ‌شدهٔ تمام‌صفحه</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>a normal window</source>
+        <translation>یک پنجرهٔ عادی</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>Board window mode matches config: %1.</source>
+        <translation>حالت پنجرهٔ میز با تنظیمات می‌خواند: %1.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The board is %1 but config says %2; quit and relaunch meez to apply the mode.</source>
+        <translation>میز %1 است ولی تنظیمات %2 می‌گوید؛ برای اعمال حالت، میز را ببندید و دوباره اجرا کنید.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
         <source>No config file yet; Meez creates it on first launch.</source>
         <translation>هنوز پروندهٔ تنظیمات نیست؛ میز در نخستین اجرا آن را می‌سازد.</translation>
     </message>
@@ -332,26 +400,71 @@
     </message>
     <message>
         <location line="+17"/>
-        <source>%1 is not a usable path.</source>
-        <translation>%1 مسیر قابل استفاده نیست.</translation>
+        <source>%1 is not a usable path; use an absolute path.</source>
+        <translation>%1 مسیر قابل استفاده نیست؛ یک مسیر مطلق بدهید.</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+17"/>
+        <source>%1 is not writable; fix its permissions or move the data directory.</source>
+        <translation>%1 قابل نوشتن نیست؛ دسترسی‌هایش را درست کنید یا پوشهٔ داده را جابه‌جا کنید.</translation>
+    </message>
+    <message>
+        <location line="-8"/>
         <source>%1 does not exist yet; Meez creates it when needed.</source>
         <translation>%1 هنوز نیست؛ میز هنگام نیاز آن را می‌سازد.</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>%1 is not writable.</source>
-        <translation>%1 قابل نوشتن نیست.</translation>
-    </message>
-    <message>
-        <location line="+7"/>
+        <location line="+18"/>
         <source>Data directories are writable.</source>
         <translation>پوشه‌های داده قابل نوشتن‌اند.</translation>
     </message>
     <message>
+        <location line="+10"/>
+        <source>No monitor list; bar space cannot be checked.</source>
+        <translation>فهرست نمایشگرها نیست؛ فضای نوار بررسی نمی‌شود.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>%1 px reserved for bars.</source>
+        <translation>%1 پیکسل برای نوارها کنار گذاشته شده.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Fullscreen covers the bar by design; no reserved area needed.</source>
+        <translation>تمام‌صفحه طبق طراحی نوار را می‌پوشاند؛ فضای کنارگذاشته لازم نیست.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>No bar reserved area; a maximized board fills the monitor. Reserve space in the bar or use `window.mode` fullscreen.</source>
+        <translation>هیچ فضای کنارگذاشته‌ای برای نوار نیست؛ میز بزرگ‌شده تمام نمایشگر را پر می‌کند. در نوار فضا کنار بگذارید یا `window.mode` را تمام‌صفحه کنید.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>No loaded config; the interface locale falls back to English.</source>
+        <translation>تنظیمات بارگذاری‌شده نیست؛ زبان رابط به انگلیسی برمی‌گردد.</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Interface locale: %1.</source>
+        <translation>زبان رابط: %1.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Locale is fa but the Persian catalogue is missing; reinstall meez so %1 ships.</source>
+        <translation>زبان fa است ولی کاتالوگ فارسی نیست؛ میز را دوباره نصب کنید تا %1 همراه بیاید.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Interface locale: fa (Persian catalogue present).</source>
+        <translation>زبان رابط: fa (کاتالوگ فارسی موجود است).</translation>
+    </message>
+    <message>
         <location line="+69"/>
+        <source>Font packaging is checked from the install tree in a later unit.</source>
+        <translation>بسته‌بندی قلم در واحد بعدی از درخت نصب بررسی می‌شود.</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>config: %1</source>
         <translation>تنظیمات: %1</translation>
     </message>

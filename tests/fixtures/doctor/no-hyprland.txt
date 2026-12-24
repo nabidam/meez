@@ -1,0 +1,1 @@
+HYPRLAND_INSTANCE_SIGNATURE not set! (is hyprland running?)

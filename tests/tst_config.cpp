@@ -33,6 +33,14 @@ QJsonObject readJson(const QString &path)
     return QJsonDocument::fromJson(file.readAll()).object();
 }
 
+QByteArray readBytes(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return file.readAll();
+}
+
 bool writeJson(const QString &path, const QJsonObject &root)
 {
     QDir().mkpath(QFileInfo(path).absolutePath());
@@ -123,6 +131,9 @@ private slots:
     void v3RehearsesDownToV2AndBack();
     void v1FixtureMigratesWithoutLoss();
     void noLayoutsFixtureDefaultsOnlyLayouts();
+    void loadReadOnlyNeverSeeds();
+    void loadReadOnlyReadsWithoutChangingBytes();
+    void loadReadOnlyReportsBrokenAndRefusesSave();
     void fixturesLiveUnderTemporaryXdg();
     void cleanup();
 };
@@ -610,6 +621,71 @@ void TestConfig::noLayoutsFixtureDefaultsOnlyLayouts()
     QCOMPARE(reloaded.windowMode(), QStringLiteral("fullscreen"));
     QCOMPARE(compact(readJson(reloaded.configPath()).value(QStringLiteral("unknownWithoutLayouts"))),
              compact(source.value(QStringLiteral("unknownWithoutLayouts"))));
+}
+
+void TestConfig::loadReadOnlyNeverSeeds()
+{
+    // R8: doctor reads through this path, so a missing tree must stay missing.
+    Config config;
+    const QString tree = QFileInfo(config.configPath()).absolutePath();
+    QDir(tree).removeRecursively();
+    QVERIFY2(!QFileInfo::exists(tree), qPrintable(tree));
+
+    QVERIFY(!config.loadReadOnly());
+    QVERIFY(!config.isLoaded());
+    QVERIFY(!config.save());
+    QVERIFY2(!QFileInfo::exists(tree), qPrintable(tree));
+    QVERIFY(!QFileInfo::exists(config.configPath()));
+}
+
+void TestConfig::loadReadOnlyReadsWithoutChangingBytes()
+{
+    Config config;
+    QVERIFY(installFixture(QStringLiteral("config-v2.json"), config.configPath()));
+    const QByteArray before = readBytes(config.configPath());
+    QVERIFY(!before.isEmpty());
+
+    QVERIFY(config.loadReadOnly());
+    QVERIFY(config.isLoaded());
+    QCOMPARE(compact(config.layouts()),
+             compact(readJson(config.configPath()).value(QStringLiteral("layouts"))));
+    // v2 resolves the v3 keys in memory and writes nothing just to be read.
+    QCOMPARE(config.locale(), QStringLiteral("en"));
+    QCOMPARE(readBytes(config.configPath()), before);
+
+    // A parsed file without layouts is readable (unlike load(), which reports the
+    // defaulted key through its return value) and the key is defaulted in memory.
+    QFile file(config.configPath());
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write("{\"version\": 1}");
+    file.close();
+    const QByteArray noLayouts = readBytes(config.configPath());
+
+    Config incomplete;
+    QVERIFY(incomplete.loadReadOnly());
+    QVERIFY(incomplete.isLoaded());
+    QVERIFY(!incomplete.layout().isEmpty());
+    QCOMPARE(readBytes(config.configPath()), noLayouts);
+}
+
+void TestConfig::loadReadOnlyReportsBrokenAndRefusesSave()
+{
+    Config config;
+    const QString tree = QFileInfo(config.configPath()).absolutePath();
+    QVERIFY(QDir().mkpath(tree));
+    {
+        QFile file(config.configPath());
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write("{ this is not json");
+    }
+    const QByteArray before = readBytes(config.configPath());
+
+    Config broken;
+    QVERIFY(!broken.loadReadOnly());
+    QVERIFY(!broken.isLoaded());
+    QVERIFY(!broken.layout().isEmpty()); // in memory only
+    QVERIFY(!broken.save());
+    QCOMPARE(readBytes(config.configPath()), before);
 }
 
 void TestConfig::fixturesLiveUnderTemporaryXdg()

@@ -13,7 +13,7 @@ Assumptions:
   lock. The app is additive and must not claim those roles.
 - **v1 has one process, one window and one role: the home board.** Ambient is deferred (ADR-008).
   If it returns, it is a second window in the same process (ADR-009).
-- v1 targets **one configured monitor**. Ambiguous or multi-monitor setups fail visibly in `doctor`.
+- v1 targets **one configured monitor**. Ambiguous or multi-monitor setups are reported by `doctor`.
 - The binary is `meez`, the application id is `org.meez.Board` (ADR-007, name re-opened).
 
 ---
@@ -27,7 +27,7 @@ Assumptions:
 | Minimize / restore / stay open | Ordinary window lifecycle. No focus-stealing hacks. |
 | Clicking a shortcut opens apps elsewhere | Compositor dispatch. The app shells out to a `Platform` adapter and focuses only after the window maps. |
 | User-arranged widgets | A real grid model with integer spans, persistence and collision handling. |
-| Single monitor in v1 | One named monitor in the rule; `doctor` refuses ambiguity. |
+| Single monitor in v1 | One named monitor in the rule; `doctor` reports ambiguity. |
 | Persian/RTL/Jalali first-class | Affects the toolkit choice, not just strings. |
 | Away/ambient board (post-v1) | A second window on a special workspace plus an idle timer; gated by ADR-008, not built now. |
 
@@ -91,7 +91,7 @@ One process. In v1 it owns exactly one window. No daemon, no second instance.
 meez                       normal launch: home board window
 meez show|toggle|hide      talk to the running instance over D-Bus, else start one
 meez settings              settings window
-meez doctor                check the compositor and print the expected config
+meez doctor                report setup checks, read-only (exit 0/1/2)
 meez setup --print         print the Hyprland snippet for this version
 ```
 
@@ -118,6 +118,30 @@ Spike A verifies the title is present when Hyprland evaluates the rule.
 
 Timers are gated on window visibility. A hidden or minimized board does not poll, except a 60 s
 clock.
+
+### 3.1 `meez doctor`
+
+`meez doctor` is a one-shot, read-only report: no prompt, no file written (not even a missing
+config), no display required, and no Hyprland configuration parsed. It compares live
+`hyprctl clients -j` / `hyprctl monitors -j` answers with the config and the local trees, then
+prints a header and one `<status> <id> <message>` line per check in this fixed order:
+
+| id | source |
+| --- | --- |
+| `hyprland` | The live `hyprctl version` answer |
+| `monitors` | Live monitor count; more than one is a warning for the one-monitor v1 rule |
+| `placement` | The board client's monitor and `home` workspace; board stopped is a skip |
+| `window-mode` | The board client's fullscreen state against `window.mode` |
+| `config` | The config file parses; a missing file is a warning and is not seeded |
+| `data-dirs` | The data root and notes directory exist and are writable |
+| `fonts` | Embedded Regular/Bold and the installed OFL licence (packaging unit; skip until then) |
+| `bar-space` | Total reserved bar area across monitors; zero is a warning in maximized mode |
+| `locale` | The configured locale and, for `fa`, the Persian catalogue |
+
+Every spawn is `hyprctl`, capped at 750 ms per command and 1500 ms for the whole report, so a
+compositor that hangs still yields a full report. Exit is 0 when no check fails, 1 when any `fail`
+line is printed, and 2 for a bad invocation; warnings and skips never fail. A failure names the
+check and the next action (`meez setup --print`, fix the JSON, reinstall the font or catalogue).
 
 ---
 
@@ -230,7 +254,7 @@ cannot see is never presented as one with no events. Widening or removing that h
 | --- | --- | --- |
 | Fill the workspace | app + compositor | `showMaximized()` by default; `showFullScreen()` when `window.mode` is `fullscreen` (ADR-012) |
 | Land on `name:home` at login | compositor | `window_rule { workspace = "name:home silent", monitor = "<one monitor>" }` |
-| One monitor only | compositor | `monitor` effect in the rule; `doctor` refuses ambiguity |
+| One monitor only | compositor | `monitor` effect in the rule; `doctor` reports ambiguity |
 | Open a shortcut app elsewhere | compositor + app | launch rule, then focus only after the window maps (ADR-010) |
 | No chrome, no gaps | compositor | window and workspace rules |
 | Keep out of the task switcher | — | **not supported.** Hyprland has no skip-taskbar concept, only `tag` for shell-side filtering |
@@ -355,9 +379,9 @@ activation requests. A fresh `meez show` does the focus 200 ms after `show()`, s
 holds.
 
 `empty`, `emptym` and `emptyn` are source-supported workspace selectors meaning first free, same
-monitor, next free. They are undocumented on the wiki, so `doctor` probes them and falls back to a
-numbered workspace if they fail. The workspace is created by the rule, not by focusing an empty
-selector.
+monitor, next free. They are undocumented on the wiki, so the adapter relies on the compositor's
+implementation and reports a rejected launch rather than guessing a numbered workspace. The
+workspace is created by the rule, not by focusing an empty selector.
 
 Gotchas the adapter must handle:
 
@@ -759,6 +783,11 @@ answer "do I visit this place", which is the only question the gate asks.
 - **Unit (C++):** `GridGeometry` snap/collision/mirror, `BoardModel` move/resize/collision/
   duplication/breakpoints, config migration, Jalali conversion against known dates, `.ics` parsing,
   `.desktop` `Exec` field codes.
+- **Doctor:** `tst_doctor` drives the check model with committed `hyprctl`-shaped JSON (one and two
+  monitors, board absent, maximized/fullscreen, zero reserved area) and never needs a compositor or
+  a display. It hashes the config and data trees around a run, including an absent tree that must
+  stay absent; `tst_config` pins `loadReadOnly()`'s no-seed, no-save contract. `tst_doctor
+  perfBudget` is the R13 benchmark: a runner that sleeps past both deadlines, median under 2000 ms.
 - **GUI:** run under a headless compositor for CI (`weston --backend=headless` or a nested
   Hyprland), capture frames, assert non-blank and correct grid geometry.
 - **Locale:** screenshot tests under `LANG=fa_IR`, with Gregorian ISO as the stored source of truth.

@@ -1,0 +1,27 @@
+[
+  {
+    "address": "0x0000000000000001",
+    "mapped": true,
+    "hidden": false,
+    "at": [0, 34],
+    "size": [2560, 1406],
+    "workspace": { "id": 1, "name": "home" },
+    "floating": false,
+    "pseudo": false,
+    "monitor": 0,
+    "class": "meez",
+    "title": "Meez",
+    "initialClass": "meez",
+    "initialTitle": "Meez",
+    "pid": 4242,
+    "xwayland": false,
+    "pinned": false,
+    "fullscreen": 1,
+    "fullscreenClient": 0,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 0,
+    "inhibitingIdle": false
+  }
+]

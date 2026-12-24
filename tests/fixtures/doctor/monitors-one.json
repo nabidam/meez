@@ -1,0 +1,28 @@
+[
+  {
+    "id": 0,
+    "name": "DP-1",
+    "description": "Generic Monitor (27GP850)",
+    "make": "Generic",
+    "model": "27GP850",
+    "serial": "0x0000000000000000",
+    "width": 2560,
+    "height": 1440,
+    "refreshRate": 59.951,
+    "x": 0,
+    "y": 0,
+    "activeWorkspace": { "id": 1, "name": "home" },
+    "specialWorkspace": { "id": 0, "name": "" },
+    "reserved": [0, 34, 0, 0],
+    "scale": 1.0,
+    "transform": 0,
+    "focused": true,
+    "dpmsStatus": true,
+    "vrr": false,
+    "solitary": "0",
+    "activelyTearing": false,
+    "disabled": false,
+    "currentFormat": "XRGB8888",
+    "availableModes": ["2560x1440@59.951Hz", "2560x1440@144.001Hz"]
+  }
+]

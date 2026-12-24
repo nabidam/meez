@@ -30,6 +30,10 @@ struct DoctorPaths
 {
     QString configPath;
     QString dataDirectory;
+    // The Persian catalogue a locale check looks for. Empty means the embedded
+    // resource ":/i18n/meez_fa.qm"; tests point it at a temp file so the check can
+    // be pinned without a built translation resource.
+    QString translationsPath;
 };
 
 // One finished child process. `ok` means it started and exited normally inside
@@ -45,22 +49,35 @@ struct DoctorCommand
 
 // The only thing that spawns a process for doctor. The real implementation runs
 // hyprctl with a 750 ms timeout; runChecks() also stops probing once the whole
-// report passes 1500 ms. Tests override run() with recorded fixtures.
+// report passes 1500 ms. Tests override run() and reuse spawn() with a runner
+// that sleeps, so the same kill path is under test.
 class DoctorProbe
 {
 public:
+    static constexpr int CommandTimeoutMs = 750;
+    static constexpr int ReportDeadlineMs = 1500;
+
     DoctorProbe() = default;
     virtual ~DoctorProbe() = default;
 
     DoctorProbe(const DoctorProbe &) = delete;
     DoctorProbe &operator=(const DoctorProbe &) = delete;
 
-    virtual DoctorCommand run(const QString &program, const QStringList &arguments) const;
+    // timeoutMs is never larger than the time left before ReportDeadlineMs, so a
+    // slow first answer cannot push the report past its budget.
+    virtual DoctorCommand run(const QString &program, const QStringList &arguments,
+                              int timeoutMs = CommandTimeoutMs) const;
+
+protected:
+    // One bounded QProcess. run() uses it for hyprctl; the perf-budget test uses
+    // it for a runner that sleeps past both deadlines.
+    DoctorCommand spawn(const QString &program, const QStringList &arguments,
+                        int timeoutMs) const;
 };
 
-// The fixed ids, in the fixed order R7 names. U1 computes hyprland, monitors,
-// config and data-dirs; the other five render as Skip, so the output shape never
-// changes again. U4 and U6 fill them in.
+// The fixed ids, in the fixed order R7 names: hyprland, monitors, placement,
+// window-mode, config, data-dirs, fonts, bar-space, locale. U4 computes every
+// check except fonts, which U6 fills; no check parses Hyprland configuration.
 QVector<DoctorResult> runChecks(const DoctorProbe &probe, const Config &config,
                                 const DoctorPaths &paths);
 

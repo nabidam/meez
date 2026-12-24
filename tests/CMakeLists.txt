@@ -89,6 +89,12 @@ add_test(NAME command COMMAND tst_command)
 
 add_executable(tst_doctor tst_doctor.cpp)
 target_link_libraries(tst_doctor PRIVATE meez_core Qt6::Test)
+# The doctor fixtures are committed source, read where they live; MEEZ_BIN is the
+# real binary the exit-code slot drives with its own temporary XDG roots.
+target_compile_definitions(tst_doctor PRIVATE
+    MEEZ_DOCTOR_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/doctor"
+    MEEZ_BIN="$<TARGET_FILE:meez>")
+add_dependencies(tst_doctor meez)
 add_test(NAME doctor COMMAND tst_doctor)
 
 # The offscreen kernel journey loads the real qrc QML, so it needs the Quick

@@ -78,6 +78,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 
 ./build/meez setup --print   # paste the block into the Hyprland config
+./build/meez doctor          # read-only setup report; exit 0 clean, 1 failed, 2 bad invocation
 ./build/meez                 # start or show the board
 ```
 

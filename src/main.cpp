@@ -43,6 +43,7 @@ int usage(bool ok = false)
                  "usage:\n"
                  "  meez                 start or show the board\n"
                  "  meez show            show a running board\n"
+                 "  meez doctor          read-only setup report; exit 0 clean, 1 failed, 2 bad invocation\n"
                  "  meez setup --print   print the Hyprland snippet (does not edit config)\n"
                  "  meez usage           dogfood log: focused time and launches, last 14 days\n"
                  "  meez --self-test     load config and models, print counts, exit\n"
@@ -124,6 +125,12 @@ int main(int argc, char *argv[])
     }
 
     if (command == QLatin1String("doctor")) {
+        // R8: a doctor invocation takes no arguments; anything else is exit 2.
+        if (args.size() > 1) {
+            std::fprintf(stderr, "usage: meez doctor\n");
+            return 2;
+        }
+
         QCoreApplication cli(argc, argv);
         QCoreApplication::setApplicationName(QStringLiteral("meez"));
         QCoreApplication::setApplicationVersion(QStringLiteral(MEEZ_VERSION));
