@@ -1,0 +1,9 @@
+
+(orca:508020): atspi-WARNING **: 19:33:40.010: Got invalid signature siisa{sv} for signal ChildrenChanged from interface org.a11y.atspi.Event.Object
+
+
+(orca:508020): atspi-WARNING **: 20:07:07.998: Got invalid signature siisa{sv} for signal ChildrenChanged from interface org.a11y.atspi.Event.Object
+
+
+(orca:508020): atspi-WARNING **: 20:07:08.003: Got invalid signature siisa{sv} for signal ChildrenChanged from interface org.a11y.atspi.Event.Object
+

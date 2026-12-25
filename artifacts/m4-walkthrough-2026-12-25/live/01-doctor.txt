@@ -1,0 +1,15 @@
+meez 0.1.0
+Qt 6.12.1
+config: /tmp/m4walk.49CW/config/meez/config.json
+
+ok hyprland Hyprland is running.
+warn monitors 2 monitors detected; v1 expects one. Name one monitor in the Hyprland rule from `meez setup --print`.
+ok placement Board is on DP-1 at workspace home.
+ok window-mode Board window mode matches config: maximized.
+warn config No config file yet; Meez creates it on first launch.
+warn data-dirs /tmp/m4walk.49CW/data/meez does not exist yet; Meez creates it when needed.
+ok fonts Bundled Vazirmatn Regular/Bold and the OFL licence are installed.
+ok bar-space 84 px reserved for bars.
+skip locale No loaded config; the interface locale falls back to English.
+
+summary: 5 ok, 3 warn, 0 fail, 1 skip

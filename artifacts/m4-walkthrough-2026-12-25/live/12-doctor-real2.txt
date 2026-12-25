@@ -1,0 +1,16 @@
+meez 0.1.0
+Qt 6.12.1
+config: /home/navid/.config/meez/config.json
+
+ok hyprland Hyprland is running.
+warn monitors 2 monitors detected; v1 expects one. Name one monitor in the Hyprland rule from `meez setup --print`.
+ok placement Board is on HDMI-A-1 at workspace home.
+warn window-mode The board is maximized but config says fullscreen; quit and relaunch meez to apply the mode.
+ok config Config loaded from /home/navid/.config/meez/config.json.
+ok data-dirs Data directories are writable.
+fail fonts The Vazirmatn OFL licence is missing from /mnt/data/projects/hyprboard/share/licenses/meez/Vazirmatn-OFL-1.1; reinstall meez.
+ok bar-space 84 px reserved for bars.
+ok locale Interface locale: en.
+
+summary: 6 ok, 2 warn, 1 fail, 0 skip
+doctor_exit=1

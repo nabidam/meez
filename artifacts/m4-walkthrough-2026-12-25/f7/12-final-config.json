@@ -1,0 +1,54 @@
+{
+  "version": 3,
+  "locale": "en",
+  "window": {
+    "mode": "maximized"
+  },
+  "calendar": {
+    "paths": [
+      "/tmp/m4f7.siuj/data/meez/calendar"
+    ]
+  },
+  "notes": {
+    "directory": "/tmp/m4f7.siuj/data/meez/notes"
+  },
+  "layouts": {
+    "12x8": [
+      {
+        "id": "clock",
+        "type": "clock",
+        "col": 0,
+        "row": 0,
+        "colSpan": 6,
+        "rowSpan": 2,
+        "settings": {}
+      },
+      {
+        "id": "weather-tehran",
+        "type": "weather",
+        "col": 0,
+        "row": 2,
+        "colSpan": 3,
+        "rowSpan": 3,
+        "settings": {
+          "label": "Tehran",
+          "latitude": 35.7,
+          "longitude": 51.42
+        }
+      },
+      {
+        "id": "cmd-build",
+        "type": "command",
+        "col": 5,
+        "row": 2,
+        "colSpan": 3,
+        "rowSpan": 2,
+        "settings": {
+          "command": "sh -c \"echo tick >> /tmp/m4tick; printf 'build ok'\"",
+          "format": "text",
+          "interval": 30
+        }
+      }
+    ]
+  }
+}

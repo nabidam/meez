@@ -1,0 +1,172 @@
+{
+    "calendar": {
+        "paths": [
+            "/mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tmp-m4walk/data/meez/calendar"
+        ]
+    },
+    "layouts": {
+        "12x8": [
+            {
+                "col": 0,
+                "colSpan": 6,
+                "id": "clock",
+                "row": 0,
+                "rowSpan": 2,
+                "settings": {
+                },
+                "type": "clock"
+            },
+            {
+                "col": 0,
+                "colSpan": 3,
+                "id": "weather-tehran",
+                "row": 2,
+                "rowSpan": 3,
+                "settings": {
+                    "label": "Tehran",
+                    "latitude": 35.7,
+                    "longitude": 51.42
+                },
+                "type": "weather"
+            },
+            {
+                "col": 0,
+                "colSpan": 4,
+                "id": "weather-empty",
+                "row": 5,
+                "rowSpan": 3,
+                "settings": {
+                },
+                "type": "weather"
+            },
+            {
+                "col": 5,
+                "colSpan": 3,
+                "id": "cmd-build",
+                "row": 2,
+                "rowSpan": 2,
+                "settings": {
+                    "command": "sh /mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tmp-m4walk/data/probe.sh",
+                    "format": "text",
+                    "interval": 30
+                },
+                "type": "command"
+            },
+            {
+                "col": 4,
+                "colSpan": 4,
+                "id": "cmd-fail",
+                "row": 5,
+                "rowSpan": 3,
+                "settings": {
+                    "command": "sh -c \"echo partial; exit 3\"",
+                    "format": "text",
+                    "interval": 30
+                },
+                "type": "command"
+            },
+            {
+                "col": 8,
+                "colSpan": 4,
+                "id": "cmd-json",
+                "row": 5,
+                "rowSpan": 3,
+                "settings": {
+                    "command": "sh /mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tmp-m4walk/data/json-cmd.sh",
+                    "format": "json",
+                    "interval": 300
+                },
+                "type": "command"
+            },
+            {
+                "col": 8,
+                "colSpan": 3,
+                "id": "calendar",
+                "row": 0,
+                "rowSpan": 5,
+                "settings": {
+                },
+                "type": "calendar"
+            }
+        ],
+        "6x8": [
+            {
+                "col": 0,
+                "colSpan": 2,
+                "id": "clock",
+                "row": 0,
+                "rowSpan": 1,
+                "settings": {
+                },
+                "type": "clock"
+            },
+            {
+                "col": 2,
+                "colSpan": 3,
+                "id": "calendar",
+                "row": 0,
+                "rowSpan": 3,
+                "settings": {
+                },
+                "type": "calendar"
+            },
+            {
+                "col": 0,
+                "colSpan": 3,
+                "id": "weather-tehran",
+                "row": 3,
+                "rowSpan": 2,
+                "settings": {
+                    "label": "Tehran",
+                    "latitude": 35.7,
+                    "longitude": 51.42
+                },
+                "type": "weather"
+            },
+            {
+                "col": 3,
+                "colSpan": 3,
+                "id": "cmd-build",
+                "row": 3,
+                "rowSpan": 2,
+                "settings": {
+                    "command": "sh /mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tmp-m4walk/data/probe.sh",
+                    "format": "text",
+                    "interval": 30
+                },
+                "type": "command"
+            },
+            {
+                "col": 0,
+                "colSpan": 3,
+                "id": "weather-empty",
+                "row": 5,
+                "rowSpan": 2,
+                "settings": {
+                },
+                "type": "weather"
+            },
+            {
+                "col": 3,
+                "colSpan": 3,
+                "id": "cmd-fail",
+                "row": 5,
+                "rowSpan": 2,
+                "settings": {
+                    "command": "sh -c \"echo partial; exit 3\"",
+                    "format": "text",
+                    "interval": 30
+                },
+                "type": "command"
+            }
+        ]
+    },
+    "locale": "fa",
+    "notes": {
+        "directory": "/mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tmp-m4walk/data/meez/notes"
+    },
+    "version": 3,
+    "window": {
+        "mode": "maximized"
+    }
+}

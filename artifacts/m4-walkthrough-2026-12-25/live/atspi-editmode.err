@@ -1,0 +1,2 @@
+/mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tools/atspi_dump.py:29: DeprecationWarning: Atspi.Action.get_action_name is deprecated
+  actions = [action.get_action_name(i)

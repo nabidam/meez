@@ -1,0 +1,10 @@
+/tmp/m4walk.49CW/meez-0.1.0/share/applications:
+meez.desktop
+
+/tmp/m4walk.49CW/meez-0.1.0/share/licenses/meez:
+Apache-2.0
+MIT
+Vazirmatn-OFL-1.1
+
+/tmp/m4walk.49CW/meez-0.1.0/share/metainfo:
+org.meez.Board.metainfo.xml

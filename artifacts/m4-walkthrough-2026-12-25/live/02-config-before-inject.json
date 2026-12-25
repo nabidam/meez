@@ -1,0 +1,81 @@
+{
+    "calendar": {
+        "paths": [
+            "/mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tmp-m4walk/data/meez/calendar"
+        ]
+    },
+    "layouts": {
+        "12x8": [
+            {
+                "col": 0,
+                "colSpan": 6,
+                "id": "clock",
+                "row": 0,
+                "rowSpan": 2,
+                "settings": {
+                },
+                "type": "clock"
+            },
+            {
+                "col": 0,
+                "colSpan": 6,
+                "id": "todo",
+                "row": 2,
+                "rowSpan": 6,
+                "settings": {
+                },
+                "type": "todo"
+            },
+            {
+                "col": 6,
+                "colSpan": 6,
+                "id": "shortcuts",
+                "row": 0,
+                "rowSpan": 8,
+                "settings": {
+                },
+                "type": "shortcuts"
+            }
+        ],
+        "6x8": [
+            {
+                "col": 0,
+                "colSpan": 2,
+                "id": "clock",
+                "row": 0,
+                "rowSpan": 1,
+                "settings": {
+                },
+                "type": "clock"
+            },
+            {
+                "col": 2,
+                "colSpan": 3,
+                "id": "shortcuts",
+                "row": 0,
+                "rowSpan": 2,
+                "settings": {
+                },
+                "type": "shortcuts"
+            },
+            {
+                "col": 0,
+                "colSpan": 3,
+                "id": "todo",
+                "row": 2,
+                "rowSpan": 3,
+                "settings": {
+                },
+                "type": "todo"
+            }
+        ]
+    },
+    "locale": "en",
+    "notes": {
+        "directory": "/mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tmp-m4walk/data/meez/notes"
+    },
+    "version": 3,
+    "window": {
+        "mode": "maximized"
+    }
+}

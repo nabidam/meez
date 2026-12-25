@@ -1,0 +1,1021 @@
+[
+ {
+  "app": "meez"
+ },
+ {
+  "depth": 0,
+  "role": "application",
+  "name": "meez",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": "/tmp/m4walk.49CW/meez-0.1.0/bin/meez"
+ },
+ {
+  "depth": 1,
+  "role": "frame",
+  "name": "Meez",
+  "extents": [
+   0,
+   0,
+   2560,
+   1398
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "button",
+  "name": "Widget settings",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [
+   "Press",
+   "Set Focus",
+   "Press"
+  ],
+  "states": [
+   "focusable"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   109,
+   491,
+   1099,
+   34
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   109,
+   527,
+   1099,
+   34
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "scroll bar",
+  "name": "",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [
+   "Increase",
+   "Decrease",
+   "Set Focus",
+   "Increase",
+   "Decrease"
+  ],
+  "states": [
+   "focusable"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 3,
+  "role": "separator",
+  "name": "",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [],
+  "states": [],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "text",
+  "name": "",
+  "extents": [
+   109,
+   1251,
+   1099,
+   38
+  ],
+  "actions": [
+   "Set Focus"
+  ],
+  "states": [
+   "focusable",
+   "showing",
+   "visible"
+  ],
+  "description": "Add a task and press Enter"
+ },
+ {
+  "depth": 3,
+  "role": "label",
+  "name": "Add a task and press Enter",
+  "extents": [
+   121,
+   1259,
+   1075,
+   22
+  ],
+  "actions": [
+   "Set Focus"
+  ],
+  "states": [
+   "focusable",
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "button",
+  "name": "Widget settings",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [
+   "Press",
+   "Set Focus",
+   "Press"
+  ],
+  "states": [
+   "focusable"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1357,
+   167,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1538,
+   167,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1719,
+   167,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1900,
+   167,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2081,
+   167,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2262,
+   167,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1357,
+   334,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1538,
+   334,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1719,
+   334,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1900,
+   334,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2081,
+   334,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2262,
+   334,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1357,
+   501,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1538,
+   501,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1719,
+   501,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1900,
+   501,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2081,
+   501,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2262,
+   501,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1357,
+   668,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1538,
+   668,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1719,
+   668,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1900,
+   668,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2081,
+   668,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2262,
+   668,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1357,
+   835,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1538,
+   835,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1719,
+   835,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1900,
+   835,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2081,
+   835,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2262,
+   835,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1357,
+   1002,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1538,
+   1002,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1719,
+   1002,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1900,
+   1002,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2081,
+   1002,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2262,
+   1002,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1357,
+   1169,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1538,
+   1169,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1719,
+   1169,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   1900,
+   1169,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2081,
+   1169,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "filler",
+  "name": "",
+  "extents": [
+   2262,
+   1169,
+   181,
+   167
+  ],
+  "actions": [],
+  "states": [
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "scroll bar",
+  "name": "",
+  "extents": [
+   2442,
+   167,
+   4,
+   1142
+  ],
+  "actions": [
+   "Increase",
+   "Decrease",
+   "Set Focus",
+   "Increase",
+   "Decrease"
+  ],
+  "states": [
+   "focusable",
+   "showing",
+   "visible"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 3,
+  "role": "separator",
+  "name": "",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [],
+  "states": [],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "button",
+  "name": "Widget settings",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [
+   "Press",
+   "Set Focus",
+   "Press"
+  ],
+  "states": [
+   "focusable"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "button",
+  "name": "فارسی",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [
+   "Press",
+   "Set Focus",
+   "Press"
+  ],
+  "states": [
+   "focusable"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "button",
+  "name": "Add widget",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [
+   "Press",
+   "Set Focus",
+   "Press"
+  ],
+  "states": [
+   "focusable"
+  ],
+  "description": ""
+ },
+ {
+  "depth": 2,
+  "role": "button",
+  "name": "Done",
+  "extents": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "actions": [
+   "Press",
+   "Set Focus",
+   "Press"
+  ],
+  "states": [
+   "focusable"
+  ],
+  "description": ""
+ }
+]

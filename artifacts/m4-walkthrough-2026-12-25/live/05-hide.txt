@@ -1,0 +1,11 @@
+meez - a home board for Wayland desktops
+
+usage:
+  meez                 start or show the board
+  meez show            show a running board
+  meez doctor          read-only setup report; exit 0 clean, 1 failed, 2 bad invocation
+  meez setup --print   print the Hyprland snippet (does not edit config)
+  meez usage           dogfood log: focused time and launches, last 14 days
+  meez --self-test     load config and models, print counts, exit
+  meez --version
+exit=2

@@ -1,0 +1,16 @@
+meez 0.1.0
+Qt 6.12.1
+config: /mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tmp-m4walk/config/meez/config.json
+
+ok hyprland Hyprland is running.
+warn monitors 2 monitors detected; v1 expects one. Name one monitor in the Hyprland rule from `meez setup --print`.
+skip placement The board is not running; start it with `meez` and rerun doctor.
+skip window-mode The board is not running; start it with `meez` and rerun doctor.
+fail config Could not read /mnt/data/projects/hyprboard/artifacts/m4-walkthrough-2026-12-25/live/tmp-m4walk/config/meez/config.json; fix the JSON or remove the file.
+ok data-dirs Data directories are writable.
+ok fonts Bundled Vazirmatn Regular/Bold and the OFL licence are installed.
+ok bar-space 84 px reserved for bars.
+skip locale No loaded config; the interface locale falls back to English.
+
+summary: 4 ok, 1 warn, 1 fail, 3 skip
+exit=1

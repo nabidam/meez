@@ -1,0 +1,27 @@
+# Release tarball rebuilt from fix commit
+
+commit: 0f897b4c3cea74ecbe052cba2944ce20c17de186
+subject: fix: gate services on real workspace exposure [002-m4/F7]
+built: 2026-12-25T19:09:56+03:30
+
+990601ed133674796417bec745893157f86d0df7ff4e697ef293d01ad894b7be  build/meez-0.1.0.tar.gz
+b1e5b11918313e6b01184daf6f71cf54  build/meez-0.1.0.tar.gz
+
+## tar -tzf
+meez-0.1.0/bin/
+meez-0.1.0/bin/meez
+meez-0.1.0/share/
+meez-0.1.0/share/applications/
+meez-0.1.0/share/applications/meez.desktop
+meez-0.1.0/share/icons/
+meez-0.1.0/share/icons/hicolor/
+meez-0.1.0/share/icons/hicolor/scalable/
+meez-0.1.0/share/icons/hicolor/scalable/apps/
+meez-0.1.0/share/icons/hicolor/scalable/apps/meez.svg
+meez-0.1.0/share/licenses/
+meez-0.1.0/share/licenses/meez/
+meez-0.1.0/share/licenses/meez/Apache-2.0
+meez-0.1.0/share/licenses/meez/MIT
+meez-0.1.0/share/licenses/meez/Vazirmatn-OFL-1.1
+meez-0.1.0/share/metainfo/
+meez-0.1.0/share/metainfo/org.meez.Board.metainfo.xml

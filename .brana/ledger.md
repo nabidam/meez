@@ -23,3 +23,18 @@ subject carries `[002-m4/Ux]`. Branch: `002-m4`. Units with no row have not star
 | F6 | done | 2026-12-25 | Accessible weather summary and Persian event counts pinned (owner walkthrough) |
 | F7 | done | 2026-12-25 | Services gated on workspace exposure; stale-tarball rule (live step 5) |
 | F8 | done | 2026-12-25 | Startup exposure race closed; command quoting documented (live step 5) |
+| Release | done | 2026-12-25 | M4 walked live on the Release tarball after F6–F8; step 5 clean; merged to `main` |
+
+## Measurement
+
+- Planning words: 5092 (`wc -w specs/002-m4/PLAN.md`).
+- Units: 9 planned; U1–U8 done. U9 (ADR-011 verdict) is due 2027-01-05 and has not run.
+- Fix units: 8. F1/F2 from the immediate weather and command reviews, F3 plan-conformance
+  (live doctor fixtures), F4/F5 from the batched branch review and doc truth, F6–F8 from the live
+  walkthrough (accessible summary, workspace exposure, startup exposure race).
+- Agent invocations: 18 — 8 unit implementers, 3 reviewers, 7 fix implementers; F5 was a controller
+  edit.
+- Active risk modules: UI-heavy, External system (Open-Meteo), Operator surface (doctor).
+  Hard stops fired: none. Exceptional: the first walked archive was stale (built before U7/F4/U8),
+  so CONVENTIONS "Packaging" now requires a tarball built from the release commit with its hash
+  recorded.
