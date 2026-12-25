@@ -35,6 +35,7 @@
 #include <QRegularExpression>
 #include <QQuickWindow>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -60,7 +61,9 @@
 //   KJ4 kj4CommandRunsAndStopsWhenHidden        printf "build ok"; hidden board runs nothing
 //   KJ5 kj5LayoutCacheAndCommandSurviveRestart  relaunch keeps geometry, cache, one run
 //   KJ6 kj6PersianDataStaysPersianAndBytes      condition/labels/digits; stdout bytes
+//       kj6PersianDayCellNamesTheEventCountInPersianDigits  day-cell count in Persian digits
 //   KJ7 kj7AccessibleTreeAndKeyboardJourney     names, one grid stop, visual roving, Tab trap
+//       kj7WeatherAccessibleNameCarriesTheReading  the name is the reading summary
 //
 // The M2/M3 journey remains in the same binary under explicit m2/m3 names so the
 // older milestone evidence stays reproducible without reusing M4's KJ numbers:
@@ -117,7 +120,9 @@ private slots:
     void kj3CachedReadingSurvivesAndRecovers();
     void kj4CommandRunsAndStopsWhenHidden();
     void kj5LayoutCacheAndCommandSurviveRestart();
+    void kj6PersianDayCellNamesTheEventCountInPersianDigits();
     void kj6PersianDataStaysPersianAndBytes();
+    void kj7WeatherAccessibleNameCarriesTheReading();
     void kj7AccessibleTreeAndKeyboardJourney();
     void cleanup();
 
@@ -3295,6 +3300,82 @@ void TestKernel::kj5LayoutCacheAndCommandSurviveRestart()
              qPrintable(relaunched.qmlWarnings.join(QLatin1Char('\n'))));
 }
 
+// KJ6: a Persian day cell's accessible name localizes the event count through the
+// board's locale digits, not through Qt's own %n substitution (which follows the
+// process locale, not the board's). A screen reader must hear ۱ رویداد, never 1.
+void TestKernel::kj6PersianDayCellNamesTheEventCountInPersianDigits()
+{
+    Harness fa(QStringLiteral("fa"));
+    QVERIFY(fa.load());
+    fa.weather->setApiBase(QUrl(QStringLiteral("http://127.0.0.1:1/v1/forecast")));
+
+    while (fa.board->rowCount() > 0)
+        QVERIFY(fa.board->removeWidget(0));
+    QTest::qWait(50);
+
+    // Generated scratch data, never a committed date-pinned fixture: one all-day
+    // event three days out, so that day's cell counts exactly one. The guard
+    // removes it even when an assertion fails mid-test.
+    const QDate eventDate = QDate::currentDate().addDays(3);
+    const QString directory = fa.config->calendarPaths().value(0);
+    QVERIFY(!directory.isEmpty());
+    QDir().mkpath(directory);
+    const QString scratchPath = directory + QStringLiteral("/kernel-fa-count.ics");
+    const auto scratchGuard = qScopeGuard([&scratchPath]() { QFile::remove(scratchPath); });
+
+    QByteArray ics("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+                   "PRODID:-//Meez//Kernel fa count//EN\r\n"
+                   "BEGIN:VEVENT\r\nUID:kernel-fa-count\r\n"
+                   "DTSTAMP:20260101T000000Z\r\n"
+                   "DTSTART;VALUE=DATE:");
+    ics += eventDate.toString(QStringLiteral("yyyyMMdd")).toUtf8();
+    ics += "\r\nDTEND;VALUE=DATE:";
+    ics += eventDate.addDays(1).toString(QStringLiteral("yyyyMMdd")).toUtf8();
+    ics += "\r\nSUMMARY:Scratch count\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    QVERIFY(writeBytes(scratchPath, ics));
+
+    QVERIFY(fa.board->addWidget(QStringLiteral("calendar")) >= 0);
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = fa.child("calendarCard")) != nullptr);
+    QTRY_COMPARE(fa.children("calendarDayCell").size(), 42);
+    QCOMPARE(card->property("system").toString(), QStringLiteral("jalali"));
+
+    const QString iso = eventDate.toString(Qt::ISODate);
+    card->setProperty("anchorIso", iso);
+    card->setProperty("selectedIso", iso);
+
+    QObject *cell = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+                                 for (QObject *candidate : fa.children("calendarDayCell")) {
+                                     const QVariantMap model =
+                                         candidate->property("modelData").toMap();
+                                     if (model.value(QStringLiteral("iso")).toString() == iso
+                                         && model.value(QStringLiteral("eventCount")).toInt()
+                                                == 1) {
+                                         cell = candidate;
+                                         return true;
+                                     }
+                                 }
+                                 return false;
+                             })(),
+                             8000);
+    QCOMPARE(cell->property("modelData").toMap().value(QStringLiteral("eventCount")).toInt(), 1);
+
+    const QString name = accessibleNameOf(cell);
+    QVERIFY2(!name.isEmpty(), "the day cell has no accessible name");
+    QVERIFY2(name.contains(fa.locale->dayLabel(iso, QStringLiteral("jalali"))),
+             qPrintable(name));
+    // «۱ رویداد»: Persian digit, Persian noun.
+    QVERIFY2(name.contains(QStringLiteral("\u06F1 \u0631\u0648\u06CC\u062F\u0627\u062F")),
+             qPrintable(name));
+    // The ASCII count is what Qt's own %n substitution produced; it must be gone.
+    QVERIFY2(!name.contains(QStringLiteral("1 \u0631\u0648\u06CC\u062F\u0627\u062F")),
+             qPrintable(name));
+    QVERIFY2(!name.contains(QStringLiteral("1 event")), qPrintable(name));
+
+    QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
 void TestKernel::kj6PersianDataStaysPersianAndBytes()
 {
     // KJ6: the Persian board renders translated condition and labels with Persian
@@ -3386,6 +3467,51 @@ void TestKernel::kj6PersianDataStaysPersianAndBytes()
                      qPrintable(commandCard->property("output").toString()));
     }
     QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+// KJ7: once a reading exists, the card is one named group whose name is the
+// reading itself. Orca announces the temperature, condition and age with the
+// place, not just the label a sighted user already reads in the header.
+void TestKernel::kj7WeatherAccessibleNameCarriesTheReading()
+{
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+    en.weather->setApiBase(QUrl(QStringLiteral("http://127.0.0.1:1/v1/forecast")));
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int index = en.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(index >= 0);
+    const QString id = en.board->widgetAt(index).value(QStringLiteral("id")).toString();
+    QVERIFY(seedWeatherCache(id, 35.70, 51.42, 4.3, 3, 7200)); // cloudy, 2 h old
+    QVERIFY(en.board->setWidgetSettings(
+        index, QVariantMap{{QStringLiteral("label"), QStringLiteral("Tehran")},
+                           {QStringLiteral("latitude"), 35.70},
+                           {QStringLiteral("longitude"), 51.42}}));
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("weatherCard")) != nullptr);
+    QTRY_VERIFY_WITH_TIMEOUT(card->property("hasData").toBool(), 5000);
+
+    QObject *temperature = nullptr;
+    QObject *condition = nullptr;
+    QTRY_VERIFY((temperature = en.child("weatherTemperature")) != nullptr);
+    QTRY_VERIFY((condition = en.child("weatherCondition")) != nullptr);
+    const QString temperatureText = temperature->property("text").toString();
+    const QString conditionText = condition->property("text").toString();
+    QCOMPARE(temperatureText, QStringLiteral("4.3\u00B0"));
+    QCOMPARE(conditionText, QStringLiteral("Cloudy"));
+
+    const QString name = accessibleNameOf(card);
+    QVERIFY2(name.contains(QStringLiteral("Tehran")), qPrintable(name));
+    QVERIFY2(name.contains(temperatureText), qPrintable(name));
+    QVERIFY2(name.contains(conditionText), qPrintable(name));
+    QVERIFY2(name != QStringLiteral("Tehran"),
+             "the card's accessible name is still merely its label");
+
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
 }
 
 void TestKernel::kj7AccessibleTreeAndKeyboardJourney()

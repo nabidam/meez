@@ -124,8 +124,13 @@ Item {
         const parts = [locale.dayLabel(cell.iso, root.system)]
         if (cell.isToday)
             parts.push(qsTr("today"))
-        if (cell.eventCount > 0)
-            parts.push(qsTr("%n event(s)", "", cell.eventCount))
+        if (cell.eventCount > 0) {
+            // %n is filled by Qt's own locale, which is not the board's, so the
+            // count is localized here too (KJ6: Persian digits everywhere).
+            const events = qsTr("%n event(s)", "", cell.eventCount)
+            parts.push(events.replace(String(cell.eventCount),
+                                      locale.digits(String(cell.eventCount))))
+        }
         return parts.join(", ")
     }
 

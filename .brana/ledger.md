@@ -20,3 +20,4 @@ subject carries `[002-m4/Ux]`. Branch: `002-m4`. Units with no row have not star
 | F4 | done | 2026-12-25 | Boundary grid expansion for R9; tarball path truth (branch review) |
 | U8 | done | 2026-12-25 | KJ1–KJ7 offscreen, Release preflight evidence, docs corrected; live §8 + Orca pending owner |
 | F5 | done | 2026-12-25 | M4 notes state the 5 s command timeout the code enforces (U8 doc truth) |
+| F6 | done | 2026-12-25 | Accessible weather summary and Persian event counts pinned (owner walkthrough) |

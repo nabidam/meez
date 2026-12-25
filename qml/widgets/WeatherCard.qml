@@ -86,8 +86,23 @@ Item {
         return qsTr("%1 h ago").arg(locale.digits(String(Math.floor(root.ageSeconds / 3600))))
     }
 
+    // KJ7: the card is one named group and its name carries the reading itself,
+    // so a screen reader announces the summary, not just the location.
+    readonly property string summaryText: {
+        if (!root.hasData)
+            return root.label.length > 0 ? root.label : qsTr("Weather")
+        const parts = []
+        if (root.label.length > 0)
+            parts.push(root.label)
+        parts.push(root.temperatureText)
+        parts.push(root.conditionText)
+        if (root.ageText.length > 0)
+            parts.push(root.ageText)
+        return parts.join(", ")
+    }
+
     Accessible.role: Accessible.Grouping
-    Accessible.name: root.label.length > 0 ? root.label : qsTr("Weather")
+    Accessible.name: root.summaryText
     // The explicit Text.AlignLeft on the prose below is the inline start: Qt flips
     // an explicit alignment inside a mirrored item.
     LayoutMirroring.enabled: locale.rtl
