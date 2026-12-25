@@ -72,11 +72,15 @@ running and the weather aging timer kept ticking off-workspace.
 `Platform` now owns `boardExposed`: a pure rule over `hyprctl clients -j` + `monitors -j` (board
 client mapped, not hidden, and its workspace is a monitor's active workspace or a visible special
 one), driven by the compositor's `.socket2.sock` events with a 150 ms debounce and reconnect backoff.
-`Main.qml`'s `servicesActive` adds it, so a visible but unfocused board still refreshes. No Hyprland
-means exposed, which keeps `ctest` and offscreen runs working. `tst_platform` pins the rule against
-the scrubbed doctor captures; `tst_kernel boardExposureGatesServices` stops an in-flight command,
-stops the weather timer and restarts the interval when exposure returns. The Release tarball was
-rebuilt from the fix commit and its hash recorded beside this note; stale archives are never walked.
+A successful capture with no board client is **not** exposed, so a launch while `home` is hidden
+starts no service before the map event; the first `openwindow`/`movewindow` capture after the map
+exposes it. `Main.qml`'s `servicesActive` adds it, so a visible but unfocused board still
+refreshes. No Hyprland means exposed, which keeps `ctest` and offscreen runs working.
+`tst_platform` pins the rule against the scrubbed doctor captures;
+`tst_kernel::boardExposureGatesServices` stops an in-flight command, stops the weather timer and
+restarts the interval when exposure returns, and `commandWaitsForStartupExposure` pins the hidden
+launch. The Release tarball was rebuilt from the fix commit and its hash recorded beside this note;
+stale archives are never walked.
 
 ## Still the owner's
 

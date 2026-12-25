@@ -585,6 +585,10 @@ Execution limits, because this is arbitrary local code, not just another widget 
 - interval floor 30 s; hiding the board stops the interval and kills an in-flight run with the same
   process-group kill, so nothing keeps running while the board is hidden;
 - no shell interpolation of widget data; the command is passed as configured by the user;
+- the string is split exactly like `QProcess::splitCommand`: **double quotes group words and
+  single quotes do not**, and no shell is added. `sh -c '…'` reaches `sh` as literal quote
+  characters and fails; write `sh -c "…"` when shell syntax is wanted. This is the v1.0
+  contract, not a quoting bug;
 - a shared or downloaded layout that contains a command card is **untrusted**: importing it prompts
   for explicit confirmation and shows the command before it is enabled;
 - the widget description states that it runs with the user's privileges.

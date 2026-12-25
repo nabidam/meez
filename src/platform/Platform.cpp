@@ -148,8 +148,9 @@ Platform::Platform(ShortcutModel *shortcuts, QObject *parent)
 
     if (m_hyprland) {
         connectEventSocket();
-        // The board maps after this constructor, so the first capture usually says
-        // "no board client yet" (exposed); the openwindow event replaces it.
+        // The board maps after this constructor, so the first capture normally
+        // sees no board client and reports not exposed; the openwindow event
+        // replaces that once the window is really on a monitor.
         evaluateExposureNow();
     }
 }
@@ -189,9 +190,12 @@ bool Platform::evaluateExposure(const QJsonArray &clients, const QJsonArray &mon
             boardWorkspaces.append(workspace);
     }
 
-    // Before the board maps there is nothing to judge; startup must not gate.
+    // No board client in a successful capture means the board is not on screen
+    // yet (startup, before the map event) or has gone. Services must not start
+    // on a capture that cannot see the window: the first `openwindow`/
+    // `movewindow` capture after it maps exposes it.
     if (!boardPresent)
-        return true;
+        return false;
     if (boardWorkspaces.isEmpty())
         return false;
     // An empty monitor capture is an incomplete answer, not proof the user is

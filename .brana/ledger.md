@@ -22,3 +22,4 @@ subject carries `[002-m4/Ux]`. Branch: `002-m4`. Units with no row have not star
 | F5 | done | 2026-12-25 | M4 notes state the 5 s command timeout the code enforces (U8 doc truth) |
 | F6 | done | 2026-12-25 | Accessible weather summary and Persian event counts pinned (owner walkthrough) |
 | F7 | done | 2026-12-25 | Services gated on workspace exposure; stale-tarball rule (live step 5) |
+| F8 | done | 2026-12-25 | Startup exposure race closed; command quoting documented (live step 5) |

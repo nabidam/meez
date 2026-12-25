@@ -37,8 +37,10 @@ public:
     // Pure exposure rule, pinned by tst_platform against the scrubbed hyprctl
     // fixtures: the board client is mapped and not hidden, and its workspace is
     // the active workspace of some monitor or a non-empty special workspace shown
-    // there. No board client yet (startup race) or no Hyprland means exposed, so
-    // a missing capture never stops services the user is looking at.
+    // there. No board client in a successful Hyprland capture means not exposed,
+    // so a launch while `home` is hidden runs nothing before the map event. No
+    // Hyprland (tests, offscreen) means exposed; an empty monitor capture keeps
+    // the last answer.
     static bool evaluateExposure(const QJsonArray &clients, const QJsonArray &monitors,
                                  bool hyprlandAvailable);
 

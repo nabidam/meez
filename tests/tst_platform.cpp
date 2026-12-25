@@ -29,7 +29,7 @@ private slots:
     void boardOnAnotherMonitorsActiveWorkspaceIsExposed();
     void boardOnAVisibleSpecialIsExposed();
     void boardOnAnInvisibleSpecialIsNotExposed();
-    void boardAbsentMeansExposed();
+    void boardAbsentIsNotExposed();
     void hyprlandAbsentMeansExposed();
 };
 
@@ -175,12 +175,18 @@ void TstPlatform::boardOnAnInvisibleSpecialIsNotExposed()
     QVERIFY(!Platform::evaluateExposure(clients, monitors, true));
 }
 
-void TstPlatform::boardAbsentMeansExposed()
+void TstPlatform::boardAbsentIsNotExposed()
 {
-    // Before map time there is no client to judge; startup must not gate services.
-    const QJsonArray clients = fixture("clients-no-board.json");
-    const QJsonArray monitors = monitorsWith(fixture("monitors-one.json"), QStringLiteral("3"));
-    QVERIFY(Platform::evaluateExposure(clients, monitors, true));
+    // Startup: Hyprland answers clearly but the board has not mapped yet. Nothing
+    // is exposed, so a launch while `home` is hidden runs nothing; the next capture
+    // with the board on the active workspace exposes it.
+    const QJsonArray absent = fixture("clients-no-board.json");
+    const QJsonArray hidden = monitorsWith(fixture("monitors-one.json"), QStringLiteral("3"));
+    QVERIFY(!Platform::evaluateExposure(absent, hidden, true));
+
+    const QJsonArray board = fixture("clients-board-maximized.json");
+    const QJsonArray shown = monitorsWith(fixture("monitors-one.json"), QStringLiteral("home"));
+    QVERIFY(Platform::evaluateExposure(board, shown, true));
 }
 
 void TstPlatform::hyprlandAbsentMeansExposed()

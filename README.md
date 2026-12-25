@@ -115,6 +115,13 @@ recorded in the 2026-12-23 amendment in [08 - Decisions](docs/08-decisions.md). 
 KJ1–KJ7 and release preflight are green on 19 `ctest` binaries; the live §8 walkthrough and Orca
 pass are still the owner gate, and U9's verdict is due 2027-01-05.
 
+## Command card
+
+The command card runs one line on an interval. It splits the line exactly like
+`QProcess::splitCommand`: **double quotes group words, single quotes do not**, and Meez adds no
+shell. Write shell syntax with double quotes — `sh -c "echo tick >> /tmp/tick"`; the
+`sh -c '…'` form reaches `sh` with the quote characters and exits 2.
+
 ## Documents
 
 | Document | Contents |

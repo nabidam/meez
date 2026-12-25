@@ -61,6 +61,8 @@
 //   KJ3 kj3CachedReadingSurvivesAndRecovers     stale + offline line, then a fresh read
 //   KJ4 kj4CommandRunsAndStopsWhenHidden        printf "build ok"; hidden board runs nothing
 //   KJ5 kj5LayoutCacheAndCommandSurviveRestart  relaunch keeps geometry, cache, one run
+//       boardExposureGatesServices              hidden board stops command + weather
+//       commandWaitsForStartupExposure          nothing scheduled until the board is shown
 //   KJ6 kj6PersianDataStaysPersianAndBytes      condition/labels/digits; stdout bytes
 //       kj6PersianDayCellNamesTheEventCountInPersianDigits  day-cell count in Persian digits
 //   KJ7 kj7AccessibleTreeAndKeyboardJourney     names, one grid stop, visual roving, Tab trap
@@ -121,6 +123,7 @@ private slots:
     void kj3CachedReadingSurvivesAndRecovers();
     void kj4CommandRunsAndStopsWhenHidden();
     void boardExposureGatesServices();
+    void commandWaitsForStartupExposure();
     void kj5LayoutCacheAndCommandSurviveRestart();
     void kj6PersianDayCellNamesTheEventCountInPersianDigits();
     void kj6PersianDataStaysPersianAndBytes();
@@ -3258,6 +3261,71 @@ void TestKernel::boardExposureGatesServices()
     QTRY_VERIFY(en.weather->isActive());
     QTRY_VERIFY(intervalTimer->isActive());
     QCOMPARE(intervalTimer->interval(), 30 * 1000);
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::commandWaitsForStartupExposure()
+{
+    // Launch while `home` is hidden: the first capture has no board client, so
+    // Platform reports not exposed and the card configures without scheduling
+    // anything. Once the map event exposes the board, one activation starts the
+    // interval and runs the card exactly once, never a catch-up burst.
+    Harness en(QStringLiteral("en"));
+    en.platform->setBoardExposed(false);
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int index = en.board->addWidget(QStringLiteral("command"));
+    QVERIFY(index >= 0);
+    const QString id = en.board->widgetAt(index).value(QStringLiteral("id")).toString();
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("commandCard")) != nullptr);
+    QCOMPARE(card->property("widgetId").toString(), id);
+
+    int starts = 0;
+    QObject::connect(en.command.get(), &CommandService::statesChanged, [&en, &starts, id] {
+        if (en.command->stateFor(id).value(QStringLiteral("status")).toString()
+            == QLatin1String("running")) {
+            ++starts;
+        }
+    });
+
+    QVERIFY(en.board->setWidgetSettings(
+        index, QVariantMap{{QStringLiteral("command"), QStringLiteral("printf \"ready\"")},
+                           {QStringLiteral("interval"), 30},
+                           {QStringLiteral("format"), QStringLiteral("text")}}));
+
+    QTRY_COMPARE(en.window->property("servicesActive").toBool(), false);
+    QTest::qWait(300);
+    QCOMPARE(en.command->stateFor(id).value(QStringLiteral("status")).toString(),
+             QStringLiteral("idle"));
+    QCOMPARE(starts, 0);
+
+    // The card has one interval timer and it has not been started. Its interval is
+    // applied on activation, so the pinned value is checked after the flip.
+    const QList<QTimer *> timers = en.command->findChildren<QTimer *>();
+    QCOMPARE(timers.size(), 1);
+    QTimer *intervalTimer = timers.constFirst();
+    QVERIFY(!intervalTimer->isActive());
+
+    en.platform->setBoardExposed(true);
+    QTRY_COMPARE(en.window->property("servicesActive").toBool(), true);
+    QTRY_VERIFY(intervalTimer->isActive());
+    QCOMPARE(intervalTimer->interval(), 30 * 1000);
+    QTRY_COMPARE_WITH_TIMEOUT(starts, 1, 8000);
+    QTRY_COMPARE_WITH_TIMEOUT(
+        en.command->stateFor(id).value(QStringLiteral("status")).toString(),
+        QStringLiteral("ok"), 8000);
+    QCOMPARE(en.command->stateFor(id).value(QStringLiteral("output")).toString(),
+             QStringLiteral("ready"));
+
+    // One run for the activation; the periodic timer does not replay intervals
+    // that elapsed while the board was hidden.
+    QTest::qWait(500);
+    QCOMPARE(starts, 1);
     QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
 }
 
