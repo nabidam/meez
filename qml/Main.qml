@@ -11,11 +11,14 @@ Window {
     color: theme.bg
     title: qsTr("Meez")
 
-    // Services follow the window, not focus: hiding the board stops the clock's
-    // tick and aborts any weather request without discarding a good reading. A
-    // minimized window keeps visible true on some compositors, so the contract
-    // is visible && not minimized.
-    readonly property bool servicesActive: visible && visibility !== Window.Minimized
+    // Services follow what is actually on screen, not focus. Hyprland has no
+    // minimize action, so switching workspace leaves the window mapped, visible
+    // and un-minimized: Platform::boardExposed asks the compositor whether the
+    // board's workspace is shown on a monitor, from the event socket. Hiding or
+    // minimizing stops the clock's tick and aborts any weather request without
+    // discarding a good reading; a visible but unfocused board still refreshes.
+    readonly property bool servicesActive:
+        visible && visibility !== Window.Minimized && platform.boardExposed
     onServicesActiveChanged: {
         clock.setActive(servicesActive)
         weather.setActive(servicesActive)

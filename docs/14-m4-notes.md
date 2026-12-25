@@ -16,8 +16,8 @@ how it was verified, and what remains for the owner. Version stays `0.1.0`; U9's
   card. Only the configured coordinates and a `meez/<version>` User-Agent leave the machine.
 - **Command.** One user-authored command per card under the `06 §7.1` limits: 1024 UTF-8 bytes, one
   line, no NUL, a 30 s interval floor, a 5 s timeout, a process-group kill and an output cap. The
-  board adds no shell. Hiding the window stops every interval and kills a run in flight; showing it
-  runs a card that has never run.
+  board adds no shell. Hiding the window or switching away from the board's workspace stops every
+  interval and kills a run in flight; showing it runs a card that has never run.
 - **Calendar expansion.** A far month is expanded on demand instead of showing the old range
   sentence, so navigating three years still lists the month's events.
 - **Packaging.** CPack `TGZ` (`meez-0.1.0.tar.gz`) installs the binary, desktop entry, AppStream
@@ -61,6 +61,22 @@ One startup bug was found by KJ5 and fixed in this unit: services defaulted acti
 card built during `engine.load()` could start before the window was mapped and be killed by the
 first `servicesActive=false`. `main.cpp` now starts weather and command inactive; `Main.qml`
 activates them when the window becomes visible.
+
+## Workspace exposure (walkthrough step 5)
+
+The live walkthrough found the one false promise: Hyprland has no minimize action, so putting the
+board away means switching workspace, and the window stays `mapped` and `hidden=false` there.
+`Main.qml` bound services to `visible && not Minimized`, which stayed true, so the 30 s command kept
+running and the weather aging timer kept ticking off-workspace.
+
+`Platform` now owns `boardExposed`: a pure rule over `hyprctl clients -j` + `monitors -j` (board
+client mapped, not hidden, and its workspace is a monitor's active workspace or a visible special
+one), driven by the compositor's `.socket2.sock` events with a 150 ms debounce and reconnect backoff.
+`Main.qml`'s `servicesActive` adds it, so a visible but unfocused board still refreshes. No Hyprland
+means exposed, which keeps `ctest` and offscreen runs working. `tst_platform` pins the rule against
+the scrubbed doctor captures; `tst_kernel boardExposureGatesServices` stops an in-flight command,
+stops the weather timer and restarts the interval when exposure returns. The Release tarball was
+rebuilt from the fix commit and its hash recorded beside this note; stale archives are never walked.
 
 ## Still the owner's
 

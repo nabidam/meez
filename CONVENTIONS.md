@@ -59,7 +59,9 @@ checks.
 texts and the bundled font's OFL text. The desktop file and window class stay `meez` because the
 shipped compositor rule matches them. Fonts load from `qrc:/fonts` before the QML engine starts. No
 channel is advertised that has not been built: AUR template and CPack tarball only; Flatpak and Nix
-stay deferred (ADR-006).
+stay deferred (ADR-006). A release tarball is rebuilt from the release commit
+(`cmake --build build-rel --target package`), never reused from an earlier build, and its sha256/md5
+plus a fresh `tar -tzf` listing are recorded with the walkthrough evidence.
 
 **Accessibility.** Every interactive item declares `Accessible.role` and a non-empty translated
 `Accessible.name`. A composite widget is one tab stop with arrow-key roving focus that follows the

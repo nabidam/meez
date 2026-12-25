@@ -1,10 +1,19 @@
 #include "platform/Platform.h"
 
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTest>
 
 // Hyprland 0.57 evaluates `hyprctl dispatch <arg>` as Lua, so the adapter builds Lua
 // expressions. These tests pin the exact text that was verified on a live session;
 // a change here is a change to what the compositor receives.
+//
+// The exposure rule is pinned against the same scrubbed `hyprctl clients/monitors`
+// captures doctor uses. Hyprland has no minimize: the board is put away by
+// switching workspace, where the client stays mapped and visible, so only the
+// workspace/monitor comparison can tell that services must stop.
 class TstPlatform : public QObject
 {
     Q_OBJECT
@@ -16,7 +25,59 @@ private slots:
     void focusesByAddress();
     void launchesOnEmptyWorkspace();
     void focusesTheHomeWorkspace();
+    void boardOnAHiddenWorkspaceIsNotExposed();
+    void boardOnAnotherMonitorsActiveWorkspaceIsExposed();
+    void boardOnAVisibleSpecialIsExposed();
+    void boardOnAnInvisibleSpecialIsNotExposed();
+    void boardAbsentMeansExposed();
+    void hyprlandAbsentMeansExposed();
 };
+
+namespace {
+
+QJsonArray fixture(const char *name)
+{
+    QFile file(QStringLiteral(MEEZ_DOCTOR_FIXTURES_DIR "/") + QLatin1String(name));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(file.readAll()).array();
+}
+
+QJsonArray monitorsWith(const QJsonArray &base, const QString &active,
+                        const QString &special = QString())
+{
+    QJsonArray copy = base;
+    QJsonObject monitor = copy.at(0).toObject();
+    QJsonObject activeWorkspace = monitor.value(QStringLiteral("activeWorkspace")).toObject();
+    activeWorkspace.insert(QStringLiteral("name"), active);
+    monitor.insert(QStringLiteral("activeWorkspace"), activeWorkspace);
+    QJsonObject specialWorkspace = monitor.value(QStringLiteral("specialWorkspace")).toObject();
+    specialWorkspace.insert(QStringLiteral("name"), special);
+    monitor.insert(QStringLiteral("specialWorkspace"), specialWorkspace);
+    copy.replace(0, monitor);
+    return copy;
+}
+
+QJsonArray boardOn(const QJsonArray &base, const QString &workspace, bool mapped = true,
+                   bool hidden = false)
+{
+    QJsonArray copy = base;
+    for (qsizetype i = 0; i < copy.size(); ++i) {
+        QJsonObject client = copy.at(i).toObject();
+        if (client.value(QStringLiteral("class")).toString() != QLatin1String("meez"))
+            continue;
+        QJsonObject workspaceObject = client.value(QStringLiteral("workspace")).toObject();
+        workspaceObject.insert(QStringLiteral("name"), workspace);
+        client.insert(QStringLiteral("workspace"), workspaceObject);
+        client.insert(QStringLiteral("mapped"), mapped);
+        client.insert(QStringLiteral("hidden"), hidden);
+        copy.replace(i, client);
+        break;
+    }
+    return copy;
+}
+
+} // namespace
 
 void TstPlatform::quotesPlainText()
 {
@@ -57,6 +118,77 @@ void TstPlatform::focusesTheHomeWorkspace()
 {
     QCOMPARE(Platform::focusWorkspaceLua(QStringLiteral("name:home")),
              QStringLiteral("hl.dsp.focus({ workspace = \"name:home\" })"));
+}
+
+void TstPlatform::boardOnAHiddenWorkspaceIsNotExposed()
+{
+    // Live step 5: board on `home`, compositor on workspace 3. The client stays
+    // mapped and visible, so only the workspace comparison can see it.
+    const QJsonArray clients = fixture("clients-board-maximized.json");
+    const QJsonArray monitors = monitorsWith(fixture("monitors-one.json"), QStringLiteral("3"));
+    QVERIFY(!Platform::evaluateExposure(clients, monitors, true));
+
+    // A missing workspace with no monitor showing it is equally not exposed.
+    QVERIFY(!Platform::evaluateExposure(clients,
+                                        monitorsWith(fixture("monitors-one.json"),
+                                                     QStringLiteral("9")),
+                                        true));
+
+    // The same board on the monitor's own workspace is exposed.
+    QVERIFY(Platform::evaluateExposure(clients,
+                                       monitorsWith(fixture("monitors-one.json"),
+                                                    QStringLiteral("home")),
+                                       true));
+
+    // A hidden or unmapped client is never exposed, even on the active workspace.
+    const QJsonArray hiddenMonitors =
+        monitorsWith(fixture("monitors-one.json"), QStringLiteral("home"));
+    QVERIFY(!Platform::evaluateExposure(boardOn(clients, QStringLiteral("home"), true, true),
+                                        hiddenMonitors, true));
+    QVERIFY(!Platform::evaluateExposure(boardOn(clients, QStringLiteral("home"), false, false),
+                                        hiddenMonitors, true));
+}
+
+void TstPlatform::boardOnAnotherMonitorsActiveWorkspaceIsExposed()
+{
+    // BOARD on MONITOR-2 while MONITOR-1 is focused: off-focus but on screen.
+    const QJsonArray clients = fixture("clients-two-monitors.json");
+    const QJsonArray monitors = fixture("monitors-two.json");
+    QVERIFY(Platform::evaluateExposure(clients, monitors, true));
+}
+
+void TstPlatform::boardOnAVisibleSpecialIsExposed()
+{
+    const QJsonArray clients =
+        boardOn(fixture("clients-board-maximized.json"), QStringLiteral("special:minimized"));
+    const QJsonArray monitors = monitorsWith(fixture("monitors-one.json"), QStringLiteral("6"),
+                                             QStringLiteral("special:minimized"));
+    QVERIFY(Platform::evaluateExposure(clients, monitors, true));
+}
+
+void TstPlatform::boardOnAnInvisibleSpecialIsNotExposed()
+{
+    // The board still lives on `special:minimized`, but no monitor shows it.
+    const QJsonArray clients =
+        boardOn(fixture("clients-board-maximized.json"), QStringLiteral("special:minimized"));
+    const QJsonArray monitors = monitorsWith(fixture("monitors-one.json"), QStringLiteral("6"));
+    QVERIFY(!Platform::evaluateExposure(clients, monitors, true));
+}
+
+void TstPlatform::boardAbsentMeansExposed()
+{
+    // Before map time there is no client to judge; startup must not gate services.
+    const QJsonArray clients = fixture("clients-no-board.json");
+    const QJsonArray monitors = monitorsWith(fixture("monitors-one.json"), QStringLiteral("3"));
+    QVERIFY(Platform::evaluateExposure(clients, monitors, true));
+}
+
+void TstPlatform::hyprlandAbsentMeansExposed()
+{
+    // Tests and offscreen runs have no compositor; services keep working.
+    const QJsonArray clients = fixture("clients-board-maximized.json");
+    const QJsonArray monitors = monitorsWith(fixture("monitors-one.json"), QStringLiteral("3"));
+    QVERIFY(Platform::evaluateExposure(clients, monitors, false));
 }
 
 QTEST_MAIN(TstPlatform)

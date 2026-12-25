@@ -30,6 +30,9 @@ add_test(NAME usage COMMAND tst_usage)
 
 add_executable(tst_platform tst_platform.cpp)
 target_link_libraries(tst_platform PRIVATE meez_core Qt6::Test)
+# The exposure rule is pinned against the same scrubbed hyprctl captures doctor uses.
+target_compile_definitions(tst_platform PRIVATE
+    MEEZ_DOCTOR_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/doctor")
 add_test(NAME platform COMMAND tst_platform)
 
 add_executable(tst_board tst_board.cpp)

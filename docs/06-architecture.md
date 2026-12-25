@@ -116,8 +116,11 @@ moot. If a second role is added, both rules must match an exact title set in C++
 never `class` alone: otherwise the home rule also catches ambient, settings and dialogs (ADR-009).
 Spike A verifies the title is present when Hyprland evaluates the rule.
 
-Timers are gated on window visibility. A hidden or minimized board does not poll, except a 60 s
-clock.
+Timers are gated on real exposure, not focus. A hidden or minimized board does not poll, and neither
+does a board whose workspace no monitor shows — Hyprland has no minimize, so switching workspace is
+how the board is put away and the window stays mapped and visible. `Platform` follows the compositor
+event socket and re-evaluates the board's workspace against every monitor, so no timer polls while
+the board is away.
 
 ### 3.1 `meez doctor`
 
@@ -548,7 +551,7 @@ Widget QML receives:
 | --- | --- |
 | `settings` | live settings object; writes go through `WidgetHost::set` |
 | `editing` | true in edit mode; disable hover and launch actions |
-| `active` | false when the window is hidden or minimized; stop timers |
+| `active` | false when the window is hidden, minimized, or its workspace is not shown; stop timers |
 | `palette` | theme tokens (surface, on-surface, primary, radius, font sizes) |
 | `locale` | `fa_IR`, `en_US`; also exposes `isRtl` |
 
@@ -712,7 +715,7 @@ There is no XDG Inhibit portal on Hyprland with XDPH today. The app therefore ch
 | Drag/resize | 60 fps at 1440p | geometry-only changes, no relayout |
 | Idle RSS, hidden | < 90 MB | measured QML floor ~59 MB |
 | Open RSS, 8 widgets | < 160 MB | measured 60-card 4K grid 123 MB |
-| CPU, hidden or minimized | ~0% | timers gated on visibility |
+| CPU, hidden or off-workspace | ~0% | timers gated on real exposure |
 | CPU, visible idle | < 1% | clock only |
 
 Rules: no polling while hidden, no per-widget 60 Hz timers, cache network responses, lazy-create

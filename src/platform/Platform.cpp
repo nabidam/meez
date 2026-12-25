@@ -7,12 +7,15 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QLocalSocket>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
 #include <QSharedPointer>
+#include <QStringList>
 #include <QTimer>
 
+#include <algorithm>
 #include <limits>
 
 namespace {
@@ -36,6 +39,14 @@ QString hyprctl(const QStringList &arguments, bool *ok = nullptr)
 QJsonArray clients(bool *ok = nullptr)
 {
     const QString output = hyprctl({QStringLiteral("clients"), QStringLiteral("-j")}, ok);
+    if (ok && !*ok)
+        return {};
+    return QJsonDocument::fromJson(output.toUtf8()).array();
+}
+
+QJsonArray monitors(bool *ok = nullptr)
+{
+    const QString output = hyprctl({QStringLiteral("monitors"), QStringLiteral("-j")}, ok);
     if (ok && !*ok)
         return {};
     return QJsonDocument::fromJson(output.toUtf8()).array();
@@ -66,6 +77,45 @@ QString clientClass(const QJsonObject &client)
 // The board's own window class, as Hyprland reports it and as the snippet matches it.
 constexpr auto kBoardClass = "^(meez)$";
 
+// Hyprland's second event socket: one line per compositor event, `name>>data`.
+// Only events that can change what is on a monitor or where a window sits are
+// allowed through; a window title or an active-window change cannot.
+QString eventSocketPath()
+{
+    const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    const QString signature = qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
+    if (runtime.isEmpty() || signature.isEmpty())
+        return {};
+    return runtime + QStringLiteral("/hypr/") + signature + QStringLiteral("/.socket2.sock");
+}
+
+bool affectsExposure(const QString &event)
+{
+    static const QSet<QString> names{
+        QStringLiteral("workspace"),
+        QStringLiteral("workspacev2"),
+        QStringLiteral("moveworkspace"),
+        QStringLiteral("moveworkspacev2"),
+        QStringLiteral("activespecial"),
+        QStringLiteral("activespecialv2"),
+        QStringLiteral("openwindow"),
+        QStringLiteral("closewindow"),
+        QStringLiteral("movewindow"),
+        QStringLiteral("movewindowv2"),
+        QStringLiteral("fullscreen"),
+        QStringLiteral("changefloatingmode"),
+        QStringLiteral("minimize"),
+        QStringLiteral("pin"),
+        QStringLiteral("monitoradded"),
+        QStringLiteral("monitoraddedv2"),
+        QStringLiteral("monitorremoved"),
+        QStringLiteral("createworkspace"),
+        QStringLiteral("destroyworkspace"),
+        QStringLiteral("renameworkspace"),
+    };
+    return names.contains(event);
+}
+
 } // namespace
 
 Platform::Platform(ShortcutModel *shortcuts, QObject *parent)
@@ -84,6 +134,163 @@ Platform::Platform(ShortcutModel *shortcuts, QObject *parent)
         hyprctl({QStringLiteral("eval"), QStringLiteral("return true")}, &luaOk);
         m_lua = luaOk;
     }
+
+    // Exposure follows the compositor, not a poll: one debounce timer for event
+    // bursts and one backoff timer for the socket after a compositor restart.
+    m_exposureDebounce = new QTimer(this);
+    m_exposureDebounce->setSingleShot(true);
+    m_exposureDebounce->setInterval(150);
+    connect(m_exposureDebounce, &QTimer::timeout, this, &Platform::evaluateExposureNow);
+
+    m_eventReconnect = new QTimer(this);
+    m_eventReconnect->setSingleShot(true);
+    connect(m_eventReconnect, &QTimer::timeout, this, &Platform::connectEventSocket);
+
+    if (m_hyprland) {
+        connectEventSocket();
+        // The board maps after this constructor, so the first capture usually says
+        // "no board client yet" (exposed); the openwindow event replaces it.
+        evaluateExposureNow();
+    }
+}
+
+void Platform::setBoardExposed(bool exposed)
+{
+    if (m_boardExposed == exposed)
+        return;
+    m_boardExposed = exposed;
+    emit boardExposedChanged(exposed);
+}
+
+bool Platform::evaluateExposure(const QJsonArray &clients, const QJsonArray &monitors,
+                                bool hyprlandAvailable)
+{
+    if (!hyprlandAvailable)
+        return true;
+
+    bool boardPresent = false;
+    QStringList boardWorkspaces;
+    for (const QJsonValue &value : clients) {
+        const QJsonObject client = value.toObject();
+        if (clientClass(client).compare(QLatin1String("meez"), Qt::CaseInsensitive) != 0)
+            continue;
+        boardPresent = true;
+        // A board that is not mapped, or is hidden, is not on screen anywhere.
+        if (!client.value(QStringLiteral("mapped")).toBool())
+            continue;
+        if (client.value(QStringLiteral("hidden")).toBool())
+            continue;
+        const QString workspace =
+            client.value(QStringLiteral("workspace"))
+                .toObject()
+                .value(QStringLiteral("name"))
+                .toString();
+        if (!workspace.isEmpty())
+            boardWorkspaces.append(workspace);
+    }
+
+    // Before the board maps there is nothing to judge; startup must not gate.
+    if (!boardPresent)
+        return true;
+    if (boardWorkspaces.isEmpty())
+        return false;
+    // An empty monitor capture is an incomplete answer, not proof the user is
+    // away; keep services on rather than stopping work on a bad read.
+    if (monitors.isEmpty())
+        return true;
+
+    for (const QJsonValue &value : monitors) {
+        const QJsonObject monitor = value.toObject();
+        const QString active = monitor.value(QStringLiteral("activeWorkspace"))
+                                   .toObject()
+                                   .value(QStringLiteral("name"))
+                                   .toString();
+        const QString special = monitor.value(QStringLiteral("specialWorkspace"))
+                                    .toObject()
+                                    .value(QStringLiteral("name"))
+                                    .toString();
+        if ((!active.isEmpty() && boardWorkspaces.contains(active))
+            || (!special.isEmpty() && boardWorkspaces.contains(special))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Platform::connectEventSocket()
+{
+    if (!m_hyprland)
+        return;
+
+    if (!m_eventSocket) {
+        m_eventSocket = new QLocalSocket(this);
+        connect(m_eventSocket, &QLocalSocket::readyRead, this, &Platform::readEventSocket);
+        connect(m_eventSocket, &QLocalSocket::connected, this, [this] {
+            // A fresh connection is healthy again: reset the backoff and take one
+            // capture, because events during the gap were lost.
+            m_reconnectDelayMs = 250;
+            evaluateExposureNow();
+        });
+        connect(m_eventSocket, &QLocalSocket::disconnected, this,
+                &Platform::scheduleEventReconnect);
+        connect(m_eventSocket, &QLocalSocket::errorOccurred, this,
+                [this](QLocalSocket::LocalSocketError) { scheduleEventReconnect(); });
+    }
+
+    // connectToServer() while already connected would abort the stream.
+    if (m_eventSocket->state() != QLocalSocket::UnconnectedState)
+        return;
+    const QString path = eventSocketPath();
+    if (path.isEmpty())
+        return;
+    m_eventSocket->connectToServer(path);
+}
+
+void Platform::scheduleEventReconnect()
+{
+    if (!m_hyprland || m_eventReconnect->isActive())
+        return;
+    m_eventReconnect->start(m_reconnectDelayMs);
+    m_reconnectDelayMs = std::min(m_reconnectDelayMs * 2, 5000);
+}
+
+void Platform::readEventSocket()
+{
+    if (!m_eventSocket)
+        return;
+    m_eventBuffer += m_eventSocket->readAll();
+    int newline = -1;
+    while ((newline = m_eventBuffer.indexOf('\n')) >= 0) {
+        const QByteArray line = m_eventBuffer.left(newline);
+        m_eventBuffer.remove(0, newline + 1);
+        const int marker = line.indexOf(">>");
+        const QString event =
+            QString::fromUtf8(marker >= 0 ? line.left(marker) : line).trimmed();
+        if (affectsExposure(event))
+            scheduleExposureEvaluation();
+    }
+}
+
+void Platform::scheduleExposureEvaluation()
+{
+    if (!m_hyprland)
+        return;
+    m_exposureDebounce->start();
+}
+
+void Platform::evaluateExposureNow()
+{
+    if (!m_hyprland)
+        return;
+    bool clientsOk = false;
+    bool monitorsOk = false;
+    const QJsonArray nowClients = clients(&clientsOk);
+    const QJsonArray nowMonitors = monitors(&monitorsOk);
+    // A transient hyprctl failure keeps the last known answer rather than
+    // stopping every timer on a missed capture.
+    if (!clientsOk || !monitorsOk)
+        return;
+    setBoardExposed(evaluateExposure(nowClients, nowMonitors, m_hyprland));
 }
 
 QString Platform::luaString(const QString &value)

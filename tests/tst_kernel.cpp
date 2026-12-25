@@ -41,6 +41,7 @@
 #include <QTemporaryDir>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QTranslator>
 #include <QUrl>
 #include <QVariantMap>
@@ -119,6 +120,7 @@ private slots:
     void kj2AddsWeatherFromTheWireFixture();
     void kj3CachedReadingSurvivesAndRecovers();
     void kj4CommandRunsAndStopsWhenHidden();
+    void boardExposureGatesServices();
     void kj5LayoutCacheAndCommandSurviveRestart();
     void kj6PersianDayCellNamesTheEventCountInPersianDigits();
     void kj6PersianDataStaysPersianAndBytes();
@@ -3177,6 +3179,85 @@ void TestKernel::kj4CommandRunsAndStopsWhenHidden()
     QTRY_VERIFY_WITH_TIMEOUT(en.window->isVisible(), 5000);
     QTest::qWait(100);
     QCOMPARE(starts, startsWhenHidden);
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::boardExposureGatesServices()
+{
+    // Hyprland has no minimize, so the live hide is a workspace switch: the window
+    // stays visible and un-minimized while the board leaves the monitor. Platform
+    // reports that as boardExposed=false and the QML binding must stop the command
+    // interval, kill a run in flight and stop the weather aging timer; flipping it
+    // back restarts the interval. Offscreen there is no compositor, so the harness
+    // drives the same property the event socket writes in production.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+
+    const int weatherIndex = en.board->addWidget(QStringLiteral("weather"));
+    QVERIFY(weatherIndex >= 0);
+    const int commandIndex = en.board->addWidget(QStringLiteral("command"));
+    QVERIFY(commandIndex >= 0);
+    const QString id = en.board->widgetAt(commandIndex).value(QStringLiteral("id")).toString();
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("commandCard")) != nullptr);
+    QCOMPARE(card->property("widgetId").toString(), id);
+
+    int starts = 0;
+    QObject::connect(en.command.get(), &CommandService::statesChanged, [&en, &starts, id] {
+        if (en.command->stateFor(id).value(QStringLiteral("status")).toString()
+            == QLatin1String("running")) {
+            ++starts;
+        }
+    });
+
+    QVERIFY(en.board->setWidgetSettings(
+        commandIndex,
+        QVariantMap{{QStringLiteral("command"), QStringLiteral("sleep 5")},
+                    {QStringLiteral("interval"), 30},
+                    {QStringLiteral("format"), QStringLiteral("text")}}));
+
+    QTRY_COMPARE_WITH_TIMEOUT(
+        en.command->stateFor(id).value(QStringLiteral("status")).toString(),
+        QStringLiteral("running"), 5000);
+    QCOMPARE(starts, 1);
+    QVERIFY(en.weather->isActive());
+    QVERIFY(en.window->property("servicesActive").toBool());
+
+    QTimer *intervalTimer = nullptr;
+    const QList<QTimer *> timers = en.command->findChildren<QTimer *>();
+    for (QTimer *timer : timers) {
+        if (timer->interval() == 30 * 1000) {
+            intervalTimer = timer;
+            break;
+        }
+    }
+    QVERIFY(intervalTimer);
+    QVERIFY(intervalTimer->isActive());
+
+    en.platform->setBoardExposed(false);
+    QTRY_COMPARE(en.window->property("servicesActive").toBool(), false);
+    QTRY_VERIFY(!en.weather->isActive());
+    QTRY_VERIFY(!intervalTimer->isActive());
+
+    // The in-flight run is killed as a group and reported as stopped, not as a
+    // success; nothing new starts while the board is off the monitor.
+    QTRY_COMPARE_WITH_TIMEOUT(
+        en.command->stateFor(id).value(QStringLiteral("status")).toString(),
+        QStringLiteral("error"), 5000);
+    QCOMPARE(en.command->stateFor(id).value(QStringLiteral("message")).toString(),
+             QStringLiteral("The command was stopped because the board is hidden."));
+    QTest::qWait(500);
+    QCOMPARE(starts, 1);
+
+    en.platform->setBoardExposed(true);
+    QTRY_COMPARE(en.window->property("servicesActive").toBool(), true);
+    QTRY_VERIFY(en.weather->isActive());
+    QTRY_VERIFY(intervalTimer->isActive());
+    QCOMPARE(intervalTimer->interval(), 30 * 1000);
     QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
 }
 

@@ -272,8 +272,9 @@ Q_INVOKABLE QVariantMap readingFor(const QString &cardId) const;
 // The card formats fetchedAtIso through Locale; the service holds no Locale and
 // no clock beyond the freshness comparison.
 Q_INVOKABLE void refresh(const QString &cardId);
-Q_INVOKABLE void setActive(bool active); // bound to window visibility, not focus:
-                                    // visible && visibility != Minimized
+Q_INVOKABLE void setActive(bool active); // bound to board exposure, not focus:
+                                    // window visible && not Minimized && Platform::boardExposed
+                                    // (the board's workspace is shown on a monitor)
 void setApiBase(const QUrl &base);   // tests and the canary only
 signals: void readingsChanged(); void errorChanged();
 
@@ -330,9 +331,10 @@ int exitCode(const QVector<DoctorResult> &results);      // 0 clean, 1 any Fail
 // is its own process group, times out at 5 s, is killed with the group, retains
 // the first 65536 stdout bytes and keeps reading/discarding the rest so a flooding
 // child never blocks on a full pipe, and captures stderr without rendering it. The
-// interval floor is 30 s, and setActive() follows the same window visibility binding
-// as WeatherService. Board.qml calls configure() on creation and settings change.
-// refresh() and the timer are no-ops while inactive. stateFor()
+// interval floor is 30 s, and setActive() follows the same board exposure binding
+// as WeatherService: the window is visible, not minimized, and the board's
+// workspace is shown on a monitor. Board.qml calls configure() on creation and
+// settings change. refresh() and the timer are no-ops while inactive. stateFor()
 // returns {status: empty|idle|running|ok|error|timeout|formatError, output,
 // exitCode, truncated, message}. Output is plain text; nothing is digit-converted.
 Q_INVOKABLE void configure(const QString &cardId, const QString &command,
