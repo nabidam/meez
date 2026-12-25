@@ -599,11 +599,17 @@ time.
 - `tst_calendar`, `tst_locale`, `tst_notes`, `tst_settings` and `tst_clock` cover R3–R11 as the plan
   specifies, including the R11 parse budget and the Jalali month edges.
 
-Walkthrough record, added 2026-12-23, completed 2026-12-24: the live Hyprland walkthrough of PLAN §8
-ran and is recorded in [the M3 notes](14-m3-notes.md), with a report, 38 screenshots and 9 logs under
-`artifacts/m3-walkthrough-2026-12-24/`. All fourteen steps passed on 2026-12-24, including the Persian
-card drag, the inline-end resize and an event-day selection. A fixture deviation is stated in the
-notes: the committed `.ics` fixtures are dated January 2027, so derived 24–31 December copies drove the
-agenda steps while the originals drove January month navigation. ADR-011 is unchanged: its verdict is
-still due **2027-01-05**, the gate is still soft, and M3's walkthrough does not substitute for it. A
-failed gate still pauses M4 and new scope.
+Walkthrough record, added 2026-12-23, completed 2026-12-24: the live Hyprland walkthrough of M3's
+PLAN §8 ran and is recorded in [the M3 notes](14-m3-notes.md), with a report, 38 screenshots and
+9 logs under `artifacts/m3-walkthrough-2026-12-24/`. All fourteen steps passed on 2026-12-24,
+including the Persian card drag, the inline-end resize and an event-day selection. A fixture
+deviation is stated in the notes: the committed `.ics` fixtures are dated January 2027, so derived
+24–31 December copies drove the agenda steps while the originals drove January month navigation.
+
+Walkthrough record, completed 2026-12-25: the live Hyprland walkthrough of M4's PLAN §8 ran on the
+tarball built from the release commit, and all twelve steps passed. The report, screenshots and logs
+are under `artifacts/m4-walkthrough-2026-12-25/`; [the M4 notes](14-m4-notes.md) carry the detail,
+including the workspace-exposure defect the walkthrough found and F7/F8 closed. ADR-011 is unchanged:
+its verdict is still due **2027-01-05**, the gate is still soft, and neither walkthrough substitutes
+for it. A failed gate pauses new milestone scope after M4; it does not revert M3 or M4 (2026-12-24
+amendment).

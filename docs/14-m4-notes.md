@@ -1,8 +1,8 @@
 # M4 notes: doctor, weather, command, packaging and the release preflight
 
-M4 landed from [the plan](../specs/002-m4/PLAN.md) as nine units. This page records what it built,
-how it was verified, and what remains for the owner. Version stays `0.1.0`; U9's dogfood verdict
-(2027-01-05) is not part of this unit.
+M4 landed from [the plan](../specs/002-m4/PLAN.md) as nine units plus nine fix units. This page
+records what it built, how it was verified offscreen and live, and what remains open. Version stays
+`0.1.0`; U9's dogfood verdict (2027-01-05) is not part of this unit.
 
 ## What M4 built
 
@@ -82,9 +82,23 @@ restarts the interval when exposure returns, and `commandWaitsForStartupExposure
 launch. The Release tarball was rebuilt from the fix commit and its hash recorded beside this note;
 stale archives are never walked.
 
-## Still the owner's
+## Live walkthrough (2026-12-25)
 
-The live Hyprland §8 walkthrough (placement, focus, gestures, hiding for two minutes, real tarball
-launch) and the Orca/AT-SPI pass are not run in this unit: there is no display, and the plan keeps
-them as the owner gate. The 2027-01-05 ADR-011 verdict (U9) is also still open. Nothing here claims
-Flatpak, Nix, `v1.0.0`, or an Orca pass.
+All twelve PLAN §8 steps passed on Hyprland 0.57.2 (DP-1 2560x1440, HDMI-A-1 1280x1024, board on
+`home`) on the tarball rebuilt from the release commit; the report, screenshots and logs are in
+`artifacts/m4-walkthrough-2026-12-25/`. Step 5 is the one that had to be re-walked twice: the first
+archive was stale (built before U7/F4/U8), and hiding the board by switching workspace kept the 30 s
+command running. F7 added `Platform::boardExposed`, F8 closed the startup race, and the F8 re-walk
+records no tick, no child and no weather fetch over 91 s off-screen with the first tick 3 s after the
+return. KJ7's Orca read of the weather summary and the localized `۱ رویداد` day name were the other
+two F6 fixes.
+
+One caveat for U9: temporary runs before `live/env.sh` exported `XDG_STATE_HOME` appended focus and
+launch lines to the real `~/.local/state/meez/usage.jsonl` on 2026-12-25. They are recorded, not
+removed, and the harness now isolates the state root; the verdict must treat that day's figures as
+partly synthetic.
+
+## Still open
+
+ADR-011's 2027-01-05 verdict (U9) is the only open row. Nothing here claims Flatpak, Nix, `v1.0.0`,
+or a release before that verdict.

@@ -18,8 +18,9 @@ screen.
 > Persian digits, Jalali dates and RTL. M4 is implemented and its release preflight is green on 19
 > `ctest` binaries and the offscreen kernel journey KJ1–KJ7: doctor, weather with an offline cache,
 > the hardened command card, on-demand calendar expansion, packaging and the accessibility pass. The
-> live §8 walkthrough and Orca pass remain the owner gate; the version stays `0.1.0` until U9's
-> dogfood verdict. M3's kernel journey slots (now named `m2…`/`m3…`) are still green, and its live
+> live §8 walkthrough and its Orca pass passed all twelve steps on 2026-12-25 on the release
+> tarball; the version stays `0.1.0` until U9's dogfood verdict on 2027-01-05. M3's kernel journey
+> slots (now named `m2…`/`m3…`) are still green, and its live
 > Hyprland walkthrough passed all fourteen PLAN §8 steps on 2026-12-24, including the Persian card
 > drag and an event-day selection — see the [M3 notes](docs/14-m3-notes.md).
 > The 14-day dogfood gate runs as a soft gate (ADR-011).
@@ -112,8 +113,9 @@ Current state and known gaps: [M1 notes](docs/10-m1-notes.md),
 [M2 notes](docs/11-m2-notes.md) and [M4 notes](docs/14-m4-notes.md). M3's built scope is in
 [06 §4](docs/06-architecture.md#4-repository-layout); its verification (M2/M3 kernel slots) is
 recorded in the 2026-12-23 amendment in [08 - Decisions](docs/08-decisions.md). M4's offscreen
-KJ1–KJ7 and release preflight are green on 19 `ctest` binaries; the live §8 walkthrough and Orca
-pass are still the owner gate, and U9's verdict is due 2027-01-05.
+KJ1–KJ7 and release preflight are green on 19 `ctest` binaries, and the live §8 walkthrough and the
+Orca pass passed on 2026-12-25 on the tarball built from the release commit; U9's verdict is due
+2027-01-05.
 
 ## Command card
 

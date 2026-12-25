@@ -246,8 +246,8 @@ Written at the end of M1. Status as of 2026-12-25, with M2, M3 and M4 built:
   `calendar`) resolve to defaults and migrate in memory
   ([06 §4](06-architecture.md#4-repository-layout)).
 - Accessibility: M3's new controls declare `Accessible.role`/`name` and `ctest -R a11y` checks them;
-  M4 closes the one-tab-stop calendar and settings Tab trap offscreen. The full Orca pass is still
-  ahead.
+  M4 closes the one-tab-stop calendar and settings Tab trap offscreen, and its live §8 walkthrough on
+  2026-12-25 included the full Orca pass.
 - Packaging now exists: M4 ships the CPack TGZ tarball, the AUR release template and the bundled
   Vazirmatn licences. Nix and Flatpak remain deferred and unbuilt; there is no systemd unit.
   `packaging/meez.desktop` and `packaging/meez.svg` exist and are installed by `cmake --install`.

@@ -89,6 +89,7 @@ unexercised; both are now checked live. The earlier pointer-injection limit did 
   from the same files, caches it, and invalidates it through the existing watcher revision. The card
   no longer names the window.
 - M4 deferrals from the branch review: roving focus across the 42 tab stops, Tab reaching cards behind
-  the settings dim, and the full Orca pass.
+  the settings dim, and the full Orca pass. M4/U7 closed the first two offscreen and M4's live §8
+  walkthrough ran the Orca pass on 2026-12-25.
 - ADR-011 is unchanged: the soft 14-day dogfood gate's verdict is still due **2027-01-05**, and M3's
   walkthrough does not replace it.
