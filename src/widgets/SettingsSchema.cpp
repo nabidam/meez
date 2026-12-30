@@ -29,6 +29,21 @@ bool isColour(const QString &text)
     return pattern.match(text).hasMatch();
 }
 
+bool isDesktopId(const QString &text)
+{
+    // A desktop id is a file name, never a path: reject separators, whitespace
+    // and NUL instead of enumerating which letters a packager may use.
+    if (!text.endsWith(QLatin1String(".desktop")) || text.size() <= 8)
+        return false;
+    for (const QChar character : text) {
+        if (character == QLatin1Char('/') || character == QLatin1Char('\\')
+            || character.isSpace() || character.unicode() == 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 QString SettingsField::typeName() const
@@ -46,6 +61,8 @@ QString SettingsField::typeName() const
         return QStringLiteral("enum");
     case Color:
         return QStringLiteral("color");
+    case Application:
+        return QStringLiteral("app");
     }
     return QStringLiteral("string");
 }
@@ -112,6 +129,8 @@ SettingsSchema SettingsSchema::parse(const QJsonObject &schema)
             field.type = SettingsField::Enum;
         } else if (type == QLatin1String("color")) {
             field.type = SettingsField::Color;
+        } else if (type == QLatin1String("app")) {
+            field.type = SettingsField::Application;
         } else {
             parsed.m_errors.append(
                 QCoreApplication::translate("SettingsSchema",
@@ -320,6 +339,20 @@ QString SettingsSchema::errorFor(const SettingsField &field, const QJsonValue &v
         if (!value.isString() || !isColour(value.toString()))
             return QCoreApplication::translate("SettingsSchema", "Must be a colour like #1a2b3c.");
         return {};
+    case SettingsField::Application: {
+        if (!value.isString())
+            return QCoreApplication::translate("SettingsSchema", "Must be an application id.");
+        const QString text = value.toString();
+        if (text.trimmed().isEmpty()) {
+            if (field.required)
+                return QCoreApplication::translate("SettingsSchema", "A value is required.");
+            return {};
+        }
+        if (!isDesktopId(text))
+            return QCoreApplication::translate("SettingsSchema",
+                                               "Choose an installed application.");
+        return {};
+    }
     }
     return {};
 }

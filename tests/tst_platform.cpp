@@ -25,6 +25,8 @@ private slots:
     void focusesByAddress();
     void launchesOnEmptyWorkspace();
     void focusesTheHomeWorkspace();
+    void workspaceRulesFollowTheLauncherModes();
+    void shellQuotingKeepsOneWord();
     void boardOnAHiddenWorkspaceIsNotExposed();
     void boardOnAnotherMonitorsActiveWorkspaceIsExposed();
     void boardOnAVisibleSpecialIsExposed();
@@ -112,6 +114,48 @@ void TstPlatform::launchesOnEmptyWorkspace()
              QStringLiteral(
                  "hl.dsp.exec_cmd(\"kitty --class meez-test\", "
                  "{ workspace = \"emptyn silent\" })"));
+}
+
+void TstPlatform::workspaceRulesFollowTheLauncherModes()
+{
+    // New, and Named with no name, keep the shortcut default: a fresh empty
+    // workspace, silent, so the board stays where it is (ADR-010).
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("new"), QString()),
+             QStringLiteral("emptyn silent"));
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("named"), QString()),
+             QStringLiteral("emptyn silent"));
+    // Current means no workspace rule at all: the app opens where the board is.
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("current"), QStringLiteral("3")),
+             QString());
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("named"), QStringLiteral("3")),
+             QStringLiteral("3 silent"));
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("named"), QStringLiteral("web")),
+             QStringLiteral("name:web silent"));
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("named"), QStringLiteral("name:web")),
+             QStringLiteral("name:web silent"));
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("named"),
+                                     QStringLiteral("special:scratch")),
+             QStringLiteral("special:scratch silent"));
+    // An unknown mode is a new workspace, never an accidental current one.
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("elsewhere"), QString()),
+             QStringLiteral("emptyn silent"));
+
+    // The current-workspace form drops the options argument entirely.
+    QCOMPARE(Platform::execLua(QStringLiteral("kitty"), QString()),
+             QStringLiteral("hl.dsp.exec_cmd(\"kitty\")"));
+    QCOMPARE(Platform::execLua(QStringLiteral("kitty"), QStringLiteral("name:web silent")),
+             QStringLiteral("hl.dsp.exec_cmd(\"kitty\", "
+                            "{ workspace = \"name:web silent\" })"));
+}
+
+void TstPlatform::shellQuotingKeepsOneWord()
+{
+    QCOMPARE(Platform::shellQuote(QStringLiteral("/home/me/My Projects")),
+             QStringLiteral("'/home/me/My Projects'"));
+    QCOMPARE(Platform::shellQuote(QStringLiteral("it's")),
+             QStringLiteral("'it'\\''s'"));
+    QCOMPARE(Platform::shellQuote(QString()), QStringLiteral("''"));
+    QCOMPARE(Platform::shellQuote(QStringLiteral("plain")), QStringLiteral("'plain'"));
 }
 
 void TstPlatform::focusesTheHomeWorkspace()

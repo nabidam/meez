@@ -44,11 +44,15 @@ data than the feature needs. Every response is cached last-good and a failed ref
 value with its age, never a blank surface. Timeouts are finite; no retry tighter than the refresh
 interval.
 
-**Processes.** The command card is the only user-authored execution path: no shell is added, one
-command string per card, newline and NUL refused, `QProcess` in its own process group with a 5 s
-timeout and a group kill, 64 KiB stdout cap, stderr captured and never rendered, 30 s interval floor,
-and nothing runs while the board is hidden. Output is plain text, never markup and never
-digit-converted.
+**Processes.** The command card is the only scheduled, output-rendering execution path: no shell is
+added, one command string per card, newline and NUL refused, `QProcess` in its own process group with
+a 5 s timeout and a group kill, 64 KiB stdout cap, stderr captured and never rendered, 30 s interval
+floor, and nothing runs while the board is hidden. Output is plain text, never markup and never
+digit-converted. The launcher is the second, explicit path: one click runs one app or command, once,
+with no output, through `/bin/sh -c` the way Hyprland's own `exec` rule does, so the working directory
+and terminal wrapper can be composed without inventing a second parser. A command is refused if it is
+empty, spans a line, exceeds 1024 UTF-8 bytes or fails `QProcess::splitCommand`; an app's `Exec` line
+still has its field codes removed first.
 
 **CLI.** `meez doctor` prints one `<status> <id> <message>` line per check and a summary; status is
 `ok|warn|fail|skip`; exit 0 when no check fails, 1 when any does, 2 on a bad invocation. It is

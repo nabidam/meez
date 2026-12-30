@@ -137,6 +137,24 @@ QString ShortcutModel::windowClassForId(const QString &id) const
     return {};
 }
 
+QString ShortcutModel::nameForId(const QString &id) const
+{
+    for (const ShortcutEntry &entry : m_shortcuts) {
+        if (entry.id == id)
+            return entry.name;
+    }
+    return {};
+}
+
+QString ShortcutModel::iconForId(const QString &id) const
+{
+    for (const ShortcutEntry &entry : m_shortcuts) {
+        if (entry.id == id)
+            return entry.icon;
+    }
+    return {};
+}
+
 void ShortcutModel::reload()
 {
     beginResetModel();

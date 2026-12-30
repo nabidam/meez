@@ -21,6 +21,10 @@ struct SettingsField
         Boolean,
         Enum,
         Color,
+        // A .desktop id, rendered as a picker over the installed applications.
+        // It is a built-in-only convenience: the v1.1 package schema still uses
+        // the six generic types in docs/13-plugin-platform.md section 7.
+        Application,
     };
 
     QString key;

@@ -3,6 +3,8 @@
 #include "services/ShortcutModel.h"
 
 #include <QElapsedTimer>
+#include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,6 +14,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QSharedPointer>
+#include <QStandardPaths>
 #include <QStringList>
 #include <QTimer>
 
@@ -114,6 +117,59 @@ bool affectsExposure(const QString &event)
         QStringLiteral("renameworkspace"),
     };
     return names.contains(event);
+}
+
+// The terminal used by the launcher's "Open in a terminal" setting. $TERMINAL
+// wins, then the usual Wayland/X11 emulators. The launcher only needs a program
+// and one way to hand it a command, not a terminal abstraction.
+QStringList terminalSpec()
+{
+    const QString configured = qEnvironmentVariable("TERMINAL");
+    if (!configured.isEmpty()) {
+        const QStringList parts = QProcess::splitCommand(configured);
+        if (!parts.isEmpty()
+            && !QStandardPaths::findExecutable(parts.constFirst()).isEmpty()) {
+            return parts;
+        }
+    }
+
+    static const QStringList candidates{
+        QStringLiteral("x-terminal-emulator"), QStringLiteral("kitty"),
+        QStringLiteral("alacritty"),           QStringLiteral("foot"),
+        QStringLiteral("wezterm"),             QStringLiteral("konsole"),
+        QStringLiteral("gnome-terminal"),      QStringLiteral("xfce4-terminal"),
+        QStringLiteral("xterm"),
+    };
+    for (const QString &candidate : candidates) {
+        const QString path = QStandardPaths::findExecutable(candidate);
+        if (!path.isEmpty())
+            return {path};
+    }
+    return {};
+}
+
+// Each terminal spells "run this program" differently. kitty takes the program
+// after its options, wezterm needs `start --`, GNOME Terminal needs `--`, and the
+// rest accept `-e`.
+QStringList terminalInvocation(const QStringList &terminal, const QStringList &command)
+{
+    if (terminal.isEmpty())
+        return {};
+    QStringList result = terminal;
+    const QString base = QFileInfo(terminal.constFirst()).fileName();
+    if (base == QLatin1String("kitty")) {
+        result.append(command);
+    } else if (base == QLatin1String("wezterm")) {
+        result << QStringLiteral("start") << QStringLiteral("--");
+        result.append(command);
+    } else if (base == QLatin1String("gnome-terminal")) {
+        result << QStringLiteral("--");
+        result.append(command);
+    } else {
+        result << QStringLiteral("-e");
+        result.append(command);
+    }
+    return result;
 }
 
 } // namespace
@@ -336,8 +392,15 @@ QString Platform::focusWindowLua(const QString &address)
 
 QString Platform::execLua(const QString &exec)
 {
-    return QStringLiteral("hl.dsp.exec_cmd(%1, { workspace = \"emptyn silent\" })")
-        .arg(luaString(exec));
+    return execLua(exec, QStringLiteral("emptyn silent"));
+}
+
+QString Platform::execLua(const QString &exec, const QString &workspaceRule)
+{
+    if (workspaceRule.isEmpty())
+        return QStringLiteral("hl.dsp.exec_cmd(%1)").arg(luaString(exec));
+    return QStringLiteral("hl.dsp.exec_cmd(%1, { workspace = %2 })")
+        .arg(luaString(exec), luaString(workspaceRule));
 }
 
 QString Platform::focusWorkspaceLua(const QString &workspace)
@@ -430,31 +493,141 @@ void Platform::showBoard()
     hyprctl({QStringLiteral("dispatch"), QStringLiteral("focuswindow"), boardClass});
 }
 
+QString Platform::workspaceRule(const QString &mode, const QString &name)
+{
+    if (mode == QLatin1String("current"))
+        return {};
+
+    if (mode == QLatin1String("named")) {
+        const QString target = name.trimmed();
+        if (!target.isEmpty()) {
+            bool numeric = false;
+            target.toInt(&numeric);
+            const QString qualified =
+                numeric || target.startsWith(QLatin1String("name:"))
+                || target.startsWith(QLatin1String("special:"))
+                    ? target
+                    : QStringLiteral("name:") + target;
+            return qualified + QStringLiteral(" silent");
+        }
+    }
+
+    // "new", an unknown mode, or Named with no name: a fresh empty workspace,
+    // silent, which is the shortcut launch default (ADR-010).
+    return QStringLiteral("emptyn silent");
+}
+
+QString Platform::shellQuote(const QString &value)
+{
+    QString quoted;
+    quoted.reserve(value.size() + 2);
+    quoted += QLatin1Char('\'');
+    for (const QChar character : value) {
+        if (character == QLatin1Char('\''))
+            quoted += QLatin1String("'\\''");
+        else
+            quoted += character;
+    }
+    quoted += QLatin1Char('\'');
+    return quoted;
+}
+
 void Platform::openApp(const QString &desktopId)
 {
-    const QString rawExec = m_shortcuts ? m_shortcuts->execForId(desktopId) : QString();
-    if (rawExec.isEmpty()) {
-        emit launchFailed(desktopId, tr("No Exec line for this shortcut."));
+    launchTarget(desktopId, {}, QStringLiteral("new"), {}, false, {}, desktopId);
+}
+
+void Platform::launchTarget(const QString &desktopId, const QString &command,
+                            const QString &workspaceMode, const QString &workspaceName,
+                            bool terminal, const QString &workingDirectory,
+                            const QString &requestId)
+{
+    const QString card = requestId.isEmpty() ? desktopId : requestId;
+
+    QString raw = command;
+    if (raw.isEmpty()) {
+        const QString rawExec = m_shortcuts ? m_shortcuts->execForId(desktopId) : QString();
+        if (rawExec.isEmpty()) {
+            emit launchFailed(card, desktopId.isEmpty()
+                                        ? tr("Choose an app or enter a command.")
+                                        : tr("No Exec line for this shortcut."));
+            return;
+        }
+        raw = cleanExec(rawExec);
+        if (raw.isEmpty()) {
+            emit launchFailed(card, tr("The shortcut has no runnable command."));
+            return;
+        }
+    }
+
+    if (raw.contains(QLatin1Char('\n')) || raw.contains(QLatin1Char('\r'))
+        || raw.contains(QChar(0))) {
+        emit launchFailed(card, tr("The command must be a single line."));
+        return;
+    }
+    if (raw.toUtf8().size() > 1024) {
+        emit launchFailed(card, tr("The command must be at most 1024 bytes."));
+        return;
+    }
+    if (QProcess::splitCommand(raw).isEmpty()) {
+        emit launchFailed(card, tr("Enter a command to run."));
         return;
     }
 
-    const QString exec = cleanExec(rawExec);
-    if (exec.isEmpty()) {
-        emit launchFailed(desktopId, tr("The shortcut has no runnable command."));
+    QString directory = workingDirectory.trimmed();
+    if (directory == QLatin1String("~"))
+        directory = QDir::homePath();
+    else if (directory.startsWith(QLatin1String("~/")))
+        directory = QDir::homePath() + directory.mid(1);
+    if (directory.contains(QLatin1Char('\n')) || directory.contains(QLatin1Char('\r'))
+        || directory.contains(QChar(0))) {
+        emit launchFailed(card, tr("The working directory must be a single line."));
         return;
+    }
+    if (!directory.isEmpty() && !QDir::isAbsolutePath(directory)) {
+        emit launchFailed(card, tr("The working directory must be an absolute path."));
+        return;
+    }
+
+    QStringList terminalProgram;
+    if (terminal) {
+        terminalProgram = terminalSpec();
+        if (terminalProgram.isEmpty()) {
+            emit launchFailed(card, tr("No terminal emulator was found."));
+            return;
+        }
+    }
+
+    const QString directoryPrefix =
+        directory.isEmpty()
+            ? QString()
+            : QStringLiteral("cd -- %1 && ").arg(shellQuote(directory));
+    QString line;
+    if (!terminalProgram.isEmpty()) {
+        const QStringList invocation =
+            terminalInvocation(terminalProgram, {QStringLiteral("sh"), QStringLiteral("-c"), raw});
+        QStringList quoted;
+        quoted.reserve(invocation.size());
+        for (const QString &part : invocation)
+            quoted.append(shellQuote(part));
+        line = directoryPrefix + quoted.join(QLatin1Char(' '));
+    } else {
+        line = directoryPrefix + raw;
     }
 
     if (!m_hyprland) {
-        // Degraded: no workspace placement. Still better than a dead tile.
-        const QStringList parts = QProcess::splitCommand(exec);
-        if (parts.isEmpty() || !QProcess::startDetached(parts.constFirst(), parts.mid(1))) {
-            emit launchFailed(desktopId, tr("Could not start the application."));
+        // Degraded: no workspace placement, but the command still runs, with its
+        // working directory. sh is the same shell Hyprland's exec rule uses.
+        if (!QProcess::startDetached(QStringLiteral("/bin/sh"),
+                                     {QStringLiteral("-c"), line}, directory)) {
+            emit launchFailed(card, tr("Could not start the command."));
             return;
         }
-        emit launched(desktopId);
+        emit launched(card);
         return;
     }
 
+    const bool expectWindow = !desktopId.isEmpty();
     QString idBase = desktopId;
     if (idBase.endsWith(QLatin1String(".desktop")))
         idBase.chop(8);
@@ -464,31 +637,38 @@ void Platform::openApp(const QString &desktopId)
     // Focus-first. A live check showed that the "launch first" flow opens a second
     // window for apps that do not reuse their instance (Dolphin, Firefox). If a
     // window for this app already exists, bring it forward and do not launch at
-    // all. ADR-010 is updated with this result.
-    const QString existing = findWindow(targetClass, idBase);
-    if (!existing.isEmpty()) {
-        focusWindow(existing);
-        emit launched(desktopId);
-        return;
+    // all. ADR-010 is updated with this result. A command-only launcher has no
+    // class to look for and always runs, and a command that overrides the app's
+    // Exec must run even when the app is already open.
+    const bool focusExisting = command.isEmpty();
+    if (focusExisting && expectWindow) {
+        const QString existing = findWindow(targetClass, idBase);
+        if (!existing.isEmpty()) {
+            focusWindow(existing);
+            emit launched(card);
+            return;
+        }
     }
 
     // Snapshot before launch: an app that raises an existing window creates no new
     // client, so the adapter must not focus an empty workspace (ADR-010).
     const QStringList before = addresses(clients());
 
+    const QString rule = workspaceRule(workspaceMode, workspaceName);
     bool ok = false;
     if (m_lua) {
-        hyprctl({QStringLiteral("dispatch"), execLua(exec)}, &ok);
+        hyprctl({QStringLiteral("dispatch"), execLua(line, rule)}, &ok);
     } else {
-        hyprctl({QStringLiteral("dispatch"), QStringLiteral("exec"),
-                 QStringLiteral("[workspace emptyn silent] ") + exec},
+        const QString rulePrefix =
+            rule.isEmpty() ? QString() : QStringLiteral("[workspace %1] ").arg(rule);
+        hyprctl({QStringLiteral("dispatch"), QStringLiteral("exec"), rulePrefix + line},
                 &ok);
     }
     if (!ok) {
-        emit launchFailed(desktopId, tr("Hyprland rejected the launch."));
+        emit launchFailed(card, tr("Hyprland rejected the launch."));
         return;
     }
-    emit launched(desktopId);
+    emit launched(card);
 
     auto elapsed = QSharedPointer<QElapsedTimer>::create();
     elapsed->start();
@@ -496,7 +676,8 @@ void Platform::openApp(const QString &desktopId)
     auto *timer = new QTimer(this);
     timer->setInterval(250);
     connect(timer, &QTimer::timeout, this,
-            [this, timer, elapsed, before, desktopId, idBase, targetClass] {
+            [this, timer, elapsed, before, card, idBase, targetClass, expectWindow,
+             focusExisting] {
                 const QJsonArray now = clients();
 
                 // 1. A new client mapped: focus it, which moves to its workspace.
@@ -516,7 +697,7 @@ void Platform::openApp(const QString &desktopId)
                 //    client that declares the shortcut's class (ADR-010 step 4).
                 const bool giveUp = elapsed->elapsed() > 5000;
                 const bool reuseWindow = elapsed->elapsed() > 1200;
-                if (reuseWindow && !targetClass.isEmpty()) {
+                if (focusExisting && reuseWindow && !targetClass.isEmpty()) {
                     for (const QJsonValue &value : now) {
                         const QJsonObject client = value.toObject();
                         const QString windowClass = clientClass(client);
@@ -538,9 +719,12 @@ void Platform::openApp(const QString &desktopId)
                     timer->stop();
                     timer->deleteLater();
                     // Staying on the board is the correct failure: never pre-switch.
-                    emit launchFailed(
-                        desktopId,
-                        tr("No window appeared; check that the app can start."));
+                    // A command-only launcher may legitimately open no window.
+                    if (expectWindow) {
+                        emit launchFailed(
+                            card,
+                            tr("No window appeared; check that the app can start."));
+                    }
                 }
             });
     timer->start();

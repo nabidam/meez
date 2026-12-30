@@ -44,6 +44,8 @@ public:
     Q_INVOKABLE QString iconAt(int row) const;
     Q_INVOKABLE QString execForId(const QString &id) const;
     Q_INVOKABLE QString windowClassForId(const QString &id) const;
+    Q_INVOKABLE QString nameForId(const QString &id) const;
+    Q_INVOKABLE QString iconForId(const QString &id) const;
 
 signals:
     void reloaded();

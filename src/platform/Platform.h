@@ -31,8 +31,26 @@ public:
 
     Q_INVOKABLE void openApp(const QString &desktopId);
 
+    // One launcher tile: an app, a command that overrides it, or both. A command
+    // is a shell line, matching how Hyprland's own exec rule runs; an app's Exec
+    // line is cleaned of field codes first. `workspaceMode` is "new", "current"
+    // or "named" and `workspaceName` is used only for "named". `requestId` routes
+    // launchFailed/launched back to the card; empty means the desktop id.
+    Q_INVOKABLE void launchTarget(const QString &desktopId, const QString &command,
+                                  const QString &workspaceMode, const QString &workspaceName,
+                                  bool terminal, const QString &workingDirectory,
+                                  const QString &requestId);
+
     // Bring the board forward: focus its window, never pre-switch a workspace.
     Q_INVOKABLE void showBoard();
+
+    // Exposed for tests: the workspace rule a launcher asks Hyprland for. Empty
+    // means "stay on the current workspace"; "new" and an empty named target
+    // both return "emptyn silent", which is the shortcut launch default.
+    static QString workspaceRule(const QString &mode, const QString &name);
+    // Exposed for tests: one POSIX shell word. The launcher wraps a working
+    // directory and a terminal around a command, and neither may split a path.
+    static QString shellQuote(const QString &value);
 
     // Pure exposure rule, pinned by tst_platform against the scrubbed hyprctl
     // fixtures: the board client is mapped and not hidden, and its workspace is
@@ -52,6 +70,7 @@ public:
     static QString luaString(const QString &value);
     static QString focusWindowLua(const QString &address);
     static QString execLua(const QString &exec);
+    static QString execLua(const QString &exec, const QString &workspaceRule);
     static QString focusWorkspaceLua(const QString &workspace);
 
 signals:

@@ -103,12 +103,20 @@ time and the exit state in `muted`, or the exit code / timeout / truncation line
 empty command is one sentence pointing at settings. The previous output stays visible while a new
 run is in flight; a running run is a footer line, not a spinner over the text.
 
+**Application Launcher.** One centred icon and label, both from the chosen `.desktop` entry unless
+the settings override them. A missing app says it is not installed; an empty target points at
+settings. The tile stays a real card, so it can be edited. If **Ask before launching** is on, an
+inline overlay names the target and offers Cancel and Launch, and `Esc` cancels. A launch failure
+appears in place in `danger`, not as a dead tile. The icon, label and confirmation row follow
+`LayoutMirroring`.
+
 **Toolbar, picker and settings.** The existing glass-like toolbar gains a Language button. The picker
-lists Clock, task list, Shortcuts, Notes, Calendar, Agenda, Weather and Command with the same rows and
-spacing as M2. Settings forms are generated; the shapes are the M2 string/boolean fields, an enum
-(calendar system), integers (agenda days, command interval) and two ranged numbers (weather latitude
-and longitude), plus the command string and its output-format choice. Focus rings are `accent`, 2 px,
-always visible when keyboard-focused.
+lists Clock, task list, Shortcuts, Application Launcher, Notes, Calendar, Agenda, Weather and Command
+with the same rows and spacing as M2. Settings forms are generated; the shapes are the M2
+string/boolean fields, an enum (calendar system, launcher workspace mode), integers (agenda days,
+command interval) and two ranged numbers (weather latitude and longitude), plus the command string
+and its output-format choice, and the launcher's installed-app picker. Focus rings are `accent`,
+2 px, always visible when keyboard-focused.
 
 **Motion.** Geometry changes use 180 ms `OutCubic`; selection and hover use 120 ms. No looping
 animation. Respect reduced motion by keeping the final state and shortening transitions to 0 ms when

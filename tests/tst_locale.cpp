@@ -206,8 +206,9 @@ void TestLocale::pickerNamesArePersian()
     // R3: the picker reads BoardModel::catalog(), which reads this catalogue.
     const QStringList expected{
         QStringLiteral("ساعت"),     QStringLiteral("کارها"),
-        QStringLiteral("میانبرها"), QStringLiteral("یادداشت"),
-        QStringLiteral("تقویم"),    QStringLiteral("برنامه"),
+        QStringLiteral("میانبرها"), QStringLiteral("راه‌انداز برنامه"),
+        QStringLiteral("یادداشت"),  QStringLiteral("تقویم"),
+        QStringLiteral("برنامه"),
         QStringLiteral("آبوهوا"),   QStringLiteral("فرمان"),
     };
     QStringList actual;

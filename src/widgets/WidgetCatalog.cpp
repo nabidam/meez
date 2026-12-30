@@ -82,6 +82,93 @@ QJsonObject shortcutsSchema()
     };
 }
 
+QJsonObject launcherSchema()
+{
+    // One app or one command behind a single tile. The app supplies the name,
+    // icon and window class; a command overrides what runs when it is set.
+    // The workspace choice is explicit because the default launch deliberately
+    // moves to a fresh empty workspace (ADR-010).
+    return QJsonObject{
+        {QStringLiteral("app"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("app")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Application")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate(
+                          "WidgetCatalog",
+                          "Choose an installed app. The command below overrides its command.")}}},
+        {QStringLiteral("label"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Label")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate(
+                          "WidgetCatalog", "Shown under the icon. Empty uses the app name.")},
+                     {QStringLiteral("maxLength"), 40}}},
+        {QStringLiteral("icon"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Icon")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate(
+                          "WidgetCatalog",
+                          "Theme icon name or an absolute image path. Empty uses the app icon.")},
+                     {QStringLiteral("maxLength"), 512}}},
+        {QStringLiteral("command"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Command")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate(
+                          "WidgetCatalog",
+                          "Overrides the app's command. Runs as you, with your privileges.")},
+                     // The launcher's cap is the same UTF-8 byte budget the
+                     // command card uses, so the form and the launcher agree.
+                     {QStringLiteral("maxBytes"), 1024}}},
+        {QStringLiteral("workspaceMode"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("enum")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Open on")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate(
+                          "WidgetCatalog",
+                          "New opens a fresh empty workspace. Current keeps this one. "
+                          "Named uses the workspace below.")},
+                     {QStringLiteral("values"), QJsonArray{QStringLiteral("new"),
+                                                           QStringLiteral("current"),
+                                                           QStringLiteral("named")}},
+                     {QStringLiteral("default"), QStringLiteral("new")}}},
+        {QStringLiteral("workspace"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Workspace")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate(
+                          "WidgetCatalog",
+                          "A workspace name or number for Named. Empty falls back to New.")},
+                     {QStringLiteral("maxLength"), 64}}},
+        {QStringLiteral("terminal"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Open in a terminal")},
+                     {QStringLiteral("default"), false}}},
+        {QStringLiteral("workingDirectory"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Working directory")},
+                     {QStringLiteral("description"),
+                      QCoreApplication::translate(
+                          "WidgetCatalog",
+                          "Absolute path or ~. Empty uses your home folder.")},
+                     {QStringLiteral("maxLength"), 1024}}},
+        {QStringLiteral("confirm"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},
+                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
+                                                                           "Ask before launching")},
+                     {QStringLiteral("default"), false}}},
+    };
+}
+
 QJsonObject notesSchema()
 {
     return QJsonObject{
@@ -234,6 +321,11 @@ QVector<WidgetDescriptor> buildAll()
         {QStringLiteral("shortcuts"),
          QCoreApplication::translate("WidgetCatalog", "Shortcuts"), 3, 2, 3, 8,
          shortcutsSchema()},
+        // Launcher: one tile, so it can live in a small cell while still fitting
+        // the icon, the label and the confirmation buttons.
+        {QStringLiteral("launcher"),
+         QCoreApplication::translate("WidgetCatalog", "Application Launcher"), 2, 2, 3, 2,
+         launcherSchema()},
         {QStringLiteral("notes"),
          QCoreApplication::translate("WidgetCatalog", "Notes"), 3, 3, 3, 4, notesSchema()},
         // Calendar is the month card (U5): a 7x6 grid plus a footer needs four rows

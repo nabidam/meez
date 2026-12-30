@@ -28,6 +28,7 @@ private slots:
     void calendarSchemaMatchesThePlan();
     void weatherSchemaMatchesThePlan();
     void commandSchemaMatchesThePlan();
+    void launcherSchemaMatchesThePlan();
 };
 
 namespace {
@@ -60,6 +61,8 @@ QJsonObject typedSchema()
         {QStringLiteral("accent"),
          QJsonObject{{QStringLiteral("type"), QStringLiteral("color")},
                      {QStringLiteral("default"), QStringLiteral("#8ab4ff")}}},
+        {QStringLiteral("application"),
+         QJsonObject{{QStringLiteral("type"), QStringLiteral("app")}}},
     };
 }
 
@@ -69,7 +72,7 @@ void TestSettings::parsesEverySupportedType()
 {
     const SettingsSchema schema = SettingsSchema::parse(typedSchema());
     QVERIFY2(schema.isValid(), qPrintable(schema.errors().join(QStringLiteral("; "))));
-    QCOMPARE(schema.fields().size(), 6);
+    QCOMPARE(schema.fields().size(), 7);
 
     const SettingsField *name = schema.field(QStringLiteral("name"));
     QVERIFY(name);
@@ -99,9 +102,14 @@ void TestSettings::parsesEverySupportedType()
     QVERIFY(accent);
     QCOMPARE(accent->type, SettingsField::Color);
 
+    const SettingsField *application = schema.field(QStringLiteral("application"));
+    QVERIFY(application);
+    QCOMPARE(application->type, SettingsField::Application);
+    QVERIFY(application->defaultValue.isUndefined());
+
     // The form shape only carries what the field uses.
     const QVariantList form = schema.toVariantList();
-    QCOMPARE(form.size(), 6);
+    QCOMPARE(form.size(), 7);
     QVariantMap nameField;
     for (const QVariant &entry : form) {
         if (entry.toMap().value(QStringLiteral("key")).toString() == QLatin1String("name"))
@@ -618,6 +626,91 @@ void TestSettings::calendarSchemaMatchesThePlan()
     QCOMPARE(pickerSystem.value(QStringLiteral("values")).toArray(),
              (QJsonArray{QStringLiteral("auto"), QStringLiteral("gregorian"),
                          QStringLiteral("jalali")}));
+}
+
+void TestSettings::launcherSchemaMatchesThePlan()
+{
+    // One tile, one app or command. The app field is a .desktop id rendered
+    // as an installed-application picker; an invalid id is refused by the schema
+    // before it reaches the card.
+    const SettingsSchema *launcher = WidgetCatalog::schemaFor(QStringLiteral("launcher"));
+    QVERIFY(launcher);
+    QCOMPARE(launcher->fields().size(), 9);
+
+    QStringList keys;
+    for (const SettingsField &field : launcher->fields())
+        keys.append(field.key);
+    keys.sort();
+    QCOMPARE(keys, (QStringList{QStringLiteral("app"),
+                                QStringLiteral("command"),
+                                QStringLiteral("confirm"),
+                                QStringLiteral("icon"),
+                                QStringLiteral("label"),
+                                QStringLiteral("terminal"),
+                                QStringLiteral("workingDirectory"),
+                                QStringLiteral("workspace"),
+                                QStringLiteral("workspaceMode")}));
+
+    const SettingsField *app = launcher->field(QStringLiteral("app"));
+    QVERIFY(app);
+    QCOMPARE(app->type, SettingsField::Application);
+    QCOMPARE(app->title, QStringLiteral("Application"));
+    QVERIFY(!app->required);
+    QVERIFY(app->defaultValue.isUndefined());
+    QVERIFY(launcher->errorFor(QStringLiteral("app"), QStringLiteral("")).isEmpty());
+    QVERIFY(launcher->errorFor(QStringLiteral("app"),
+                               QStringLiteral("firefox.desktop")).isEmpty());
+    QVERIFY(launcher->errorFor(QStringLiteral("app"),
+                               QStringLiteral("org.example.Thing.desktop")).isEmpty());
+    QVERIFY(!launcher->errorFor(QStringLiteral("app"), QStringLiteral("firefox")).isEmpty());
+    QVERIFY(!launcher->errorFor(QStringLiteral("app"),
+                                QStringLiteral("../evil.desktop")).isEmpty());
+    QVERIFY(!launcher->errorFor(QStringLiteral("app"), QJsonValue(3)).isEmpty());
+
+    const SettingsField *command = launcher->field(QStringLiteral("command"));
+    QVERIFY(command);
+    QCOMPARE(command->type, SettingsField::String);
+    QCOMPARE(command->maxBytes, 1024);
+    QVERIFY(command->defaultValue.isUndefined());
+
+    const SettingsField *workspaceMode = launcher->field(QStringLiteral("workspaceMode"));
+    QVERIFY(workspaceMode);
+    QCOMPARE(workspaceMode->type, SettingsField::Enum);
+    QCOMPARE(workspaceMode->values,
+             (QStringList{QStringLiteral("new"), QStringLiteral("current"),
+                          QStringLiteral("named")}));
+    QCOMPARE(workspaceMode->defaultValue.toString(), QStringLiteral("new"));
+
+    const SettingsField *terminal = launcher->field(QStringLiteral("terminal"));
+    QVERIFY(terminal);
+    QCOMPARE(terminal->defaultValue.toBool(), false);
+    const SettingsField *confirm = launcher->field(QStringLiteral("confirm"));
+    QVERIFY(confirm);
+    QCOMPARE(confirm->defaultValue.toBool(), false);
+
+    const QJsonObject defaults = launcher->defaults();
+    QCOMPARE(defaults.size(), 3);
+    QCOMPARE(defaults.value(QStringLiteral("workspaceMode")).toString(),
+             QStringLiteral("new"));
+
+    // An invalid stored id is dropped rather than reaching the card; a valid id
+    // survives without being written.
+    QVERIFY(!launcher->resolved(QJsonObject{{QStringLiteral("app"),
+                                             QStringLiteral("not-an-id")}})
+                 .contains(QStringLiteral("app")));
+    QCOMPARE(launcher->resolved(QJsonObject{{QStringLiteral("app"),
+                                             QStringLiteral("firefox.desktop")}})
+                 .value(QStringLiteral("app"))
+                 .toString(),
+             QStringLiteral("firefox.desktop"));
+
+    const WidgetDescriptor *descriptor = WidgetCatalog::find(QStringLiteral("launcher"));
+    QVERIFY(descriptor);
+    QCOMPARE(descriptor->name, QStringLiteral("Application Launcher"));
+    QCOMPARE(descriptor->minColSpan, 2);
+    QCOMPARE(descriptor->minRowSpan, 2);
+    QCOMPARE(descriptor->colSpan, 3);
+    QCOMPARE(descriptor->rowSpan, 2);
 }
 
 QTEST_MAIN(TestSettings)

@@ -272,6 +272,7 @@ FocusScope {
                                     case "boolean": return booleanEditorComponent
                                     case "enum": return enumEditorComponent
                                     case "color": return colorEditorComponent
+                                    case "app": return appEditorComponent
                                     default: return textEditorComponent
                                     }
                                 }
@@ -364,6 +365,11 @@ FocusScope {
     Component {
         id: enumEditorComponent
         EnumEditor {}
+    }
+
+    Component {
+        id: appEditorComponent
+        AppEditor {}
     }
 
     // One editor per schema type. Each fills itself from the seed value and
@@ -615,6 +621,140 @@ FocusScope {
                         event.accepted = true
                     }
                 }
+            }
+        }
+    }
+
+    // A .desktop id from the installed applications. The list is built when the
+    // form opens, not from a schema default, so an app installed after startup is
+    // still offered. An id that no longer resolves stays visible as
+    // "(not installed)" instead of silently becoming None.
+    component AppEditor: ComboBox {
+        id: editor
+
+        objectName: "settingsAppField"
+        property var field
+
+        function load(fieldData, initial) {
+            field = fieldData
+            const current = (initial === undefined || initial === null)
+                            ? "" : String(initial)
+            editor.model = editor.buildModel(current)
+            const found = editor.indexOfValue(current)
+            editor.currentIndex = found >= 0 ? found : 0
+        }
+
+        function buildModel(current) {
+            const entries = [{ id: "", name: qsTr("None") }]
+            for (let i = 0; i < shortcutModel.count; ++i) {
+                const id = shortcutModel.idAt(i)
+                if (id.length > 0)
+                    entries.push({ id: id, name: shortcutModel.nameAt(i) })
+            }
+            if (current.length > 0 && !entries.some(entry => entry.id === current))
+                entries.push({ id: current, name: qsTr("%1 (not installed)").arg(current) })
+            return entries
+        }
+
+        width: parent.width
+        height: 44
+        font.pixelSize: 14
+        textRole: "name"
+        valueRole: "id"
+        currentIndex: 0
+
+        activeFocusOnTab: true
+        Accessible.role: Accessible.ComboBox
+        Accessible.name: editor.field !== undefined ? editor.field.title : ""
+        Accessible.onPressAction: editor.popup.open()
+
+        background: Rectangle {
+            radius: 10
+            color: theme.card
+            border.width: 1
+            border.color: editor.activeFocus ? theme.accent : theme.line
+        }
+
+        contentItem: Text {
+            leftPadding: 12
+            rightPadding: 30
+            text: editor.displayText
+            color: theme.text
+            font.pixelSize: 14
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+
+        indicator: Text {
+            x: editor.width - width - 12
+            y: (editor.height - height) / 2
+            text: "\u25be"
+            color: theme.muted
+            font.pixelSize: 13
+        }
+
+        delegate: ItemDelegate {
+            id: appChoice
+
+            width: editor.width
+            highlighted: editor.highlightedIndex === index
+
+            required property var modelData
+            required property int index
+
+            contentItem: Text {
+                leftPadding: 12
+                rightPadding: 12
+                text: appChoice.modelData.name
+                color: appChoice.highlighted ? theme.bg : theme.text
+                font.pixelSize: 13
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+
+            background: Rectangle {
+                radius: 8
+                color: appChoice.highlighted ? theme.accent : "transparent"
+            }
+        }
+
+        popup: Popup {
+            y: editor.height
+            width: editor.width
+            implicitHeight: Math.min(editor.popup.contentItem.implicitHeight, 280)
+            padding: 4
+
+            contentItem: ListView {
+                clip: true
+                implicitHeight: contentHeight
+                model: editor.popup.visible ? editor.delegateModel : null
+                currentIndex: editor.highlightedIndex
+                boundsBehavior: Flickable.StopAtBounds
+
+                ScrollIndicator.vertical: ScrollIndicator {}
+            }
+
+            background: Rectangle {
+                radius: 10
+                color: theme.cardAlt
+                border.width: 1
+                border.color: theme.line
+            }
+        }
+
+        onActivated: {
+            if (!editor.field)
+                return
+            const value = editor.currentValue
+            root.setValue(editor.field.key, value === undefined ? "" : value)
+        }
+
+        Keys.onPressed: (event) => {
+            if (root.handleTab(event))
+                return
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                root.save()
+                event.accepted = true
             }
         }
     }

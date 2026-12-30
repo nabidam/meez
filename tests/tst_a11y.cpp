@@ -390,6 +390,7 @@ void TestA11y::everySurfaceHasNoUnnamedFocusableItem()
         QStringLiteral("qml/widgets/CalendarCard.qml"),
         QStringLiteral("qml/widgets/ClockCard.qml"),
         QStringLiteral("qml/widgets/CommandCard.qml"),
+        QStringLiteral("qml/widgets/LauncherCard.qml"),
         QStringLiteral("qml/widgets/NotesCard.qml"),
         QStringLiteral("qml/widgets/ShortcutsCard.qml"),
         QStringLiteral("qml/widgets/TodoCard.qml"),

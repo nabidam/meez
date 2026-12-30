@@ -211,6 +211,8 @@ A strict subset of JSON Schema Draft 2020-12, validated in-house (no external va
 - `enum` uses `values`; numbers use `minimum`/`maximum`; strings may use `maxLength`, or `maxBytes`
   for a consumer whose cap is UTF-8 bytes (the command card);
 - `color` is a string rendered with a colour picker, validated as `#rrggbb`;
+- `app` is a built-in-only field rendered as a picker over installed `.desktop` ids, validated as
+  `<id>.desktop`; it is not part of the v1.1 package subset;
 - no `secret` type in v1.1; authenticated widgets wait for keyring support in v1.2.
 
 Defaults are resolved non-mutatingly: missing keys are filled on read and written only when the user

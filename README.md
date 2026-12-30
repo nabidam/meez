@@ -1,7 +1,8 @@
 # Meez
 
 A home board for Wayland desktops. One workspace holds a board of user-placed widgets — clock,
-weather, calendar, agenda, todo, notes, app shortcuts — as an ordinary window you can return to.
+weather, calendar, agenda, todo, notes, app shortcuts and single-app launchers — as an ordinary
+window you can return to.
 Launch from it and the board stays put while the app opens elsewhere, or comes forward if that app
 is already running.
 
@@ -51,6 +52,8 @@ In v1:
   layouts. `F2` opens edit mode; the layout is written back to `config.json`.
 - Shortcuts that open apps on another workspace, leaving the board in place, focused only after the
   app maps.
+- A single-app launcher tile: one installed app or one command, a custom icon and label, a chosen
+  workspace, an optional terminal, working directory and confirmation.
 - One configured monitor. Ambiguous setups fail visibly instead of guessing.
 - Notes and calendar as local files: one Markdown note per Notes card, a read-only `.ics` calendar
   with a month card and an agenda for the next 1–14 days.

@@ -37,7 +37,7 @@
         <translation>جای خالی برای رونوشت نیست.</translation>
     </message>
     <message>
-        <location line="+354"/>
+        <location line="+353"/>
         <source>Remove widget</source>
         <translation>حذف ویجت</translation>
     </message>
@@ -82,7 +82,7 @@
         <translation>افزودن ویجت</translation>
     </message>
     <message>
-        <location line="-704"/>
+        <location line="-703"/>
         <source>No free space for this widget.</source>
         <translation>جای خالی برای این ویجت نیست.</translation>
     </message>
@@ -92,12 +92,12 @@
         <translation>تخته</translation>
     </message>
     <message>
-        <location line="+808"/>
+        <location line="+807"/>
         <source>Arrows move · Alt+arrows resize · Delete removes · Esc exits</source>
         <translation>کلیدهای جهت جابه‌جا می‌کنند · Alt+جهت اندازه را تغییر می‌دهد · Delete حذف می‌کند · Esc خارج می‌شود</translation>
     </message>
     <message>
-        <location line="+136"/>
+        <location line="+141"/>
         <source>Unknown widget</source>
         <translation>ویجت ناشناس</translation>
     </message>
@@ -105,7 +105,7 @@
 <context>
     <name>CalendarCard</name>
     <message>
-        <location filename="../qml/widgets/CalendarCard.qml" line="+91"/>
+        <location filename="../qml/widgets/CalendarCard.qml" line="+86"/>
         <source>No calendar configured.</source>
         <translation>تقویمی تنظیم نشده است.</translation>
     </message>
@@ -130,14 +130,14 @@
         <translation>امروز</translation>
     </message>
     <message numerus="yes">
-        <location line="+2"/>
+        <location line="+4"/>
         <source>%n event(s)</source>
         <translation>
             <numerusform>%n رویداد</numerusform>
         </translation>
     </message>
     <message>
-        <location line="+207"/>
+        <location line="+221"/>
         <source>Previous month</source>
         <translation>ماه پیش</translation>
     </message>
@@ -505,6 +505,39 @@
     </message>
 </context>
 <context>
+    <name>LauncherCard</name>
+    <message>
+        <location filename="../qml/widgets/LauncherCard.qml" line="+49"/>
+        <source>Launcher</source>
+        <translation>راه‌انداز</translation>
+    </message>
+    <message>
+        <location line="+167"/>
+        <source>This app is not installed.</source>
+        <translation>این برنامه نصب نیست.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Set an app or a command in settings.</source>
+        <translation>در تنظیمات یک برنامه یا فرمان تعیین کنید.</translation>
+    </message>
+    <message>
+        <location line="+50"/>
+        <source>Launch %1?</source>
+        <translation>«%1» اجرا شود؟</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>Cancel</source>
+        <translation>انصراف</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Launch</source>
+        <translation>اجرا</translation>
+    </message>
+</context>
+<context>
     <name>Main</name>
     <message>
         <location filename="../qml/Main.qml" line="+12"/>
@@ -679,27 +712,62 @@
 <context>
     <name>Platform</name>
     <message>
-        <location filename="../src/platform/Platform.cpp" line="+226"/>
+        <location filename="../src/platform/Platform.cpp" line="+552"/>
+        <source>Choose an app or enter a command.</source>
+        <translation>یک برنامه انتخاب کنید یا فرمانی وارد کنید.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>No Exec line for this shortcut.</source>
         <translation>این میانبر خط Exec ندارد.</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+5"/>
         <source>The shortcut has no runnable command.</source>
         <translation>این میانبر فرمان اجراشدنی ندارد.</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <source>Could not start the application.</source>
-        <translation>برنامه اجرا نشد.</translation>
+        <location line="+7"/>
+        <source>The command must be a single line.</source>
+        <translation>فرمان باید یک خط باشد.</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+4"/>
+        <source>The command must be at most 1024 bytes.</source>
+        <translation>فرمان باید حداکثر 1024 بایت باشد.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Enter a command to run.</source>
+        <translation>فرمانی برای اجرا وارد کنید.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>The working directory must be a single line.</source>
+        <translation>پوشه کاری باید یک خط باشد.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The working directory must be an absolute path.</source>
+        <translation>پوشه کاری باید مسیر مطلق باشد.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>No terminal emulator was found.</source>
+        <translation>هیچ شبیه‌ساز پایانه‌ای پیدا نشد.</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Could not start the command.</source>
+        <translation>اجرای فرمان ممکن نشد.</translation>
+    </message>
+    <message>
+        <location line="+43"/>
         <source>Hyprland rejected the launch.</source>
         <translation>Hyprland اجرا را نپذیرفت.</translation>
     </message>
     <message>
-        <location line="+55"/>
+        <location line="+57"/>
         <source>No window appeared; check that the app can start.</source>
         <translation>پنجره‌ای باز نشد؛ بررسی کنید برنامه اجرا می‌شود یا نه.</translation>
     </message>
@@ -718,7 +786,7 @@
         <translation>به‌صورت متن ساده در config.json ذخیره می‌شود.</translation>
     </message>
     <message>
-        <location line="+103"/>
+        <location line="+104"/>
         <source>Could not save these settings.</source>
         <translation>این تنظیمات ذخیره نشد.</translation>
     </message>
@@ -733,7 +801,7 @@
         <translation>ذخیره</translation>
     </message>
     <message>
-        <location line="+190"/>
+        <location line="+195"/>
         <source>On</source>
         <translation>روشن</translation>
     </message>
@@ -742,11 +810,21 @@
         <source>Off</source>
         <translation>خاموش</translation>
     </message>
+    <message>
+        <location line="+114"/>
+        <source>None</source>
+        <translation>هیچ‌کدام</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>%1 (not installed)</source>
+        <translation>%1 (نصب نیست)</translation>
+    </message>
 </context>
 <context>
     <name>SettingsSchema</name>
     <message>
-        <location filename="../src/widgets/SettingsSchema.cpp" line="+89"/>
+        <location filename="../src/widgets/SettingsSchema.cpp" line="+98"/>
         <source>A settings field has no key.</source>
         <translation>یک فیلد تنظیمات کلید ندارد.</translation>
     </message>
@@ -756,7 +834,7 @@
         <translation>%1 یک شیء نیست.</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+26"/>
         <source>%1 has an unsupported type &apos;%2&apos;.</source>
         <translation>%1 نوع پشتیبانی‌نشده‌ای دارد: «%2».</translation>
     </message>
@@ -823,13 +901,14 @@
     <message>
         <location line="+50"/>
         <location line="+8"/>
-        <location line="+78"/>
+        <location line="+56"/>
+        <location line="+36"/>
         <location line="+11"/>
         <source>A value is required.</source>
         <translation>یک مقدار لازم است.</translation>
     </message>
     <message>
-        <location line="-92"/>
+        <location line="-106"/>
         <source>Must be text.</source>
         <translation>باید متن باشد.</translation>
     </message>
@@ -881,7 +960,17 @@
         <translation>باید رنگ باشد، مثل #1a2b3c.</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+4"/>
+        <source>Must be an application id.</source>
+        <translation>باید شناسه یک برنامه باشد.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Choose an installed application.</source>
+        <translation>یک برنامه نصب‌شده انتخاب کنید.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Unknown setting.</source>
         <translation>تنظیم ناشناخته.</translation>
     </message>
@@ -985,8 +1074,8 @@
         <translation>%1 ساعت پیش</translation>
     </message>
     <message>
-        <location line="+4"/>
-        <location line="+27"/>
+        <location line="+7"/>
+        <location line="+39"/>
         <source>Weather</source>
         <translation>آب‌وهوا</translation>
     </message>
@@ -1065,26 +1154,26 @@
     </message>
     <message>
         <location line="+5"/>
-        <location line="+209"/>
+        <location line="+301"/>
         <source>Calendar</source>
         <translation>تقویم</translation>
     </message>
     <message>
-        <location line="-195"/>
+        <location line="-287"/>
         <location line="+18"/>
-        <location line="+25"/>
+        <location line="+112"/>
         <location line="+35"/>
         <source>Title</source>
         <translation>عنوان</translation>
     </message>
     <message>
-        <location line="-76"/>
-        <location line="+184"/>
+        <location line="-163"/>
+        <location line="+271"/>
         <source>Todo</source>
         <translation>کارها</translation>
     </message>
     <message>
-        <location line="-179"/>
+        <location line="-266"/>
         <source>Show completed tasks</source>
         <translation>نمایش کارهای انجام‌شده</translation>
     </message>
@@ -1104,13 +1193,83 @@
         <translation>خالی بگذارید تا تعداد ستون‌ها از عرض کارت تعیین شود.</translation>
     </message>
     <message>
-        <location line="+15"/>
-        <location line="+146"/>
+        <location line="+17"/>
+        <source>Application</source>
+        <translation>برنامه</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Choose an installed app. The command below overrides its command.</source>
+        <translation>یک برنامه نصب‌شده انتخاب کنید. فرمان زیر جای فرمان آن را می‌گیرد.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Shown under the icon. Empty uses the app name.</source>
+        <translation>زیر نماد نشان داده می‌شود. خالی یعنی نام برنامه.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Icon</source>
+        <translation>نماد</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Theme icon name or an absolute image path. Empty uses the app icon.</source>
+        <translation>نام نماد پوسته یا مسیر مطلق تصویر. خالی یعنی نماد برنامه.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Overrides the app&apos;s command. Runs as you, with your privileges.</source>
+        <translation>فرمان برنامه را جایگزین می‌کند. با اختیارات شما اجرا می‌شود.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Open on</source>
+        <translation>اجرا روی</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>New opens a fresh empty workspace. Current keeps this one. Named uses the workspace below.</source>
+        <translation>تازه یک میزکار خالی جدید باز می‌کند. جاری همین میزکار را نگه می‌دارد. نام‌دار از میزکار زیر استفاده می‌کند.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Workspace</source>
+        <translation>میزکار</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>A workspace name or number for Named. Empty falls back to New.</source>
+        <translation>نام یا شماره میزکار برای حالت نام‌دار. خالی یعنی تازه.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Open in a terminal</source>
+        <translation>اجرا در پایانه</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Working directory</source>
+        <translation>پوشه کاری</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Absolute path or ~. Empty uses your home folder.</source>
+        <translation>مسیر مطلق یا ~. خالی یعنی پوشه خانه.</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Ask before launching</source>
+        <translation>پیش از اجرا بپرس</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <location line="+151"/>
         <source>Notes</source>
         <translation>یادداشت</translation>
     </message>
     <message>
-        <location line="-130"/>
+        <location line="-135"/>
         <source>Calendar system</source>
         <translation>سیستم تقویم</translation>
     </message>
@@ -1121,12 +1280,12 @@
     </message>
     <message>
         <location line="+16"/>
-        <location line="+118"/>
+        <location line="+123"/>
         <source>Agenda</source>
         <translation>برنامه</translation>
     </message>
     <message>
-        <location line="-113"/>
+        <location line="-118"/>
         <source>Days</source>
         <translation>روزها</translation>
     </message>
@@ -1136,7 +1295,8 @@
         <translation>چند روز فهرست شود.</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="-120"/>
+        <location line="+135"/>
         <source>Label</source>
         <translation>برچسب</translation>
     </message>
@@ -1166,13 +1326,14 @@
         <translation>درجهٔ اعشاری، از -180 تا 180.</translation>
     </message>
     <message>
-        <location line="+16"/>
-        <location line="+68"/>
+        <location line="-138"/>
+        <location line="+154"/>
+        <location line="+73"/>
         <source>Command</source>
         <translation>فرمان</translation>
     </message>
     <message>
-        <location line="-65"/>
+        <location line="-70"/>
         <source>Runs as you, with your privileges.</source>
         <translation>با دسترسی‌های شما و به‌عنوان شما اجرا می‌شود.</translation>
     </message>
@@ -1198,14 +1359,19 @@
     </message>
     <message>
         <location line="+22"/>
-        <location line="+34"/>
+        <location line="+39"/>
         <source>Clock</source>
         <translation>ساعت</translation>
     </message>
     <message>
-        <location line="-30"/>
+        <location line="-35"/>
         <source>Shortcuts</source>
         <translation>میانبرها</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Application Launcher</source>
+        <translation>راه‌انداز برنامه</translation>
     </message>
     <message>
         <location line="+14"/>

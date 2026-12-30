@@ -300,6 +300,7 @@ Item {
                     case "clock": return clockCard
                     case "todo": return todoCard
                     case "shortcuts": return shortcutsCard
+                    case "launcher": return launcherCard
                     case "notes": return notesCard
                     case "calendar": return calendarCard
                     case "agenda": return agendaCard
@@ -328,7 +329,7 @@ Item {
                 value: card.widgetId
                 when: cardLoader.item !== null
                       && (card.widgetType === "notes" || card.widgetType === "weather"
-                          || card.widgetType === "command")
+                          || card.widgetType === "command" || card.widgetType === "launcher")
             }
 
             // Weather: one board-level service, one location per card. R1 says the
@@ -938,6 +939,11 @@ Item {
     Component {
         id: shortcutsCard
         ShortcutsCard {}
+    }
+
+    Component {
+        id: launcherCard
+        LauncherCard {}
     }
 
     Component {

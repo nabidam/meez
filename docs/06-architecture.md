@@ -541,9 +541,10 @@ struct WidgetDescriptor {
 ```
 
 The registry is a `QAbstractListModel` consumed by the picker and the board. Settings forms are
-generated from a small schema (`string`, `number`, `boolean`, `enum`, `color`), so adding a widget
-does not require writing a settings page. v1.1 uses the same schema subset in package manifests
-([13 §7](13-plugin-platform.md#7-settings-schema-lite)).
+generated from a small schema (`string`, `number`, `boolean`, `enum`, `color`, plus the built-in-only
+`app` picker over installed `.desktop` ids), so adding a widget does not require writing a settings
+page. v1.1 uses the same schema subset in package manifests
+([13 §7](13-plugin-platform.md#7-settings-schema-lite)); `app` stays built-in-only.
 
 Widget QML receives:
 
@@ -607,6 +608,7 @@ v1.0 still ships built-ins only.
 | Clock | `QDateTime` | 1 s while visible | Digital/analog, Persian digits, Jalali + Gregorian |
 | Weather | Open-Meteo | 10 min while visible; cache last good | No key, no geocoding; show the fetch time |
 | Shortcuts | `.desktop` parsing | on directory change | `QFileSystemWatcher`; icon from theme |
+| Launcher | `.desktop` + `Platform` | on click | one app or command; workspace, terminal, cwd, confirm |
 | Todo | JSON/Markdown, SQLite later | on write | `- [ ]` lines; no sync |
 | Notes | Markdown files | on write | Preview via Qt Markdown; no WYSIWYG |
 | Calendar | `KCalendarCore` over `.ics` | 5 min + `inotify` | Month + agenda; read-only |

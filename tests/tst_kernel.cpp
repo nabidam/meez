@@ -114,6 +114,7 @@ private slots:
     void weatherCardCacheSurvivesTheLocaleSwitch();
     void accessibleTreeNamesCardsAndControls();
     void calendarGridIsOneTabStopAndRovesWithArrows();
+    void launcherCardAndItsSettingsLoad();
     void settingsFormTrapsTab();
 
     // M4 release journey, last so the persisted state it writes cannot decide an
@@ -1686,6 +1687,9 @@ void TestKernel::m3Kj6PersianMirrorsAndRendersJalali()
         QStringLiteral("\u0633\u0627\u0639\u062A"),          // ساعت
         QStringLiteral("\u06A9\u0627\u0631\u0647\u0627"),     // کارها
         QStringLiteral("\u0645\u06CC\u0627\u0646\u0628\u0631\u0647\u0627"), // میانبرها
+        // راه‌انداز برنامه
+        QStringLiteral("\u0631\u0627\u0647\u200C\u0627\u0646\u062F\u0627\u0632 "
+                       "\u0628\u0631\u0646\u0627\u0645\u0647"),
         QStringLiteral("\u06CC\u0627\u062F\u062F\u0627\u0634\u062A"), // یادداشت
         QStringLiteral("\u062A\u0642\u0648\u06CC\u0645"),     // تقویم
         QStringLiteral("\u0628\u0631\u0646\u0627\u0645\u0647"), // برنامه
@@ -2044,7 +2048,9 @@ void TestKernel::m3Kj8EnglishContentsSitAtTheInlineStart()
         catalogNames.append(entry.toMap().value(QStringLiteral("name")).toString());
     QCOMPARE(catalogNames,
              (QStringList{QStringLiteral("Clock"), QStringLiteral("Todo"),
-                          QStringLiteral("Shortcuts"), QStringLiteral("Notes"),
+                          QStringLiteral("Shortcuts"),
+                          QStringLiteral("Application Launcher"),
+                          QStringLiteral("Notes"),
                           QStringLiteral("Calendar"), QStringLiteral("Agenda"),
                           QStringLiteral("Weather"), QStringLiteral("Command")}));
 
@@ -2824,6 +2830,44 @@ void TestKernel::calendarGridIsOneTabStopAndRovesWithArrows()
     QTRY_COMPARE(faCard->property("selectedIso").toString(), QStringLiteral("2026-12-29"));
 
     QVERIFY2(fa.qmlWarnings.isEmpty(), qPrintable(fa.qmlWarnings.join(QLatin1Char('\n'))));
+}
+
+void TestKernel::launcherCardAndItsSettingsLoad()
+{
+    // The plain-language card is one tile: an empty launcher explains what it
+    // needs, and its generated form offers the installed-app picker as its first
+    // field. The kernel loads the real qrc QML, so a syntax error or a missing
+    // AppEditor fails here rather than in a live session.
+    Harness en(QStringLiteral("en"));
+    QVERIFY(en.load());
+
+    while (en.board->rowCount() > 0)
+        QVERIFY(en.board->removeWidget(0));
+    QTest::qWait(50);
+    const int index = en.board->addWidget(QStringLiteral("launcher"));
+    QVERIFY(index >= 0);
+
+    QObject *card = nullptr;
+    QTRY_VERIFY((card = en.child("launcherCard")) != nullptr);
+    QCOMPARE(card->property("runnable").toBool(), false);
+    QCOMPARE(card->property("label").toString(), QStringLiteral("Launcher"));
+
+    QObject *board = en.child("board");
+    QVERIFY(board != nullptr);
+    board->setProperty("editing", true);
+    QTRY_VERIFY(board->property("editing").toBool());
+    QVERIFY(QMetaObject::invokeMethod(board, "openSettings", Q_ARG(QVariant, index)));
+
+    QObject *panel = nullptr;
+    QTRY_VERIFY((panel = en.child("settingsPanel")) != nullptr);
+    QObject *appField = nullptr;
+    QTRY_VERIFY((appField = en.child("settingsAppField")) != nullptr);
+    QVERIFY(appField->property("count").toInt() >= 1);
+    QCOMPARE(appField->property("displayText").toString(), QStringLiteral("None"));
+
+    QTest::keyClick(en.window, Qt::Key_Escape);
+    QTRY_VERIFY(en.child("settingsPanel") == nullptr);
+    QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));
 }
 
 void TestKernel::settingsFormTrapsTab()

@@ -89,6 +89,7 @@ set(MEEZ_QML_SOURCES
     qml/widgets/CalendarCard.qml
     qml/widgets/ClockCard.qml
     qml/widgets/CommandCard.qml
+    qml/widgets/LauncherCard.qml
     qml/widgets/NotesCard.qml
     qml/widgets/ShortcutsCard.qml
     qml/widgets/TodoCard.qml
