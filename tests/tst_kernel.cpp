@@ -2865,6 +2865,20 @@ void TestKernel::launcherCardAndItsSettingsLoad()
     QVERIFY(appField->property("count").toInt() >= 1);
     QCOMPARE(appField->property("displayText").toString(), QStringLiteral("None"));
 
+    // The picker is searchable: opening it shows a search field and a list, and a
+    // query with no match empties the list instead of leaving every app visible.
+    QVERIFY(QMetaObject::invokeMethod(appField, "open"));
+    QObject *appSearch = nullptr;
+    QObject *appList = nullptr;
+    QTRY_VERIFY((appSearch = en.child("settingsAppSearch")) != nullptr);
+    QTRY_VERIFY((appList = en.child("settingsAppList")) != nullptr);
+    QVERIFY(appList->property("count").toInt() >= 1);
+    appSearch->setProperty("text", QStringLiteral("zzzz-no-such-app"));
+    QTRY_COMPARE(appList->property("count").toInt(), 0);
+    appSearch->setProperty("text", QString());
+    QTRY_VERIFY(appList->property("count").toInt() >= 1);
+    QVERIFY(QMetaObject::invokeMethod(appField, "close"));
+
     QTest::keyClick(en.window, Qt::Key_Escape);
     QTRY_VERIFY(en.child("settingsPanel") == nullptr);
     QVERIFY2(en.qmlWarnings.isEmpty(), qPrintable(en.qmlWarnings.join(QLatin1Char('\n'))));

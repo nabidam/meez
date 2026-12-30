@@ -712,7 +712,7 @@
 <context>
     <name>Platform</name>
     <message>
-        <location filename="../src/platform/Platform.cpp" line="+552"/>
+        <location filename="../src/platform/Platform.cpp" line="+554"/>
         <source>Choose an app or enter a command.</source>
         <translation>یک برنامه انتخاب کنید یا فرمانی وارد کنید.</translation>
     </message>
@@ -762,12 +762,12 @@
         <translation>اجرای فرمان ممکن نشد.</translation>
     </message>
     <message>
-        <location line="+43"/>
+        <location line="+45"/>
         <source>Hyprland rejected the launch.</source>
         <translation>Hyprland اجرا را نپذیرفت.</translation>
     </message>
     <message>
-        <location line="+57"/>
+        <location line="+58"/>
         <source>No window appeared; check that the app can start.</source>
         <translation>پنجره‌ای باز نشد؛ بررسی کنید برنامه اجرا می‌شود یا نه.</translation>
     </message>
@@ -811,20 +811,32 @@
         <translation>خاموش</translation>
     </message>
     <message>
-        <location line="+114"/>
+        <location line="+118"/>
+        <location line="+19"/>
         <source>None</source>
         <translation>هیچ‌کدام</translation>
     </message>
     <message>
-        <location line="+7"/>
+        <location line="-10"/>
         <source>%1 (not installed)</source>
         <translation>%1 (نصب نیست)</translation>
+    </message>
+    <message>
+        <location line="+147"/>
+        <location line="+7"/>
+        <source>Search applications</source>
+        <translation>جست‌وجوی برنامه‌ها</translation>
+    </message>
+    <message>
+        <location line="+87"/>
+        <source>No applications found.</source>
+        <translation>برنامه‌ای پیدا نشد.</translation>
     </message>
 </context>
 <context>
     <name>SettingsSchema</name>
     <message>
-        <location filename="../src/widgets/SettingsSchema.cpp" line="+98"/>
+        <location filename="../src/widgets/SettingsSchema.cpp" line="+106"/>
         <source>A settings field has no key.</source>
         <translation>یک فیلد تنظیمات کلید ندارد.</translation>
     </message>
@@ -1228,22 +1240,7 @@
         <translation>اجرا روی</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <source>New opens a fresh empty workspace. Current keeps this one. Named uses the workspace below.</source>
-        <translation>تازه یک میزکار خالی جدید باز می‌کند. جاری همین میزکار را نگه می‌دارد. نام‌دار از میزکار زیر استفاده می‌کند.</translation>
-    </message>
-    <message>
-        <location line="+10"/>
-        <source>Workspace</source>
-        <translation>میزکار</translation>
-    </message>
-    <message>
-        <location line="+3"/>
-        <source>A workspace name or number for Named. Empty falls back to New.</source>
-        <translation>نام یا شماره میزکار برای حالت نام‌دار. خالی یعنی تازه.</translation>
-    </message>
-    <message>
-        <location line="+6"/>
+        <location line="+22"/>
         <source>Open in a terminal</source>
         <translation>اجرا در پایانه</translation>
     </message>
@@ -1333,7 +1330,22 @@
         <translation>فرمان</translation>
     </message>
     <message>
-        <location line="-70"/>
+        <location line="-213"/>
+        <source>New opens a fresh empty workspace. Current keeps this one. A workspace below opens there instead.</source>
+        <translation>«تازه» یک میزکار خالی جدید باز می‌کند. «جاری» همین میزکار را نگه می‌دارد. میزکار زیر به‌جای آن باز می‌شود.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Workspace name or number</source>
+        <translation>نام یا شماره میزکار</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Enter a name or number to open the app there. Empty follows Open on.</source>
+        <translation>نام یا شماره را وارد کنید تا برنامه همان‌جا باز شود. خالی یعنی پیروی از «اجرا روی».</translation>
+    </message>
+    <message>
+        <location line="+131"/>
         <source>Runs as you, with your privileges.</source>
         <translation>با دسترسی‌های شما و به‌عنوان شما اجرا می‌شود.</translation>
     </message>

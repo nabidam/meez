@@ -105,10 +105,11 @@ run is in flight; a running run is a footer line, not a spinner over the text.
 
 **Application Launcher.** One centred icon and label, both from the chosen `.desktop` entry unless
 the settings override them. A missing app says it is not installed; an empty target points at
-settings. The tile stays a real card, so it can be edited. If **Ask before launching** is on, an
-inline overlay names the target and offers Cancel and Launch, and `Esc` cancels. A launch failure
-appears in place in `danger`, not as a dead tile. The icon, label and confirmation row follow
-`LayoutMirroring`.
+settings. The tile stays a real card, so it can be edited. The app picker is searchable by name or
+desktop id, and the **Workspace name or number** text box targets a workspace directly, overriding
+**Open on**. If **Ask before launching** is on, an inline overlay names the target and offers Cancel
+and Launch, and `Esc` cancels. A launch failure appears in place in `danger`, not as a dead tile. The
+icon, label and confirmation row follow `LayoutMirroring`.
 
 **Toolbar, picker and settings.** The existing glass-like toolbar gains a Language button. The picker
 lists Clock, task list, Shortcuts, Application Launcher, Notes, Calendar, Agenda, Weather and Command

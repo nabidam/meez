@@ -34,7 +34,7 @@ public:
     // One launcher tile: an app, a command that overrides it, or both. A command
     // is a shell line, matching how Hyprland's own exec rule runs; an app's Exec
     // line is cleaned of field codes first. `workspaceMode` is "new", "current"
-    // or "named" and `workspaceName` is used only for "named". `requestId` routes
+    // or "named"; a non-empty `workspaceName` wins over it. `requestId` routes
     // launchFailed/launched back to the card; empty means the desktop id.
     Q_INVOKABLE void launchTarget(const QString &desktopId, const QString &command,
                                   const QString &workspaceMode, const QString &workspaceName,
@@ -44,9 +44,10 @@ public:
     // Bring the board forward: focus its window, never pre-switch a workspace.
     Q_INVOKABLE void showBoard();
 
-    // Exposed for tests: the workspace rule a launcher asks Hyprland for. Empty
-    // means "stay on the current workspace"; "new" and an empty named target
-    // both return "emptyn silent", which is the shortcut launch default.
+    // Exposed for tests: the workspace rule a launcher asks Hyprland for. A
+    // non-empty name/number always wins; empty plus "current" means no rule;
+    // empty plus "new" (or anything else) returns "emptyn silent", the shortcut
+    // launch default.
     static QString workspaceRule(const QString &mode, const QString &name);
     // Exposed for tests: one POSIX shell word. The launcher wraps a working
     // directory and a terminal around a command, and neither may split a path.

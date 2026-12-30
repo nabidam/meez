@@ -625,113 +625,286 @@ FocusScope {
         }
     }
 
-    // A .desktop id from the installed applications. The list is built when the
-    // form opens, not from a schema default, so an app installed after startup is
-    // still offered. An id that no longer resolves stays visible as
-    // "(not installed)" instead of silently becoming None.
-    component AppEditor: ComboBox {
+    // A searchable .desktop picker. The list is built when the form opens, so an
+    // app installed after startup is still offered. An id that no longer
+    // resolves stays visible as "(not installed)" instead of silently becoming
+    // None. Typing filters by name or id; Up/Down and Enter work without a mouse.
+    component AppEditor: FocusScope {
         id: editor
 
         objectName: "settingsAppField"
         property var field
+        property string currentId: ""
+        property var entries: []
+        property int highlighted: 0
+        readonly property int count: editor.entries.length
+        readonly property string displayText: editor.nameForId(editor.currentId)
 
         function load(fieldData, initial) {
             field = fieldData
-            const current = (initial === undefined || initial === null)
-                            ? "" : String(initial)
-            editor.model = editor.buildModel(current)
-            const found = editor.indexOfValue(current)
-            editor.currentIndex = found >= 0 ? found : 0
+            editor.currentId = (initial === undefined || initial === null)
+                                ? "" : String(initial)
+            editor.entries = editor.buildEntries()
+            editor.highlighted = Math.max(0, editor.indexOfId(editor.currentId))
         }
 
-        function buildModel(current) {
-            const entries = [{ id: "", name: qsTr("None") }]
+        function buildEntries() {
+            const result = [{ id: "", name: qsTr("None") }]
             for (let i = 0; i < shortcutModel.count; ++i) {
                 const id = shortcutModel.idAt(i)
                 if (id.length > 0)
-                    entries.push({ id: id, name: shortcutModel.nameAt(i) })
+                    result.push({ id: id, name: shortcutModel.nameAt(i) })
             }
-            if (current.length > 0 && !entries.some(entry => entry.id === current))
-                entries.push({ id: current, name: qsTr("%1 (not installed)").arg(current) })
-            return entries
+            if (editor.currentId.length > 0
+                && !result.some(entry => entry.id === editor.currentId)) {
+                result.push({ id: editor.currentId,
+                              name: qsTr("%1 (not installed)").arg(editor.currentId) })
+            }
+            return result
         }
 
-        width: parent.width
+        function nameForId(id) {
+            for (let i = 0; i < editor.entries.length; ++i) {
+                if (editor.entries[i].id === id)
+                    return editor.entries[i].name
+            }
+            return qsTr("None")
+        }
+
+        function indexOfId(id) {
+            for (let i = 0; i < editor.entries.length; ++i) {
+                if (editor.entries[i].id === id)
+                    return i
+            }
+            return 0
+        }
+
+        function filteredEntries() {
+            const query = search.text.trim().toLocaleLowerCase()
+            if (query.length === 0)
+                return editor.entries
+            return editor.entries.filter(entry =>
+                entry.name.toLocaleLowerCase().includes(query)
+                || entry.id.toLocaleLowerCase().includes(query))
+        }
+
+        function open() {
+            if (!editor.field)
+                return
+            search.text = ""
+            list.model = editor.filteredEntries()
+            editor.highlighted = 0
+            popup.open()
+            search.forceActiveFocus()
+        }
+
+        function close() {
+            popup.close()
+            editor.forceActiveFocus()
+        }
+
+        function select(id) {
+            if (!editor.field)
+                return
+            editor.currentId = id
+            root.setValue(editor.field.key, id)
+            editor.close()
+        }
+
+        function move(delta) {
+            const model = list.model
+            if (!model || model.length === 0)
+                return
+            editor.highlighted =
+                (editor.highlighted + delta + model.length) % model.length
+            list.positionViewAtIndex(editor.highlighted, ListView.Contain)
+        }
+
+        width: parent ? parent.width : 0
         height: 44
-        font.pixelSize: 14
-        textRole: "name"
-        valueRole: "id"
-        currentIndex: 0
 
         activeFocusOnTab: true
         Accessible.role: Accessible.ComboBox
         Accessible.name: editor.field !== undefined ? editor.field.title : ""
-        Accessible.onPressAction: editor.popup.open()
+        Accessible.onPressAction: editor.open()
 
-        background: Rectangle {
+        Keys.onPressed: (event) => {
+            if (root.handleTab(event))
+                return
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+                || event.key === Qt.Key_Space || event.key === Qt.Key_Down) {
+                editor.open()
+                event.accepted = true
+                return
+            }
+            if (event.text.length > 0 && event.text.charCodeAt(0) >= 32
+                && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                editor.open()
+                search.text = event.text
+                search.cursorPosition = search.text.length
+                event.accepted = true
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
             radius: 10
             color: theme.card
             border.width: 1
-            border.color: editor.activeFocus ? theme.accent : theme.line
-        }
+            border.color: editor.activeFocus || popup.visible ? theme.accent : theme.line
 
-        contentItem: Text {
-            leftPadding: 12
-            rightPadding: 30
-            text: editor.displayText
-            color: theme.text
-            font.pixelSize: 14
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-
-        indicator: Text {
-            x: editor.width - width - 12
-            y: (editor.height - height) / 2
-            text: "\u25be"
-            color: theme.muted
-            font.pixelSize: 13
-        }
-
-        delegate: ItemDelegate {
-            id: appChoice
-
-            width: editor.width
-            highlighted: editor.highlightedIndex === index
-
-            required property var modelData
-            required property int index
-
-            contentItem: Text {
-                leftPadding: 12
-                rightPadding: 12
-                text: appChoice.modelData.name
-                color: appChoice.highlighted ? theme.bg : theme.text
-                font.pixelSize: 13
-                verticalAlignment: Text.AlignVCenter
+            Text {
+                anchors.left: parent.left
+                anchors.right: chevron.left
+                anchors.leftMargin: 12
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                text: editor.displayText
+                color: theme.text
+                font.pixelSize: 14
                 elide: Text.ElideRight
             }
 
-            background: Rectangle {
-                radius: 8
-                color: appChoice.highlighted ? theme.accent : "transparent"
+            Text {
+                id: chevron
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: "\u25be"
+                color: theme.muted
+                font.pixelSize: 13
             }
         }
 
-        popup: Popup {
-            y: editor.height
+        TapHandler {
+            onTapped: editor.open()
+        }
+
+        Popup {
+            id: popup
+
+            parent: editor
+            x: 0
+            y: editor.height + 4
             width: editor.width
-            implicitHeight: Math.min(editor.popup.contentItem.implicitHeight, 280)
-            padding: 4
+            padding: 6
+            focus: true
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            implicitHeight: Math.min(contentColumn.implicitHeight + 12, 320)
 
-            contentItem: ListView {
-                clip: true
-                implicitHeight: contentHeight
-                model: editor.popup.visible ? editor.delegateModel : null
-                currentIndex: editor.highlightedIndex
-                boundsBehavior: Flickable.StopAtBounds
+            onOpened: search.forceActiveFocus()
 
-                ScrollIndicator.vertical: ScrollIndicator {}
+            contentItem: Column {
+                id: contentColumn
+                spacing: 6
+                width: popup.availableWidth
+
+                TextField {
+                    id: search
+                    objectName: "settingsAppSearch"
+                    width: parent.width
+                    height: 40
+                    color: theme.text
+                    placeholderText: qsTr("Search applications")
+                    placeholderTextColor: theme.muted
+                    font.pixelSize: 14
+                    leftPadding: 10
+                    rightPadding: 10
+                    activeFocusOnTab: false
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: qsTr("Search applications")
+                    background: Rectangle {
+                        radius: 8
+                        color: theme.card
+                        border.width: 1
+                        border.color: search.activeFocus ? theme.accent : theme.line
+                    }
+                    Keys.onPressed: (event) => {
+                        if (event.key === Qt.Key_Escape) {
+                            editor.close()
+                            event.accepted = true
+                            return
+                        }
+                        if (event.key === Qt.Key_Down) {
+                            editor.move(1)
+                            event.accepted = true
+                            return
+                        }
+                        if (event.key === Qt.Key_Up) {
+                            editor.move(-1)
+                            event.accepted = true
+                            return
+                        }
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            const model = list.model
+                            if (model && model.length > 0)
+                                editor.select(model[editor.highlighted].id)
+                            event.accepted = true
+                            return
+                        }
+                        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                            popup.close()
+                            editor.forceActiveFocus()
+                            root.handleTab(event)
+                        }
+                    }
+                    onTextChanged: {
+                        list.model = editor.filteredEntries()
+                        editor.highlighted = 0
+                    }
+                }
+
+                ListView {
+                    id: list
+                    objectName: "settingsAppList"
+                    width: parent.width
+                    height: Math.min(contentHeight, 220)
+                    clip: true
+                    model: []
+                    boundsBehavior: Flickable.StopAtBounds
+                    currentIndex: editor.highlighted
+                    ScrollIndicator.vertical: ScrollIndicator {}
+
+                    delegate: Rectangle {
+                        id: appChoice
+                        required property var modelData
+                        required property int index
+
+                        width: list.width
+                        height: 38
+                        radius: 8
+                        color: index === editor.highlighted ? theme.accent : "transparent"
+
+                        activeFocusOnTab: false
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: appChoice.modelData.name
+                        Accessible.onPressAction: editor.select(appChoice.modelData.id)
+
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            text: appChoice.modelData.name
+                            color: index === editor.highlighted ? theme.bg : theme.text
+                            font.pixelSize: 13
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+
+                        TapHandler {
+                            onTapped: editor.select(appChoice.modelData.id)
+                        }
+                    }
+                }
+
+                Text {
+                    visible: list.count === 0
+                    width: parent.width
+                    text: qsTr("No applications found.")
+                    color: theme.muted
+                    font.pixelSize: 13
+                    horizontalAlignment: Text.AlignHCenter
+                }
             }
 
             background: Rectangle {
@@ -739,22 +912,6 @@ FocusScope {
                 color: theme.cardAlt
                 border.width: 1
                 border.color: theme.line
-            }
-        }
-
-        onActivated: {
-            if (!editor.field)
-                return
-            const value = editor.currentValue
-            root.setValue(editor.field.key, value === undefined ? "" : value)
-        }
-
-        Keys.onPressed: (event) => {
-            if (root.handleTab(event))
-                return
-            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                root.save()
-                event.accepted = true
             }
         }
     }

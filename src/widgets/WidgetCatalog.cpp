@@ -133,19 +133,19 @@ QJsonObject launcherSchema()
                       QCoreApplication::translate(
                           "WidgetCatalog",
                           "New opens a fresh empty workspace. Current keeps this one. "
-                          "Named uses the workspace below.")},
+                          "A workspace below opens there instead.")},
                      {QStringLiteral("values"), QJsonArray{QStringLiteral("new"),
-                                                           QStringLiteral("current"),
-                                                           QStringLiteral("named")}},
+                                                           QStringLiteral("current")}},
                      {QStringLiteral("default"), QStringLiteral("new")}}},
         {QStringLiteral("workspace"),
          QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
-                     {QStringLiteral("title"), QCoreApplication::translate("WidgetCatalog",
-                                                                           "Workspace")},
+                     {QStringLiteral("title"),
+                      QCoreApplication::translate("WidgetCatalog", "Workspace name or number")},
                      {QStringLiteral("description"),
                       QCoreApplication::translate(
                           "WidgetCatalog",
-                          "A workspace name or number for Named. Empty falls back to New.")},
+                          "Enter a name or number to open the app there. "
+                          "Empty follows Open on.")},
                      {QStringLiteral("maxLength"), 64}}},
         {QStringLiteral("terminal"),
          QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},

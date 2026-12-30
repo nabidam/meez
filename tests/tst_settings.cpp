@@ -677,8 +677,7 @@ void TestSettings::launcherSchemaMatchesThePlan()
     QVERIFY(workspaceMode);
     QCOMPARE(workspaceMode->type, SettingsField::Enum);
     QCOMPARE(workspaceMode->values,
-             (QStringList{QStringLiteral("new"), QStringLiteral("current"),
-                          QStringLiteral("named")}));
+             (QStringList{QStringLiteral("new"), QStringLiteral("current")}));
     QCOMPARE(workspaceMode->defaultValue.toString(), QStringLiteral("new"));
 
     const SettingsField *terminal = launcher->field(QStringLiteral("terminal"));

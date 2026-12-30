@@ -118,24 +118,33 @@ void TstPlatform::launchesOnEmptyWorkspace()
 
 void TstPlatform::workspaceRulesFollowTheLauncherModes()
 {
-    // New, and Named with no name, keep the shortcut default: a fresh empty
-    // workspace, silent, so the board stays where it is (ADR-010).
-    QCOMPARE(Platform::workspaceRule(QStringLiteral("new"), QString()),
-             QStringLiteral("emptyn silent"));
-    QCOMPARE(Platform::workspaceRule(QStringLiteral("named"), QString()),
-             QStringLiteral("emptyn silent"));
-    // Current means no workspace rule at all: the app opens where the board is.
+    // A typed name or number always wins, whatever mode is stored. This is the
+    // direct workspace text box: the user should not have to flip another field.
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("new"), QStringLiteral("3")),
+             QStringLiteral("3 silent"));
     QCOMPARE(Platform::workspaceRule(QStringLiteral("current"), QStringLiteral("3")),
-             QString());
+             QStringLiteral("3 silent"));
     QCOMPARE(Platform::workspaceRule(QStringLiteral("named"), QStringLiteral("3")),
              QStringLiteral("3 silent"));
     QCOMPARE(Platform::workspaceRule(QStringLiteral("named"), QStringLiteral("web")),
              QStringLiteral("name:web silent"));
-    QCOMPARE(Platform::workspaceRule(QStringLiteral("named"), QStringLiteral("name:web")),
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("new"), QStringLiteral("name:web")),
              QStringLiteral("name:web silent"));
-    QCOMPARE(Platform::workspaceRule(QStringLiteral("named"),
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("current"),
                                      QStringLiteral("special:scratch")),
              QStringLiteral("special:scratch silent"));
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("new"), QStringLiteral("  web  ")),
+             QStringLiteral("name:web silent"));
+
+    // No target: New and an empty Named keep the shortcut default, a fresh empty
+    // workspace, silent, so the board stays where it is (ADR-010). Current means
+    // no workspace rule at all, so the app opens where the board is.
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("new"), QString()),
+             QStringLiteral("emptyn silent"));
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("named"), QString()),
+             QStringLiteral("emptyn silent"));
+    QCOMPARE(Platform::workspaceRule(QStringLiteral("current"), QString()),
+             QString());
     // An unknown mode is a new workspace, never an accidental current one.
     QCOMPARE(Platform::workspaceRule(QStringLiteral("elsewhere"), QString()),
              QStringLiteral("emptyn silent"));

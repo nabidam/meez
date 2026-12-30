@@ -495,24 +495,26 @@ void Platform::showBoard()
 
 QString Platform::workspaceRule(const QString &mode, const QString &name)
 {
+    // A typed workspace name or number always wins, whatever "Open on" says. The
+    // text box is the direct path; New/Current only decide where an empty target
+    // goes. `named` stays accepted for configs written before the text box was
+    // the way to choose a workspace.
+    const QString target = name.trimmed();
+    if (!target.isEmpty()) {
+        bool numeric = false;
+        target.toInt(&numeric);
+        const QString qualified =
+            numeric || target.startsWith(QLatin1String("name:"))
+            || target.startsWith(QLatin1String("special:"))
+                ? target
+                : QStringLiteral("name:") + target;
+        return qualified + QStringLiteral(" silent");
+    }
+
     if (mode == QLatin1String("current"))
         return {};
 
-    if (mode == QLatin1String("named")) {
-        const QString target = name.trimmed();
-        if (!target.isEmpty()) {
-            bool numeric = false;
-            target.toInt(&numeric);
-            const QString qualified =
-                numeric || target.startsWith(QLatin1String("name:"))
-                || target.startsWith(QLatin1String("special:"))
-                    ? target
-                    : QStringLiteral("name:") + target;
-            return qualified + QStringLiteral(" silent");
-        }
-    }
-
-    // "new", an unknown mode, or Named with no name: a fresh empty workspace,
+    // "new", "named" with no name, or an unknown mode: a fresh empty workspace,
     // silent, which is the shortcut launch default (ADR-010).
     return QStringLiteral("emptyn silent");
 }
